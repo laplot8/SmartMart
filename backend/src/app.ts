@@ -1,0 +1,57 @@
+import express, { Request, Response } from 'express';
+import helmet from 'helmet';
+import { setupCors } from './middlewares/cors';
+import { logger } from './utils/logger';
+import { errorHandler, notFound } from './middlewares/errorHandler';
+import authRoutes from './modules/auth/routes/authRoutes';
+import productRoutes from './modules/products/routes/productRoutes';
+import categoryRoutes from './modules/categories/routes/categoryRoutes';
+import reviewRoutes from './modules/reviews/routes/reviewRoutes';
+import cartRoutes from './modules/cart/routes/cartRoutes';
+import orderRoutes from './modules/orders/routes/orderRoutes';
+import sellerRoutes from './modules/seller/routes/sellerRoutes';
+import adminRoutes from './modules/admin/routes/adminRoutes';
+import notificationRoutes from './modules/notifications/routes/notificationRoutes';
+
+const app = express();
+
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  contentSecurityPolicy: {
+    useDefaults: true,
+    directives: {
+      defaultSrc: ["'self'"],
+      imgSrc: ["'self'", 'data:', 'https:'],
+      connectSrc: ["'self'", 'https://fcm.googleapis.com'],
+    },
+  },
+}));
+app.use(setupCors());
+app.use(logger);
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.get('/', (_req: Request, res: Response) => {
+  res.json({ message: 'SmartMart API', status: 'ok' });
+});
+
+app.use('/auth', authRoutes);
+app.use('/products', productRoutes);
+app.use('/categories', categoryRoutes);
+app.use('/reviews', reviewRoutes);
+app.use('/cart', cartRoutes);
+app.use('/orders', orderRoutes);
+app.use('/seller', sellerRoutes);
+app.use('/admin', adminRoutes);
+app.use('/notifications', notificationRoutes);
+
+app.use('/health', (_req: Request, res: Response) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+app.use(notFound);
+app.use(errorHandler);
+
+export { app };

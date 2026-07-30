@@ -1,0 +1,98 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  StyleSheet,
+  ActivityIndicator,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../navigation/AppNavigator';
+import { useTheme, ThemeColors } from '../theme/ThemeContext';
+import { SPACING } from '../theme/design';
+import ProductCard from '../components/ProductCard';
+import ScreenHeader from '../components/ScreenHeader';
+import EmptyState from '../components/EmptyState';
+import ThemedRefreshControl from '../components/ThemedRefreshControl';
+import { useRefresh } from '../hooks/useRefresh';
+import { ModalFlatList } from '../components/ModalScrollViews';
+import { productApi, mapProduct, MappedProduct } from '../src/api/productApi';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'CategoryDetail'>;
+
+const CategoryDetailScreen = ({ route }: Props) => {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+  const categoryName = route.params?.categoryName ?? '';
+
+  const [categoryProducts, setCategoryProducts] = useState<MappedProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchProducts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await productApi.list({ category: categoryName, limit: 50 });
+      setCategoryProducts(res.data.products.map(mapProduct));
+    } catch (error) {
+      console.error('CategoryDetailScreen: fetch error', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [categoryName]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchProducts();
+    }, [fetchProducts]),
+  );
+
+  const renderProduct = useCallback(
+    ({ item }: { item: MappedProduct }) => <ProductCard product={item as any} />,
+    [],
+  );
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, styles.center]} edges={['top', 'left', 'right']}>
+        <ScreenHeader title={categoryName} />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <ScreenHeader title={categoryName} />
+      <ModalFlatList
+        data={categoryProducts}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.list}
+        renderItem={renderProduct}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
+        removeClippedSubviews={true}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        ListEmptyComponent={
+          <EmptyState icon="cube-outline" title="No items found in this category" />
+        }
+      />
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    center: { justifyContent: 'flex-start' },
+    list: { paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
+  });
+
+export default CategoryDetailScreen;

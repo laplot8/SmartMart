@@ -1,0 +1,28 @@
+export const lightColors = {
+  background: '#FFFFFF',
+  surface: '#F5F5F5',
+  card: '#FFFFFF',
+  text: '#111111',
+  textSecondary: '#555555',
+  border: '#E0E0E0',
+  primary: '#4A90E2',
+  primaryText: '#FFFFFF',
+  danger: '#E74C3C',
+  success: '#2ECC71',
+  icon: '#333333',
+  statusBar: 'dark-content',
+};
+export const darkColors = {
+  background: '#121212',
+  surface: '#1E1E1E',
+  card: '#1E1E1E',
+  text: '#FFFFFF',
+  textSecondary: '#BBBBBB',
+  border: '#3A3A3A',
+  primary: '#4A90E2',
+  primaryText: '#FFFFFF',
+  danger: '#FF6B6B',
+  success: '#4CD964',
+  icon: '#EEEEEE',
+  statusBar: 'light-content',
+};

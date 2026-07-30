@@ -1,0 +1,116 @@
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme, ThemeColors } from '../theme/ThemeContext';
+import { SellerStackParamList } from '../navigation/SellerNavigator';
+import ScreenHeader from '../components/ScreenHeader';
+import StatusBadge from '../components/StatusBadge';
+import Button from '../components/Button';
+import { ModalScrollView } from '../components/ModalScrollViews';
+import { sellerApi, SellerEarningItem } from '../src/api/sellerApi';
+import { formatPrice } from '../utils/format';
+import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../theme/design';
+
+type Props = NativeStackScreenProps<SellerStackParamList, 'SellerEarnings'>;
+
+const SellerEarningsScreen = ({ navigation }: Props) => {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+  const [filter, setFilter] = useState<'all' | 'paid' | 'pending' | 'withdrawn'>('all');
+  const [earnings, setEarnings] = useState<SellerEarningItem[]>([]);
+  const [summary, setSummary] = useState({ totalPaid: 0, totalPending: 0, totalWithdrawn: 0, availableBalance: 0 });
+  const [loading, setLoading] = useState(true);
+
+  const fetchEarnings = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await sellerApi.getEarnings({ status: filter === 'all' ? undefined : filter });
+      setEarnings(res.data.earnings);
+      setSummary(res.data.summary);
+    } catch {
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => {
+    fetchEarnings();
+  }, [fetchEarnings]);
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+      <ScreenHeader title="Earnings" />
+      <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.statsRow}>
+          <View style={[styles.miniStatCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.miniStatLabel, { color: colors.textSecondary }]}>Total Paid</Text>
+            <Text style={[styles.miniStatValue, { color: SEMANTIC.success }]}>{formatPrice(summary.totalPaid)}</Text>
+          </View>
+          <View style={[styles.miniStatCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.miniStatLabel, { color: colors.textSecondary }]}>Pending</Text>
+            <Text style={[styles.miniStatValue, { color: SEMANTIC.warning }]}>{formatPrice(summary.totalPending)}</Text>
+          </View>
+          <View style={[styles.miniStatCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.miniStatLabel, { color: colors.textSecondary }]}>Withdrawn</Text>
+            <Text style={[styles.miniStatValue, { color: colors.primary }]}>{formatPrice(summary.totalWithdrawn)}</Text>
+          </View>
+        </View>
+
+        <FlatList
+          data={['all', 'paid', 'pending', 'withdrawn']}
+          horizontal
+          keyExtractor={item => item}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+          renderItem={({ item }) => (
+            <TouchableOpacity style={[styles.filterChip, { borderColor: colors.border }, filter === item && { backgroundColor: colors.primary }]} onPress={() => setFilter(item as any)} activeOpacity={0.7}>
+              <Text style={[styles.filterChipText, { color: filter === item ? colors.primaryText : colors.textSecondary }]}>{item.charAt(0).toUpperCase() + item.slice(1)}</Text>
+            </TouchableOpacity>
+          )}
+        />
+
+        {loading ? (
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        ) : earnings.length === 0 ? (
+          <View style={styles.emptyState}><Text style={{ color: colors.textSecondary }}>No earnings found</Text></View>
+        ) : earnings.map(earning => (
+          <View key={earning._id} style={[styles.earningCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.earningHeader}>
+              <View>
+                <Text style={[styles.earningOrderId, { color: colors.text }]}>Order #{earning.orderNumber?.slice(-6) || earning._id.slice(-6)}</Text>
+                <Text style={[styles.earningDate, { color: colors.textSecondary }]}>{new Date(earning.date).toLocaleDateString()}</Text>
+              </View>
+              <StatusBadge status={earning.earningStatus === 'paid' ? 'Paid' : earning.earningStatus === 'pending' ? 'Pending' : 'Withdrawn'} size="sm" />
+            </View>
+            <Text style={[styles.earningAmount, { color: colors.primary }]}>{formatPrice(earning.amount)}</Text>
+          </View>
+        ))}
+
+        <View style={styles.bottomSpacing} />
+      </ModalScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1 },
+    content: { padding: SPACING.screen },
+    statsRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg },
+    miniStatCard: { flex: 1, borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.md, alignItems: 'center' },
+    miniStatLabel: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.medium },
+    miniStatValue: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.xs },
+    filterRow: { gap: SPACING.sm, paddingBottom: SPACING.sm },
+    filterChip: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill, borderWidth: 1 },
+    filterChipText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
+    emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: SPACING.xl },
+    earningCard: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.md, ...shadow(1) },
+    earningHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.xs },
+    earningOrderId: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
+    earningDate: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
+    earningAmount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
+    bottomSpacing: { height: SPACING.xl },
+  });
+
+export default SellerEarningsScreen;

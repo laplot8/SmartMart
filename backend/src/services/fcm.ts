@@ -1,0 +1,90 @@
+import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
+import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
+
+let firebaseApp: App | null = null;
+
+const getServiceAccount = (): Record<string, string> | null => {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    try {
+      return JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    } catch {
+      console.error('FCM: Invalid FIREBASE_SERVICE_ACCOUNT_JSON env var');
+      return null;
+    }
+  }
+
+  const fs = require('fs');
+  const path = require('path');
+  const filePath = path.resolve(process.cwd(), 'firebase-service-account.json');
+  if (fs.existsSync(filePath)) {
+    try {
+      return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    } catch {
+      console.error('FCM: Failed to parse firebase-service-account.json');
+      return null;
+    }
+  }
+
+  return null;
+};
+
+export const initializeFirebase = (): void => {
+  if (firebaseApp) return;
+  if (getApps().length > 0) {
+    firebaseApp = getApps()[0];
+    return;
+  }
+
+  const serviceAccount = getServiceAccount();
+  if (!serviceAccount) {
+    console.warn('FCM: No Firebase service account found. Push notifications disabled.');
+    return;
+  }
+
+  try {
+    firebaseApp = initializeApp({ credential: cert(serviceAccount as any) });
+    console.log('FCM: Firebase initialized successfully');
+  } catch (err) {
+    console.error('FCM: Firebase initialization failed', err);
+  }
+};
+
+export const sendPushNotification = async (
+  tokens: string[],
+  title: string,
+  body: string,
+  data?: Record<string, string>,
+): Promise<void> => {
+  if (!firebaseApp) {
+    console.warn('FCM: Not initialized. Skipping push notification.');
+    return;
+  }
+
+  if (!tokens.length) return;
+
+  try {
+    const message: MulticastMessage = {
+      tokens,
+      notification: { title, body },
+      data: data || {},
+      android: {
+        priority: 'high',
+        notification: { channelId: 'smartmart_default', sound: 'default' },
+      },
+      apns: {
+        payload: {
+          aps: {
+            sound: 'default',
+            badge: 1,
+            alert: { title, body },
+          },
+        },
+      },
+    };
+
+    const response = await getMessaging(firebaseApp).sendEachForMulticast(message);
+    console.log(`FCM: Sent to ${tokens.length} devices. Success: ${response.successCount}, Failure: ${response.failureCount}`);
+  } catch (err) {
+    console.error('FCM: Failed to send push notification', err);
+  }
+};
