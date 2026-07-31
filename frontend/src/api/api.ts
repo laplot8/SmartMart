@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig, AxiosError } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { showToast } from '../../utils/toast';
+import { showToast } from '../utils/toast';
 
 const API_BASE_URL = 'http://10.0.2.2:3000/api';
 
