@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../../permissions';
+import upload from '../../../config/multer';
 import { validate } from '../../../middlewares/validate';
 import {
   createProductSchema,
@@ -15,6 +16,7 @@ import {
   getSellerOrderById,
   updateOrderStatus,
   getSellerEarnings,
+  uploadProductImages,
 } from '../controllers/sellerController';
 
 const router = Router();
@@ -31,5 +33,7 @@ router.get('/orders/:id', getSellerOrderById);
 router.put('/orders/:id/status', validate(updateOrderStatusSchema), updateOrderStatus);
 
 router.get('/earnings', getSellerEarnings);
+
+router.post('/products/:id/images', upload.array('images', 5), uploadProductImages);
 
 export default router;

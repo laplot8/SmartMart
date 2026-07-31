@@ -7,6 +7,7 @@ import {
   notifyOrderCancelled,
 } from '../../../services/notificationService';
 import * as sellerRepository from '../repositories/sellerRepository';
+import cloudinary from '../../../config/cloudinary';
 
 const generateSlug = (name: string): string => {
   return name
@@ -249,4 +250,29 @@ export const getSellerEarnings = async (userId: string, query: any) => {
       pages: Math.ceil(filtered.length / limitNum),
     },
   };
+};
+
+export const uploadProductImages = async (
+  userId: string,
+  productId: string,
+  files: { buffer: Buffer; originalname: string; mimetype: string }[],
+) => {
+  const product = await sellerRepository.findProductById(productId);
+  if (!product) throw new AppError('Product not found', 404);
+  if (product.sellerId.toString() !== userId)
+    throw new AppError('Unauthorized', 403);
+
+  const uploadResults = await Promise.all(
+    files.map((file) => {
+      const base64 = file.buffer.toString('base64');
+      const dataUri = `data:${file.mimetype};base64,${base64}`;
+      return cloudinary.uploader.upload(dataUri, {
+        resource_type: 'image',
+        folder: 'smartmart/products',
+      });
+    }),
+  );
+
+  const imageUrls = uploadResults.map((r) => r.secure_url);
+  return sellerRepository.addImageUrls(productId, imageUrls);
 };

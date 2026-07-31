@@ -1,5 +1,10 @@
 import { api } from '../../../services/api/httpClient';
 
+export interface UploadedImage {
+  url: string;
+  publicId: string;
+}
+
 export interface SellerProductData {
   _id: string;
   name: string;
@@ -194,6 +199,25 @@ export const sellerApi = {
     status?: string;
   }): Promise<SellerEarningsResponse> => {
     const response = await api.get('/seller/earnings', { params });
+    return response.data;
+  },
+
+  uploadProductImages: async (
+    productId: string,
+    formData: FormData,
+    onProgress?: (progress: number) => void,
+  ): Promise<{ success: boolean; data: { product: SellerProductData } }> => {
+    const response = await api.post(
+      `/seller/products/${productId}/images`,
+      formData,
+      {
+        onUploadProgress: (event) => {
+          if (event.total && onProgress) {
+            onProgress(Math.round((event.loaded / event.total) * 100));
+          }
+        },
+      },
+    );
     return response.data;
   },
 };

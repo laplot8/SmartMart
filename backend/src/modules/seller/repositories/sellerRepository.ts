@@ -61,3 +61,14 @@ export const findOrderByIdRaw = async (id: string): Promise<any> => {
 export const findSellerEarningsOrders = async (filter: Record<string, any>): Promise<any[]> => {
   return Order.find(filter).sort({ createdAt: -1 }).lean();
 };
+
+export const addImageUrls = async (
+  productId: string,
+  imageUrls: string[],
+): Promise<any> => {
+  return Product.findByIdAndUpdate(
+    productId,
+    { $push: { images: { $each: imageUrls } } },
+    { new: true },
+  ).exec();
+};

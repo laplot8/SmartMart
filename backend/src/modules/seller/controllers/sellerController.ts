@@ -141,3 +141,29 @@ export const getSellerEarnings = async (
     next(error);
   }
 };
+
+export const uploadProductImages = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const files = (req as any).files as { buffer: Buffer; originalname: string; mimetype: string }[];
+    if (!files || files.length === 0) {
+      res.status(400).json({ success: false, error: { message: 'No image files provided' } });
+      return;
+    }
+    const result = await sellerService.uploadProductImages(
+      req.user.userId,
+      req.params.id,
+      files,
+    );
+    res.json({ success: true, data: { product: result } });
+  } catch (error) {
+    next(error);
+  }
+};
