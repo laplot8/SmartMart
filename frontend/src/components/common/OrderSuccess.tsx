@@ -101,7 +101,7 @@ const OrderSuccess = ({
           style={styles.header}
         >
           <LottieView
-            source={require('../assets/animations/success.json')}
+            source={require('../../../assets/animations/success.json')}
             autoPlay
             loop={false}
             style={styles.animation}

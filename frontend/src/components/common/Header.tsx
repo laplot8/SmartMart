@@ -17,8 +17,8 @@ const Header = () => {
         <Image
           source={
             isDark
-              ? require('../assets/images/logo-square-dark.png')
-              : require('../assets/images/logo-square-light.png')
+              ? require('../../../assets/images/logo-square-dark.png')
+              : require('../../../assets/images/logo-square-light.png')
           }
           style={styles.logo}
           resizeMode="contain"

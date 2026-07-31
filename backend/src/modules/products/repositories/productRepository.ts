@@ -29,10 +29,7 @@ export const createProduct = async (data: any): Promise<any> => {
   return Product.create(data);
 };
 
-export const updateProductById = async (
-  id: string,
-  data: any,
-): Promise<any> => {
+export const updateProductById = async (id: string, data: any): Promise<any> => {
   return Product.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
@@ -49,6 +46,14 @@ export const incrementProductStats = async (
   await Product.findByIdAndUpdate(id, {
     $inc: { stock: stockInc, totalSold: soldInc, totalRevenue: revenueInc },
   }).exec();
+};
+
+export const restoreStockForOrder = async (
+  items: { productId: string | any; quantity: number; total: number }[],
+): Promise<void> => {
+  for (const item of items) {
+    await incrementProductStats(item.productId, item.quantity, -item.quantity, -item.total);
+  }
 };
 
 export const updateProductRating = async (

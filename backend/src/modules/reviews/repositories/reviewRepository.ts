@@ -25,9 +25,7 @@ export const countReviews = async (filter: Record<string, any>): Promise<number>
   return Review.countDocuments(filter);
 };
 
-export const aggregateProductRating = async (
-  productId: string,
-): Promise<any[]> => {
+export const aggregateProductRating = async (productId: string): Promise<any[]> => {
   return Review.aggregate([
     { $match: { productId, status: 'approved' } },
     { $group: { _id: null, avgRating: { $avg: '$rating' }, count: { $sum: 1 } } },

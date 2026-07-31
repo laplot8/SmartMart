@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -9,13 +9,12 @@ import Dropdown from '../../../components/forms/Dropdown';
 import Badge from '../../../components/common/Badge';
 import ErrorState from '../../../components/common/ErrorState';
 import ConfirmationDialog from '../../../components/dialogs/ConfirmationDialog';
-import BottomSheetModal from '../../../components/bottomSheets/BottomSheetModal';
 import DatePicker from '../../../components/forms/DatePicker';
 import Timeline from '../../../components/common/Timeline';
 import Rating from '../../../components/forms/Rating';
 import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../../../app/theme/design';
+import { SPACING, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ComponentPreview'>;
 

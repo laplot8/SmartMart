@@ -1,4 +1,4 @@
-import mongoose, { Schema, Model } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 import { IBaseDocument } from './baseModel';
 
 export interface ICategory extends IBaseDocument {
@@ -12,12 +12,10 @@ export interface ICategory extends IBaseDocument {
   image?: string;
 }
 
-interface ICategoryModel extends Model<ICategory> {}
-
-const CategorySchema = new Schema<ICategory, ICategoryModel>(
+const CategorySchema = new Schema<ICategory>(
   {
     name: { type: String, required: true, trim: true },
-    slug: { type: String, required: true, unique: true, lowercase: true },
+    slug: { type: String, required: true, lowercase: true },
     description: { type: String, default: '' },
     parentId: {
       type: Schema.Types.ObjectId,
@@ -36,4 +34,5 @@ CategorySchema.index({ slug: 1 }, { unique: true });
 CategorySchema.index({ parentId: 1 });
 CategorySchema.index({ isActive: 1, sortOrder: 1 });
 
-export const Category = mongoose.models.Category || mongoose.model<ICategory, ICategoryModel>('Category', CategorySchema);
+export const Category =
+  mongoose.models.Category || mongoose.model<ICategory>('Category', CategorySchema);

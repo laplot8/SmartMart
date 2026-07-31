@@ -124,7 +124,7 @@ const RegisterScreen = ({ route, navigation }: Props) => {
         password,
         firstName,
         lastName,
-        role: 'customer',
+        role: from === 'seller' ? 'seller' : 'customer',
       });
 
       navigation.reset({

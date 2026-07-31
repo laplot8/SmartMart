@@ -30,7 +30,7 @@ const OTPVerificationScreen = ({ navigation, route }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const { email, from } = route.params;
-  const { verifyEmail, sendOtp, sendResetOtp } = useAuth();
+  const { verifyEmail, sendOtp, sendResetOtp, user } = useAuth();
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [timer, setTimer] = useState(RESEND_TIMER);
   const [canResend, setCanResend] = useState(false);
@@ -91,6 +91,16 @@ const OTPVerificationScreen = ({ navigation, route }: Props) => {
       showToast.success('Email verified successfully!');
       if (from === 'forgot-password') {
         navigation.navigate('ResetPassword', { email, otp: code });
+      } else if (user?.role === 'seller') {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Seller' }],
+        });
+      } else if (user?.role === 'admin') {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Admin' }],
+        });
       } else {
         navigation.reset({
           index: 0,

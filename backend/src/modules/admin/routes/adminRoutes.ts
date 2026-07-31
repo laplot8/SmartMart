@@ -1,20 +1,41 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../../permissions';
 import { validate } from '../../../middlewares/validate';
-import { createCategorySchema, createCouponSchema, updateRefundRequestSchema, updateUserSchema } from '../validators/adminValidators';
+import { strictLimiter } from '../../../middlewares/rateLimiter';
 import {
-  getUsers, getUserById, updateUser, deleteUser,
-  getSellers, updateSeller, deleteSeller,
-  getAdminProducts, updateAdminProduct, deleteAdminProduct,
-  getAdminOrders, updateAdminOrder,
-  getCategories, createCategory, updateCategory, deleteCategory,
-  getCoupons, createCoupon, updateCoupon, deleteCoupon,
-  getRefundRequests, updateRefundRequest,
+  createCategorySchema,
+  createCouponSchema,
+  updateRefundRequestSchema,
+  updateUserSchema,
+} from '../validators/adminValidators';
+import {
+  getUsers,
+  getUserById,
+  updateUser,
+  deleteUser,
+  getSellers,
+  updateSeller,
+  deleteSeller,
+  getAdminProducts,
+  updateAdminProduct,
+  deleteAdminProduct,
+  getAdminOrders,
+  updateAdminOrder,
+  getCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  getCoupons,
+  createCoupon,
+  updateCoupon,
+  deleteCoupon,
+  getRefundRequests,
+  updateRefundRequest,
 } from '../controllers/adminController';
 
 const router = Router();
 
-router.use(authenticate, authorize('admin'));
+router.use(authenticate, authorize('admin'), strictLimiter);
 
 router.get('/users', getUsers);
 router.get('/users/:id', getUserById);

@@ -23,7 +23,14 @@ import type {
 
 const ALLOWED_REGISTER_ROLES = ['customer', 'seller'] as const;
 
-const buildAuthResponse = (user: { _id: unknown; email: string; firstName: string; lastName: string; role: string; status: string }): AuthResponseDto => ({
+const buildAuthResponse = (user: {
+  _id: unknown;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  status: string;
+}): AuthResponseDto => ({
   user: {
     id: String(user._id),
     email: user.email,
@@ -43,7 +50,11 @@ export const register = async (dto: RegisterRequestDto): Promise<AuthResponseDto
     throw new AppError('Email, password, firstName, and lastName are required', 400);
   }
 
-  const sanitizedRole = ALLOWED_REGISTER_ROLES.includes(role as typeof ALLOWED_REGISTER_ROLES[number]) ? role! : 'customer';
+  const sanitizedRole = ALLOWED_REGISTER_ROLES.includes(
+    role as (typeof ALLOWED_REGISTER_ROLES)[number],
+  )
+    ? role!
+    : 'customer';
 
   const existingUser = await authRepository.findUserByEmail(email);
   if (existingUser) {
@@ -221,7 +232,10 @@ export const resetWithOtp = async (
     throw new AppError('Email, OTP, and new password are required', 400);
   }
 
-  const user = await authRepository.findUserByEmail(email, { selectOtp: true, selectPassword: true });
+  const user = await authRepository.findUserByEmail(email, {
+    selectOtp: true,
+    selectPassword: true,
+  });
   if (!user) {
     throw new AppError('User not found', 404);
   }

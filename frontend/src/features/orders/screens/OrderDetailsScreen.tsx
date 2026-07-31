@@ -14,7 +14,6 @@ import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import { useAuth } from '../../../context/AuthContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
-import Button from '../../../components/buttons/Button';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import { formatPrice } from '../../../utils/format';
 import {

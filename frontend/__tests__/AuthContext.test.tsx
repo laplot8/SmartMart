@@ -38,7 +38,7 @@ beforeEach(() => {
 describe('AuthProvider', () => {
   it('renders without crashing', () => {
     mockLoadStoredAuth.mockResolvedValue(null);
-    const renderer = TestRenderer.create(<AuthProvider><null /></AuthProvider>);
+    const renderer = TestRenderer.create(<AuthProvider><></></AuthProvider>);
     renderer.unmount();
   });
 

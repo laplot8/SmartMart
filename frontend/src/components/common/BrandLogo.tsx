@@ -13,8 +13,8 @@ const BrandLogo = ({ size = 70 }: BrandLogoProps) => {
     <Image
       source={
         isDark
-          ? require('../assets/images/logo-square-dark.png')
-          : require('../assets/images/logo-square-light.png')
+          ? require('../../../assets/images/logo-square-dark.png')
+          : require('../../../assets/images/logo-square-light.png')
       }
       style={[styles.logo, { width: size, height: size }]}
       resizeMode="contain"

@@ -17,11 +17,14 @@ interface ICartModel extends Model<ICart> {
   findByUser(userId: mongoose.Types.ObjectId): Promise<ICart | null>;
 }
 
-const cartItemSchema = new Schema<ICartItem>({
-  productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
-  quantity: { type: Number, required: true, min: 1, default: 1 },
-  addedAt: { type: Date, default: Date.now },
-}, { _id: true });
+const cartItemSchema = new Schema<ICartItem>(
+  {
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+    quantity: { type: Number, required: true, min: 1, default: 1 },
+    addedAt: { type: Date, default: Date.now },
+  },
+  { _id: true },
+);
 
 const CartSchema = new Schema<ICart, ICartModel>(
   {
@@ -29,8 +32,6 @@ const CartSchema = new Schema<ICart, ICartModel>(
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      unique: true,
-      index: true,
     },
     sellerId: {
       type: Schema.Types.ObjectId,
@@ -44,7 +45,7 @@ const CartSchema = new Schema<ICart, ICartModel>(
   { timestamps: true },
 );
 
-CartSchema.index({ userId: 1 });
+CartSchema.index({ userId: 1 }, { unique: true });
 CartSchema.index({ sellerId: 1 });
 CartSchema.index({ 'items.productId': 1 });
 

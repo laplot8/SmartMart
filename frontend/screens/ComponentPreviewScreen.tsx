@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../theme/ThemeContext';
@@ -9,13 +9,12 @@ import Dropdown from '../components/Dropdown';
 import Badge from '../components/Badge';
 import ErrorState from '../components/ErrorState';
 import ConfirmationDialog from '../components/ConfirmationDialog';
-import BottomSheetModal from '../components/BottomSheetModal';
 import DatePicker from '../components/DatePicker';
 import Timeline from '../components/Timeline';
 import Rating from '../components/Rating';
 import Button from '../components/Button';
 import InputField from '../components/InputField';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../theme/design';
+import { SPACING, FONT_SIZE, FONT_WEIGHT } from '../theme/design';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ComponentPreview'>;
 

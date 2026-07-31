@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,11 @@ import {
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../theme/ThemeContext';
 import { SellerStackParamList } from '../navigation/SellerNavigator';
 import ScreenHeader from '../components/ScreenHeader';
 import StatCard from '../components/StatCard';
 import { ModalScrollView } from '../components/ModalScrollViews';
-import Button from '../components/Button';
 import { DUMMY_ORDERS, DUMMY_PRODUCTS, DUMMY_ANALYTICS } from '../utils/sellerData';
 import { formatPrice } from '../utils/format';
 import {

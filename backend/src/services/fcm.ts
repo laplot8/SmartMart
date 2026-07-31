@@ -1,5 +1,7 @@
 import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
 import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
+import fs from 'fs';
+import path from 'path';
 
 let firebaseApp: App | null = null;
 
@@ -13,15 +15,21 @@ const getServiceAccount = (): Record<string, string> | null => {
     }
   }
 
-  const fs = require('fs');
-  const path = require('path');
-  const filePath = path.resolve(process.cwd(), 'firebase-service-account.json');
-  if (fs.existsSync(filePath)) {
-    try {
-      return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-    } catch {
-      console.error('FCM: Failed to parse firebase-service-account.json');
-      return null;
+  const candidates = [
+    process.env.FIREBASE_SERVICE_ACCOUNT_PATH,
+    'config/firebase-service-account.json',
+    'firebase-service-account.json',
+  ]
+    .filter(Boolean)
+    .map((filePath) => path.resolve(process.cwd(), filePath as string));
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) {
+      try {
+        return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      } catch {
+        console.error(`FCM: Failed to parse ${filePath}`);
+        return null;
+      }
     }
   }
 
@@ -83,7 +91,9 @@ export const sendPushNotification = async (
     };
 
     const response = await getMessaging(firebaseApp).sendEachForMulticast(message);
-    console.log(`FCM: Sent to ${tokens.length} devices. Success: ${response.successCount}, Failure: ${response.failureCount}`);
+    console.log(
+      `FCM: Sent to ${tokens.length} devices. Success: ${response.successCount}, Failure: ${response.failureCount}`,
+    );
   } catch (err) {
     console.error('FCM: Failed to send push notification', err);
   }

@@ -5,7 +5,9 @@ import {
   Image,
   StyleSheet,
   FlatList,
+  TouchableOpacity,
 } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -40,6 +42,28 @@ interface CheckoutItem {
   subtotal: number;
 }
 
+type PaymentMethod = 'cod' | 'card';
+
+const PAYMENT_OPTIONS: {
+  id: PaymentMethod;
+  title: string;
+  subtitle: string;
+  icon: string;
+}[] = [
+  {
+    id: 'cod',
+    title: 'Cash on Delivery',
+    subtitle: 'Pay when your order arrives at your door',
+    icon: 'cash-outline',
+  },
+  {
+    id: 'card',
+    title: 'Simulated Card Payment',
+    subtitle: 'Demo payment only — no real charge is made',
+    icon: 'card-outline',
+  },
+];
+
 const CheckoutScreen = ({ navigation, route }: Props) => {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -49,6 +73,7 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [placedOrder, setPlacedOrder] = useState<{
     id: string;
     date: string;
@@ -121,9 +146,11 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
   };
 
   const handlePlaceOrder = async () => {
+    const paymentLabel =
+      paymentMethod === 'cod' ? 'Cash on Delivery' : 'Simulated Card Payment';
     showAlert({
       title: 'Confirm Order',
-      message: `Place order for ${formatPrice(totalBill)}?`,
+      message: `Place order for ${formatPrice(totalBill)} via ${paymentLabel}?`,
       variant: 'warning',
       actions: [
         { text: 'Cancel', style: 'cancel' },
@@ -263,10 +290,10 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
         grandTotal={totalBill}
         message={
           params?.mode === 'buynow'
-            ? `Your purchase of ${checkoutItems[0]?.product.name} has been completed.`
+            ? `Your purchase of ${checkoutItems[0]?.product.name} has been completed. Payment method: ${paymentMethod === 'cod' ? 'Cash on Delivery' : 'Simulated Card Payment'}.`
             : `Your order of ${totalQuantity} item${
                 totalQuantity > 1 ? 's' : ''
-              } has been placed.`
+              } has been placed. Payment method: ${paymentMethod === 'cod' ? 'Cash on Delivery' : 'Simulated Card Payment'}.`
         }
         onContinue={handleContinueShopping}
         autoRedirectMs={30000}
@@ -325,12 +352,77 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
             </Text>
           </View>
         </View>
+
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          Payment Method
+        </Text>
+
+        {PAYMENT_OPTIONS.map(option => {
+          const selected = paymentMethod === option.id;
+          return (
+            <TouchableOpacity
+              key={option.id}
+              style={[
+                styles.paymentOption,
+                selected
+                  ? styles.paymentOptionSelected
+                  : styles.paymentOptionUnselected,
+              ]}
+              onPress={() => setPaymentMethod(option.id)}
+              activeOpacity={0.7}
+            >
+              <View
+                style={[
+                  styles.paymentOptionIcon,
+                  {
+                    backgroundColor: selected
+                      ? colors.primary
+                      : colors.surface,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={option.icon}
+                  size={22}
+                  color={selected ? colors.primaryText : colors.icon}
+                />
+              </View>
+              <View style={styles.paymentOptionInfo}>
+                <Text
+                  style={[styles.paymentOptionTitle, { color: colors.text }]}
+                >
+                  {option.title}
+                </Text>
+                <Text
+                  style={[
+                    styles.paymentOptionSubtitle,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  {option.subtitle}
+                </Text>
+              </View>
+              <Ionicons
+                name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                size={24}
+                color={selected ? colors.primary : colors.border}
+              />
+            </TouchableOpacity>
+          );
+        })}
       </ModalScrollView>
       </AnimatedScreenWrapper>
 
       <View style={styles.footer}>
         <Button
-          title={isProcessing ? 'Processing...' : `Place Order — ${formatPrice(totalBill)}`}
+          title={
+            isProcessing
+              ? 'Processing...'
+              : paymentMethod === 'card'
+              ? `Pay ${formatPrice(totalBill)} — Simulated`
+              : `Place Order — ${formatPrice(totalBill)}`
+          }
           loading={isProcessing}
           disabled={isProcessing}
           onPress={checkGuestAndProceed}
@@ -423,6 +515,42 @@ const createStyles = (colors: ThemeColors) =>
     totalDivider: {
       height: 1,
       marginVertical: SPACING.sm,
+    },
+    paymentOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: RADIUS.md,
+      borderWidth: 1.5,
+      padding: SPACING.md,
+      marginBottom: SPACING.sm,
+    },
+    paymentOptionSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.surface,
+    },
+    paymentOptionUnselected: {
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+    },
+    paymentOptionIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.sm,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: SPACING.md,
+    },
+    paymentOptionInfo: {
+      flex: 1,
+    },
+    paymentOptionTitle: {
+      fontSize: FONT_SIZE.lg,
+      fontWeight: FONT_WEIGHT.semibold,
+    },
+    paymentOptionSubtitle: {
+      fontSize: FONT_SIZE.sm,
+      marginTop: SPACING.xxs,
     },
     footer: {
       paddingHorizontal: SPACING.screen,

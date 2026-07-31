@@ -20,10 +20,7 @@ export const findUserById = async (id: string): Promise<any> => {
   return User.findById(id).lean();
 };
 
-export const updateUserById = async (
-  id: string,
-  data: Record<string, any>,
-): Promise<any> => {
+export const updateUserById = async (id: string, data: Record<string, any>): Promise<any> => {
   return User.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
@@ -56,10 +53,7 @@ export const countProducts = async (filter: Record<string, any>): Promise<number
   return Product.countDocuments(filter);
 };
 
-export const updateProductById = async (
-  id: string,
-  data: Record<string, any>,
-): Promise<any> => {
+export const updateProductById = async (id: string, data: Record<string, any>): Promise<any> => {
   return Product.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
@@ -85,10 +79,7 @@ export const countOrders = async (filter: Record<string, any>): Promise<number> 
   return Order.countDocuments(filter);
 };
 
-export const updateOrderById = async (
-  id: string,
-  data: Record<string, any>,
-): Promise<any> => {
+export const updateOrderById = async (id: string, data: Record<string, any>): Promise<any> => {
   return Order.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
@@ -120,10 +111,7 @@ export const findCategoryBySlug = async (slug: string): Promise<any> => {
   return Category.findOne({ slug }).lean();
 };
 
-export const updateCategoryById = async (
-  id: string,
-  data: Record<string, any>,
-): Promise<any> => {
+export const updateCategoryById = async (id: string, data: Record<string, any>): Promise<any> => {
   return Category.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
@@ -151,10 +139,7 @@ export const findCouponByCode = async (code: string): Promise<any> => {
   return Coupon.findOne({ code }).lean();
 };
 
-export const updateCouponById = async (
-  id: string,
-  data: Record<string, any>,
-): Promise<any> => {
+export const updateCouponById = async (id: string, data: Record<string, any>): Promise<any> => {
   return Coupon.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
@@ -162,18 +147,14 @@ export const deleteCouponById = async (id: string): Promise<any> => {
   return Coupon.findByIdAndDelete(id).exec();
 };
 
-export const aggregateProductCounts = async (
-  sellerIds: any[],
-): Promise<any[]> => {
+export const aggregateProductCounts = async (sellerIds: any[]): Promise<any[]> => {
   return Product.aggregate([
     { $match: { sellerId: { $in: sellerIds } } },
     { $group: { _id: '$sellerId', count: { $sum: 1 }, revenue: { $sum: '$totalRevenue' } } },
   ]);
 };
 
-export const aggregateOrderCounts = async (
-  sellerIds: any[],
-): Promise<any[]> => {
+export const aggregateOrderCounts = async (sellerIds: any[]): Promise<any[]> => {
   return Order.aggregate([
     { $match: { sellerId: { $in: sellerIds } } },
     { $group: { _id: '$sellerId', count: { $sum: 1 }, revenue: { $sum: '$total' } } },

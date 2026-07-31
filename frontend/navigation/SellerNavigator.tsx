@@ -1,8 +1,6 @@
 import React from 'react';
-import { View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTheme } from '../theme/ThemeContext';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import SellerDashboardScreen from '../screens/SellerDashboardScreen';
 import SellerAnalyticsScreen from '../screens/SellerAnalyticsScreen';
 import SellerProductListScreen from '../screens/SellerProductListScreen';

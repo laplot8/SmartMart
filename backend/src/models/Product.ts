@@ -32,10 +32,10 @@ interface IProductModel extends Model<IProduct> {
 const ProductSchema = new Schema<IProduct, IProductModel>(
   {
     name: { type: String, required: true, trim: true },
-    slug: { type: String, required: true, unique: true, lowercase: true },
+    slug: { type: String, required: true, lowercase: true },
     description: { type: String, default: '' },
-    brand: { type: String, default: '', index: true },
-    category: { type: String, required: true, index: true },
+    brand: { type: String, default: '' },
+    category: { type: String, required: true },
     price: { type: Number, required: true, min: 0 },
     compareAtPrice: { type: Number, min: 0 },
     stock: { type: Number, default: 0, min: 0 },
@@ -44,17 +44,15 @@ const ProductSchema = new Schema<IProduct, IProductModel>(
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
-    sku: { type: String, required: true, unique: true },
+    sku: { type: String, required: true },
     status: {
       type: String,
       enum: ['active', 'inactive', 'out_of_stock'],
       default: 'active',
-      index: true,
     },
     isFeatured: { type: Boolean, default: false },
-    tags: { type: [String], default: [], index: true },
+    tags: { type: [String], default: [] },
     rating: { type: Number, default: 0, min: 0, max: 5 },
     reviewCount: { type: Number, default: 0 },
     totalSold: { type: Number, default: 0 },
@@ -73,4 +71,5 @@ ProductSchema.index({ price: 1 });
 ProductSchema.index({ createdAt: -1 });
 ProductSchema.index({ isFeatured: 1, status: 1 });
 
-export const Product = mongoose.models.Product || mongoose.model<IProduct, IProductModel>('Product', ProductSchema);
+export const Product =
+  mongoose.models.Product || mongoose.model<IProduct, IProductModel>('Product', ProductSchema);

@@ -4,15 +4,13 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useTheme, ThemeColors } from '../theme/ThemeContext';
+import { useTheme } from '../theme/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStatusBarPref } from '../context/StatusBarContext';
 import { SellerStackParamList } from '../navigation/SellerNavigator';
 import ScreenHeader from '../components/ScreenHeader';
 import ModalSheet from '../components/ModalSheet';
 import { ModalScrollView, ModalFlatList } from '../components/ModalScrollViews';
-import { showAlert } from '../components/CustomAlert';
-import { RootStackParamList } from '../navigation/AppNavigator';
 import {
   SPACING,
   RADIUS,
@@ -21,7 +19,6 @@ import {
   SEMANTIC,
   shadow,
 } from '../theme/design';
-import { logger } from '../utils/logger';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerSettings'>;
 

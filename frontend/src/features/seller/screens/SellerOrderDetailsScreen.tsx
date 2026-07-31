@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,11 +7,10 @@ import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
-import Button from '../../../components/buttons/Button';
 import { sellerApi, SellerOrderData, mapOrderStatus } from '../../../features/seller/api/sellerApi';
 import { formatPrice } from '../../../utils/format';
 import { showToast } from '../../../utils/toast';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../../../app/theme/design';
+import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerOrderDetails'>;
 
@@ -25,7 +24,7 @@ const SellerOrderDetailsScreen = ({ navigation, route }: Props) => {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
 
-  const fetchOrder = async () => {
+  const fetchOrder = useCallback(async () => {
     try {
       setLoading(true);
       const res = await sellerApi.getOrderById(orderId);
@@ -35,11 +34,11 @@ const SellerOrderDetailsScreen = ({ navigation, route }: Props) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [orderId]);
 
   useEffect(() => {
     fetchOrder();
-  }, [orderId]);
+  }, [fetchOrder]);
 
   const handleStatusChange = async (newStatus: string) => {
     if (newStatus === order?.status) return;

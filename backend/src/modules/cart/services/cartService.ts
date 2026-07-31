@@ -10,10 +10,7 @@ export const getCart = async (userId: string) => {
   return { cart };
 };
 
-export const addItem = async (
-  userId: string,
-  body: { productId: string; quantity?: number },
-) => {
+export const addItem = async (userId: string, body: { productId: string; quantity?: number }) => {
   const { productId, quantity = 1 } = body;
 
   if (!productId) {
@@ -49,9 +46,7 @@ export const addItem = async (
       (cart as any).items.push({ productId: productId as any, quantity: qty });
     }
 
-    const firstProduct = await productRepository.findProductById(
-      (cart as any).items[0]?.productId,
-    );
+    const firstProduct = await productRepository.findProductById((cart as any).items[0]?.productId);
     if (firstProduct) {
       (cart as any).sellerId = firstProduct.sellerId;
     }
@@ -63,11 +58,7 @@ export const addItem = async (
   return { cart: populated };
 };
 
-export const updateItem = async (
-  userId: string,
-  itemId: string,
-  body: { quantity: number },
-) => {
+export const updateItem = async (userId: string, itemId: string, body: { quantity: number }) => {
   const { quantity } = body;
 
   if (!quantity || quantity < 1) {

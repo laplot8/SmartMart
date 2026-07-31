@@ -11,7 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import { logger } from '../utils/logger';
 import { cartApi, MappedCartItem, mapCartItem } from '../features/cart/api/cartApi';
-import { orderApi, mapOrder, MappedOrder } from '../features/orders/api/orderApi';
+import { orderApi, mapOrder } from '../features/orders/api/orderApi';
 
 export interface CartItem {
   product: any;

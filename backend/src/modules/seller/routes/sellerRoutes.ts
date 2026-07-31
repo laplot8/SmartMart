@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../../permissions';
 import { validate } from '../../../middlewares/validate';
-import { createProductSchema, updateProductSchema } from '../../products/validators/productValidators';
+import {
+  createProductSchema,
+  updateProductSchema,
+} from '../../products/validators/productValidators';
 import { updateOrderStatusSchema } from '../validators/sellerValidators';
 import {
   getMyProducts,

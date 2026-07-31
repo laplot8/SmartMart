@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,9 +13,8 @@ import { AdminStackParamList } from '../navigation/AdminNavigator';
 import ScreenHeader from '../components/ScreenHeader';
 import StatCard from '../components/StatCard';
 import { ModalScrollView } from '../components/ModalScrollViews';
-import Button from '../components/Button';
 import StatusBadge from '../components/StatusBadge';
-import { DUMMY_ADMIN_USERS, DUMMY_ADMIN_SELLERS, DUMMY_ADMIN_PRODUCTS, DUMMY_ADMIN_ORDERS, DUMMY_REFUNDS, DUMMY_DAILY_REVENUE, DUMMY_CATEGORY_REVENUE } from '../utils/adminData';
+import { DUMMY_ADMIN_USERS, DUMMY_ADMIN_SELLERS, DUMMY_ADMIN_PRODUCTS, DUMMY_ADMIN_ORDERS, DUMMY_REFUNDS } from '../utils/adminData';
 import { formatPrice } from '../utils/format';
 import {
   SPACING,

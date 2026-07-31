@@ -46,62 +46,62 @@ export const DUMMY_PRODUCTS: SellerProduct[] = [
   {
     id: 'sp1', name: 'iPhone 16 Pro', price: 999, stock: 16,
     category: 'Electronics', rating: 4.8, sold: 124, revenue: 123876,
-    image: require('../assets/images/iphone-16-pro.png'),
+    image: require('../../assets/images/iphone-16-pro.png'),
   },
   {
     id: 'sp2', name: 'Samsung Galaxy S24 Ultra', price: 849, stock: 22,
     category: 'Electronics', rating: 4.7, sold: 98, revenue: 83152,
-    image: require('../assets/images/samsung-galaxy-s24-ultra.png'),
+    image: require('../../assets/images/samsung-galaxy-s24-ultra.png'),
   },
   {
     id: 'sp3', name: 'MacBook Air M3', price: 1199, stock: 8,
     category: 'Electronics', rating: 4.9, sold: 56, revenue: 67144,
-    image: require('../assets/images/macbook-air-m3.png'),
+    image: require('../../assets/images/macbook-air-m3.png'),
   },
   {
     id: 'sp4', name: 'Nike Air Max 90', price: 130, stock: 40,
     category: 'Clothing', rating: 4.5, sold: 210, revenue: 27300,
-    image: require('../assets/images/nike-air-max-90.png'),
+    image: require('../../assets/images/nike-air-max-90.png'),
   },
   {
     id: 'sp5', name: "Levi's 501 Original Jeans", price: 69, stock: 50,
     category: 'Clothing', rating: 4.4, sold: 180, revenue: 12420,
-    image: require('../assets/images/levis-501-original-jeans.png'),
+    image: require('../../assets/images/levis-501-original-jeans.png'),
   },
   {
     id: 'sp6', name: 'Adidas Originals Hoodie', price: 85, stock: 42,
     category: 'Clothing', rating: 4.3, sold: 145, revenue: 12325,
-    image: require('../assets/images/adidas-originals-hoodie.png'),
+    image: require('../../assets/images/adidas-originals-hoodie.png'),
   },
   {
     id: 'sp7', name: 'AirPods Pro 2nd Gen', price: 249, stock: 28,
     category: 'Accessories', rating: 4.7, sold: 89, revenue: 22161,
-    image: require('../assets/images/airpods-pro-2nd-generation.png'),
+    image: require('../../assets/images/airpods-pro-2nd-generation.png'),
   },
   {
     id: 'sp8', name: 'Apple Watch Ultra 2', price: 799, stock: 10,
     category: 'Accessories', rating: 4.8, sold: 34, revenue: 27166,
-    image: require('../assets/images/apple-watch-ultra-2.png'),
+    image: require('../../assets/images/apple-watch-ultra-2.png'),
   },
   {
     id: 'sp9', name: 'Ray-Ban Classic Aviator', price: 159, stock: 18,
     category: 'Accessories', rating: 4.6, sold: 67, revenue: 10653,
-    image: require('../assets/images/ray-ban-classic-aviator-rb3025.png'),
+    image: require('../../assets/images/ray-ban-classic-aviator-rb3025.png'),
   },
   {
     id: 'sp10', name: 'Dyson V15 Detect Vacuum', price: 749, stock: 5,
     category: 'Home', rating: 4.6, sold: 23, revenue: 17227,
-    image: require('../assets/images/dyson-v15-detect.png'),
+    image: require('../../assets/images/dyson-v15-detect.png'),
   },
   {
     id: 'sp11', name: 'Nespresso Vertuo Next', price: 199, stock: 12,
     category: 'Home', rating: 4.3, sold: 41, revenue: 8159,
-    image: require('../assets/images/nespresso-vertuo-next.png'),
+    image: require('../../assets/images/nespresso-vertuo-next.png'),
   },
   {
     id: 'sp12', name: 'Premium Yoga Mat', price: 35, stock: 60,
     category: 'Sports', rating: 4.2, sold: 156, revenue: 5460,
-    image: require('../assets/images/premium-yoga-mat.png'),
+    image: require('../../assets/images/premium-yoga-mat.png'),
   },
 ];
 

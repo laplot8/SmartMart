@@ -23,7 +23,11 @@ export const createCategorySchema = z.object({
 });
 
 export const createCouponSchema = z.object({
-  code: z.string().min(1, 'Code is required').max(50).transform(c => c.toUpperCase()),
+  code: z
+    .string()
+    .min(1, 'Code is required')
+    .max(50)
+    .transform((c) => c.toUpperCase()),
   discountType: z.enum(['percentage', 'fixed']),
   discountValue: z.number().min(0, 'Discount value must be non-negative'),
   minPurchase: z.number().min(0).optional().default(0),

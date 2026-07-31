@@ -2,11 +2,7 @@ import { Response, NextFunction } from 'express';
 import { Request } from 'express';
 import * as authService from '../services/authService';
 
-export const register = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
+export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const result = await authService.register(req.body);
     res.status(201).json({ success: true, data: result });
@@ -15,11 +11,7 @@ export const register = async (
   }
 };
 
-export const login = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
+export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const result = await authService.login(req.body);
     res.json({ success: true, data: result });
@@ -41,11 +33,7 @@ export const refreshToken = async (
   }
 };
 
-export const sendOtp = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
+export const sendOtp = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const result = await authService.sendOtp(req.body.email);
     res.json({ success: true, ...result });

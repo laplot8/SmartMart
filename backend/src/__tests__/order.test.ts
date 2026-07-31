@@ -46,7 +46,11 @@ describe('POST /orders', () => {
   it('requires authentication', async () => {
     const res = await request(app)
       .post('/orders')
-      .send({ items: [{ productId: new mongoose.Types.ObjectId().toString(), quantity: 1 }], shippingAddress, paymentMethod: 'card' });
+      .send({
+        items: [{ productId: new mongoose.Types.ObjectId().toString(), quantity: 1 }],
+        shippingAddress,
+        paymentMethod: 'card',
+      });
 
     expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
@@ -135,9 +139,7 @@ describe('GET /orders', () => {
         paymentMethod: 'card',
       });
 
-    const res = await request(app)
-      .get('/orders')
-      .set('Authorization', `Bearer ${token}`);
+    const res = await request(app).get('/orders').set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);

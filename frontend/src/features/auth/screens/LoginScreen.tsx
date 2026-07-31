@@ -84,13 +84,15 @@ const LoginScreen = ({ route, navigation }: Props) => {
 
     setAuthLoading(true);
     try {
-      await login(email, password);
+      const loggedInUser = await login(email, password);
 
       if (remember) {
         await AsyncStorage.setItem('@remembered_email', email);
       } else {
         await AsyncStorage.removeItem('@remembered_email');
       }
+
+      const role = loggedInUser?.role;
 
       if (fromCheckout && returnTo) {
         const pendingCheckoutJson = await AsyncStorage.getItem('@pending_checkout');
@@ -105,6 +107,16 @@ const LoginScreen = ({ route, navigation }: Props) => {
             { name: 'Main' },
             { name: 'Checkout', params: checkoutParams },
           ],
+        });
+      } else if (role === 'seller') {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Seller' }],
+        });
+      } else if (role === 'admin') {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Admin' }],
         });
       } else {
         navigation.reset({

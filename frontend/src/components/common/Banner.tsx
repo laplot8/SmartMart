@@ -5,9 +5,9 @@ import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, RADIUS } from '../../app/theme/design';
 
 const bannerImages = [
-  require('../assets/images/banner-1.png'),
-  require('../assets/images/banner-4.png'),
-  require('../assets/images/banner-5.png'),
+  require('../../../assets/images/banner-1.png'),
+  require('../../../assets/images/banner-4.png'),
+  require('../../../assets/images/banner-5.png'),
 ];
 
 const Banner = () => {

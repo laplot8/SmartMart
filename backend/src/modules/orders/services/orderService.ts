@@ -124,10 +124,7 @@ export const getOrderById = async (userId: string, orderId: string) => {
   return { order };
 };
 
-export const updateOrderStatus = async (
-  orderId: string,
-  newStatus: string,
-): Promise<void> => {
+export const updateOrderStatus = async (orderId: string, newStatus: string): Promise<void> => {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new Error('Order not found');
 
@@ -139,7 +136,8 @@ export const updateOrderStatus = async (
   (order as any).status = newStatus;
 
   if (wasCancelled) {
-    (order as any).notes = `${order.notes ? order.notes + '\n' : ''}Cancelled on ${new Date().toISOString()}`;
+    (order as any).notes =
+      `${order.notes ? order.notes + '\n' : ''}Cancelled on ${new Date().toISOString()}`;
     await orderRepository.saveOrder(order);
     await restoreStockForOrder(order);
   } else {
@@ -147,19 +145,18 @@ export const updateOrderStatus = async (
   }
 };
 
-export const requestRefund = async (
-  userId: string,
-  orderId: string,
-  reason?: string,
-) => {
+export const requestRefund = async (userId: string, orderId: string, reason?: string) => {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new AppError('Order not found', 404);
   if (order.userId.toString() !== userId) throw new AppError('Unauthorized', 403);
-  if (order.status !== 'delivered') throw new AppError('Refund is only available for delivered orders', 400);
-  if (order.refundStatus !== 'none') throw new AppError('Refund already requested or processed', 400);
+  if (order.status !== 'delivered')
+    throw new AppError('Refund is only available for delivered orders', 400);
+  if (order.refundStatus !== 'none')
+    throw new AppError('Refund already requested or processed', 400);
 
   order.refundStatus = 'requested';
-  (order as any).notes = `${order.notes ? order.notes + '\n' : ''}Refund requested on ${new Date().toISOString()}${reason ? ': ' + reason : ''}`;
+  (order as any).notes =
+    `${order.notes ? order.notes + '\n' : ''}Refund requested on ${new Date().toISOString()}${reason ? ': ' + reason : ''}`;
   await orderRepository.saveOrder(order);
 
   notifyAdminRefundRequest(order);
@@ -198,7 +195,15 @@ export const getOrderTracking = async (userId: string, orderId: string) => {
     trackingUrl: order.trackingUrl || null,
     cancelled: order.status === 'cancelled',
     steps,
-    orderDate: new Date(order.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-    orderTime: new Date(order.createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
+    orderDate: new Date(order.createdAt).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }),
+    orderTime: new Date(order.createdAt).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }),
   };
 };

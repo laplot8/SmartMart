@@ -8,7 +8,10 @@ export const getMyProducts = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await sellerService.getMyProducts(req.user.userId, req.query);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -22,7 +25,10 @@ export const createProduct = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await sellerService.createProduct(req.user.userId, req.body);
     res.status(201).json({ success: true, data: result });
   } catch (error) {
@@ -36,7 +42,10 @@ export const updateProduct = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await sellerService.updateProduct(req.user.userId, req.params.id, req.body);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -50,7 +59,10 @@ export const deleteProduct = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     await sellerService.deleteProduct(req.user.userId, req.params.id);
     res.json({ success: true, message: 'Product deleted' });
   } catch (error) {
@@ -64,7 +76,10 @@ export const getSellerOrders = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await sellerService.getSellerOrders(req.user.userId, req.query);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -78,7 +93,10 @@ export const getSellerOrderById = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await sellerService.getSellerOrderById(req.user.userId, req.params.id);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -92,8 +110,15 @@ export const updateOrderStatus = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
-    const result = await sellerService.updateOrderStatus(req.user.userId, req.params.id, req.body.status);
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await sellerService.updateOrderStatus(
+      req.user.userId,
+      req.params.id,
+      req.body.status,
+    );
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);
@@ -106,7 +131,10 @@ export const getSellerEarnings = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await sellerService.getSellerEarnings(req.user.userId, req.query);
     res.json({ success: true, data: result });
   } catch (error) {

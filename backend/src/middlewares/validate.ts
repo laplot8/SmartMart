@@ -12,7 +12,7 @@ export const validate = (schema: ZodSchema, target: ValidationTarget = 'body') =
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const message = error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', ');
+        const message = error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ');
         next(new AppError(message, 400));
       } else {
         next(error);

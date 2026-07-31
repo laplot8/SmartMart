@@ -28,10 +28,7 @@ export const createCategory = async (data: any): Promise<any> => {
   return Category.create(data);
 };
 
-export const updateCategoryById = async (
-  id: string,
-  data: any,
-): Promise<any> => {
+export const updateCategoryById = async (id: string, data: any): Promise<any> => {
   return Category.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 

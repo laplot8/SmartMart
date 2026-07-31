@@ -50,7 +50,19 @@ export const getMyProducts = async (userId: string, query: any) => {
 };
 
 export const createProduct = async (userId: string, body: any) => {
-  const { name, description, brand, category, price, compareAtPrice, stock, images, isFeatured, tags, status } = body;
+  const {
+    name,
+    description,
+    brand,
+    category,
+    price,
+    compareAtPrice,
+    stock,
+    images,
+    isFeatured,
+    tags,
+    status,
+  } = body;
 
   if (!name || !category || price === undefined) {
     throw new AppError('Name, category, and price are required', 400);
@@ -87,9 +99,22 @@ export const createProduct = async (userId: string, body: any) => {
 export const updateProduct = async (userId: string, productId: string, body: any) => {
   const product = await sellerRepository.findProductById(productId);
   if (!product) throw new AppError('Product not found', 404);
-  if (product.sellerId.toString() !== userId) throw new AppError('Unauthorized to update this product', 403);
+  if (product.sellerId.toString() !== userId)
+    throw new AppError('Unauthorized to update this product', 403);
 
-  const { name, description, brand, category, price, compareAtPrice, stock, images, isFeatured, tags, status } = body;
+  const {
+    name,
+    description,
+    brand,
+    category,
+    price,
+    compareAtPrice,
+    stock,
+    images,
+    isFeatured,
+    tags,
+    status,
+  } = body;
 
   if (name !== undefined) {
     (product as any).name = name;
@@ -118,7 +143,8 @@ export const updateProduct = async (userId: string, productId: string, body: any
 export const deleteProduct = async (userId: string, productId: string) => {
   const product = await sellerRepository.findProductById(productId);
   if (!product) throw new AppError('Product not found', 404);
-  if (product.sellerId.toString() !== userId) throw new AppError('Unauthorized to delete this product', 403);
+  if (product.sellerId.toString() !== userId)
+    throw new AppError('Unauthorized to delete this product', 403);
   await sellerRepository.deleteProduct(product);
 };
 
@@ -131,9 +157,7 @@ export const getSellerOrders = async (userId: string, query: any) => {
   const filter: Record<string, any> = { sellerId: userId };
   if (status) filter.status = status;
   if (search) {
-    filter.$or = [
-      { orderNumber: { $regex: escapeRegex(search), $options: 'i' } },
-    ];
+    filter.$or = [{ orderNumber: { $regex: escapeRegex(search), $options: 'i' } }];
   }
 
   const [orders, total] = await Promise.all([
@@ -162,7 +186,8 @@ export const updateOrderStatus = async (userId: string, orderId: string, status:
 
   const order = await sellerRepository.findOrderByIdRaw(orderId);
   if (!order) throw new AppError('Order not found', 404);
-  if (order.sellerId.toString() !== userId) throw new AppError('Unauthorized to update this order', 403);
+  if (order.sellerId.toString() !== userId)
+    throw new AppError('Unauthorized to update this order', 403);
 
   await orderUpdateStatus(orderId, status);
 
@@ -195,11 +220,16 @@ export const getSellerEarnings = async (userId: string, query: any) => {
 
   let filtered = earnings;
   if (earningFilter === 'paid') filtered = earnings.filter((e: any) => e.earningStatus === 'paid');
-  else if (earningFilter === 'pending') filtered = earnings.filter((e: any) => e.earningStatus === 'pending');
+  else if (earningFilter === 'pending')
+    filtered = earnings.filter((e: any) => e.earningStatus === 'pending');
   else if (earningFilter === 'withdrawn') filtered = [];
 
-  const totalPaid = earnings.filter((e: any) => e.earningStatus === 'paid').reduce((sum: number, e: any) => sum + e.amount, 0);
-  const totalPending = earnings.filter((e: any) => e.earningStatus === 'pending').reduce((sum: number, e: any) => sum + e.amount, 0);
+  const totalPaid = earnings
+    .filter((e: any) => e.earningStatus === 'paid')
+    .reduce((sum: number, e: any) => sum + e.amount, 0);
+  const totalPending = earnings
+    .filter((e: any) => e.earningStatus === 'pending')
+    .reduce((sum: number, e: any) => sum + e.amount, 0);
   const totalWithdrawn = 0;
 
   const paginated = filtered.slice(skip, skip + limitNum);

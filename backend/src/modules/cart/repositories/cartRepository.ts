@@ -1,10 +1,9 @@
 import { Cart } from '../../../models/Cart';
 
 export const findCartByUserId = async (userId: string): Promise<any> => {
-  return Cart.findOne({ userId }).populate(
-    'items.productId',
-    'name price images stock status slug',
-  ).exec();
+  return Cart.findOne({ userId })
+    .populate('items.productId', 'name price images stock status slug')
+    .exec();
 };
 
 export const createCart = async (data: any): Promise<any> => {

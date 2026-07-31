@@ -48,43 +48,45 @@ interface IOrderModel extends Model<IOrder> {
   findBySeller(sellerId: mongoose.Types.ObjectId): Promise<IOrder[]>;
 }
 
-const orderItemSchema = new Schema<IOrderItem>({
-  productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
-  name: { type: String, required: true },
-  price: { type: Number, required: true, min: 0 },
-  quantity: { type: Number, required: true, min: 1 },
-  total: { type: Number, required: true, min: 0 },
-  image: { type: String },
-}, { _id: true });
+const orderItemSchema = new Schema<IOrderItem>(
+  {
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+    name: { type: String, required: true },
+    price: { type: Number, required: true, min: 0 },
+    quantity: { type: Number, required: true, min: 1 },
+    total: { type: Number, required: true, min: 0 },
+    image: { type: String },
+  },
+  { _id: true },
+);
 
-const shippingAddressSchema = new Schema<IShippingAddress>({
-  line1: { type: String, required: true },
-  line2: { type: String },
-  city: { type: String, required: true },
-  state: { type: String, required: true },
-  postalCode: { type: String, required: true },
-  country: { type: String, required: true },
-}, { _id: false });
+const shippingAddressSchema = new Schema<IShippingAddress>(
+  {
+    line1: { type: String, required: true },
+    line2: { type: String },
+    city: { type: String, required: true },
+    state: { type: String, required: true },
+    postalCode: { type: String, required: true },
+    country: { type: String, required: true },
+  },
+  { _id: false },
+);
 
 const OrderSchema = new Schema<IOrder, IOrderModel>(
   {
     orderNumber: {
       type: String,
       required: true,
-      unique: true,
-      index: true,
     },
     userId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
     sellerId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
     items: {
       type: [orderItemSchema],
@@ -100,13 +102,11 @@ const OrderSchema = new Schema<IOrder, IOrderModel>(
       type: String,
       enum: ['placed', 'packed', 'shipped', 'delivered', 'cancelled'],
       default: 'placed',
-      index: true,
     },
     refundStatus: {
       type: String,
       enum: ['none', 'requested', 'approved', 'rejected', 'processed'],
       default: 'none',
-      index: true,
     },
     shippingAddress: { type: shippingAddressSchema, required: true },
     paymentMethod: { type: String, required: true },
@@ -114,7 +114,6 @@ const OrderSchema = new Schema<IOrder, IOrderModel>(
       type: String,
       enum: ['pending', 'paid', 'refunded', 'failed'],
       default: 'pending',
-      index: true,
     },
     trackingNumber: { type: String },
     trackingUrl: { type: String },
@@ -130,7 +129,6 @@ OrderSchema.index({ status: 1 });
 OrderSchema.index({ refundStatus: 1 });
 OrderSchema.index({ paymentStatus: 1 });
 OrderSchema.index({ updatedAt: -1 });
-OrderSchema.index({ 'orderNumber': 1 });
 
 const generateOrderNumber = (): string => {
   const prefix = 'ORD';
@@ -146,4 +144,5 @@ OrderSchema.pre('validate', function (next) {
   next();
 });
 
-export const Order = mongoose.models.Order || mongoose.model<IOrder, IOrderModel>('Order', OrderSchema);
+export const Order =
+  mongoose.models.Order || mongoose.model<IOrder, IOrderModel>('Order', OrderSchema);

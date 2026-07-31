@@ -68,7 +68,7 @@ describe('CartProvider', () => {
   it('renders without crashing', async () => {
     let renderer: TestRenderer.ReactTestRenderer;
     await act(() => {
-      renderer = TestRenderer.create(<Wrapper><null /></Wrapper>);
+      renderer = TestRenderer.create(<Wrapper><></></Wrapper>);
     });
     await act(async () => {});
     renderer!.unmount();

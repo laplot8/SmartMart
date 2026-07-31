@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
@@ -40,7 +39,7 @@ import {
   shadow,
 } from '../../../app/theme/design';
 import { logger } from '../../../utils/logger';
-import { orderApi, mapOrder, MappedOrder, displayStatus } from '../../../features/orders/api/orderApi';
+import { orderApi, mapOrder, displayStatus } from '../../../features/orders/api/orderApi';
 
 interface Order {
   id: string;
@@ -191,7 +190,7 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
           onPress: async () => {
             setCancelLoading(true);
             try {
-              const userId = await getCurrentUserId();
+              const userId = currentUserId || 'guest';
               const now = new Date();
             const cancelDate = now.toLocaleDateString('en-US', {
               year: 'numeric',
@@ -257,7 +256,7 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            const userId = await getCurrentUserId();
+            const userId = currentUserId || 'guest';
             const updated = orders.filter(o => o.id !== orderId);
             await AsyncStorage.setItem(
               `@orders_${userId}`,
@@ -275,7 +274,7 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
     if (receivedLoading) return;
     setReceivedLoading(true);
     try {
-      const userId = await getCurrentUserId();
+      const userId = currentUserId || 'guest';
     const updatedOrders = orders.map(o =>
       o.id === order.id ? { ...o, status: 'Received' } : o,
     );

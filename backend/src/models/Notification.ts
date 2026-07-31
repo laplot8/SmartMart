@@ -29,18 +29,15 @@ const NotificationSchema = new Schema<INotification, INotificationModel>(
       type: String,
       enum: ['order', 'refund', 'seller', 'system', 'promotion', 'shipping'],
       required: true,
-      index: true,
     },
     target: {
       type: String,
       enum: ['user', 'seller', 'admin'],
       required: true,
-      index: true,
     },
     targetId: {
       type: Schema.Types.ObjectId,
       required: true,
-      index: true,
     },
     senderId: {
       type: Schema.Types.ObjectId,
@@ -50,7 +47,6 @@ const NotificationSchema = new Schema<INotification, INotificationModel>(
       type: String,
       enum: ['unread', 'read', 'archived'],
       default: 'unread',
-      index: true,
     },
     data: { type: Schema.Types.Mixed },
   },
@@ -61,4 +57,6 @@ NotificationSchema.index({ targetId: 1, status: 1, createdAt: -1 });
 NotificationSchema.index({ type: 1, target: 1 });
 NotificationSchema.index({ status: 1, createdAt: -1 });
 
-export const Notification = mongoose.models.Notification || mongoose.model<INotification, INotificationModel>('Notification', NotificationSchema);
+export const Notification =
+  mongoose.models.Notification ||
+  mongoose.model<INotification, INotificationModel>('Notification', NotificationSchema);

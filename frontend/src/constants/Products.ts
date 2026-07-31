@@ -1,26 +1,26 @@
 import { ImageSourcePropType } from 'react-native';
 
-const placeholder = require('../assets/images/placeholder.png');
-const electronics = require('../assets/images/electronics.png');
-const clothing = require('../assets/images/clothing.png');
-const accessories = require('../assets/images/accessories.png');
-const homeKitchen = require('../assets/images/home-kitchen.png');
-const sports = require('../assets/images/sports.png');
-const iphone16Pro = require('../assets/images/iphone-16-pro.png');
-const samsungGalaxyS24Ultra = require('../assets/images/samsung-galaxy-s24-ultra.png');
-const macbookAirM3 = require('../assets/images/macbook-air-m3.png');
-const nikeAirMax90 = require('../assets/images/nike-air-max-90.png');
-const levis501OriginalJeans = require('../assets/images/levis-501-original-jeans.png');
-const adidasOriginalsHoodie = require('../assets/images/adidas-originals-hoodie.png');
-const airpodsPro2ndGeneration = require('../assets/images/airpods-pro-2nd-generation.png');
-const appleWatchUltra2 = require('../assets/images/apple-watch-ultra-2.png');
-const rayBanClassicAviatorRb3025 = require('../assets/images/ray-ban-classic-aviator-rb3025.png');
-const dysonV15Detect = require('../assets/images/dyson-v15-detect.png');
-const nespressoVertuoNext = require('../assets/images/nespresso-vertuo-next.png');
-const premiumYogaMat = require('../assets/images/premium-yoga-mat.png');
-const tshirt = require('../assets/images/tshirt.png');
-const laptop = require('../assets/images/laptop.png');
-const shoes = require('../assets/images/shoes.png');
+const placeholder = require('../../assets/images/placeholder.png');
+const electronics = require('../../assets/images/electronics.png');
+const clothing = require('../../assets/images/clothing.png');
+const accessories = require('../../assets/images/accessories.png');
+const homeKitchen = require('../../assets/images/home-kitchen.png');
+const sports = require('../../assets/images/sports.png');
+const iphone16Pro = require('../../assets/images/iphone-16-pro.png');
+const samsungGalaxyS24Ultra = require('../../assets/images/samsung-galaxy-s24-ultra.png');
+const macbookAirM3 = require('../../assets/images/macbook-air-m3.png');
+const nikeAirMax90 = require('../../assets/images/nike-air-max-90.png');
+const levis501OriginalJeans = require('../../assets/images/levis-501-original-jeans.png');
+const adidasOriginalsHoodie = require('../../assets/images/adidas-originals-hoodie.png');
+const airpodsPro2ndGeneration = require('../../assets/images/airpods-pro-2nd-generation.png');
+const appleWatchUltra2 = require('../../assets/images/apple-watch-ultra-2.png');
+const rayBanClassicAviatorRb3025 = require('../../assets/images/ray-ban-classic-aviator-rb3025.png');
+const dysonV15Detect = require('../../assets/images/dyson-v15-detect.png');
+const nespressoVertuoNext = require('../../assets/images/nespresso-vertuo-next.png');
+const premiumYogaMat = require('../../assets/images/premium-yoga-mat.png');
+const tshirt = require('../../assets/images/tshirt.png');
+const laptop = require('../../assets/images/laptop.png');
+const shoes = require('../../assets/images/shoes.png');
 
 export interface Category {
   id: string;

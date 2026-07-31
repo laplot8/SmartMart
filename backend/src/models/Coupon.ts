@@ -28,10 +28,8 @@ const CouponSchema = new Schema<ICoupon, ICouponModel>(
     code: {
       type: String,
       required: true,
-      unique: true,
       uppercase: true,
       trim: true,
-      index: true,
     },
     discountType: {
       type: String,
@@ -47,20 +45,19 @@ const CouponSchema = new Schema<ICoupon, ICouponModel>(
     maxDiscount: { type: Number, min: 0 },
     usageLimit: { type: Number, required: true, min: 1 },
     usedCount: { type: Number, default: 0, min: 0 },
-    startDate: { type: Date, required: true, index: true },
-    endDate: { type: Date, required: true, index: true },
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
     status: {
       type: String,
       enum: ['active', 'expired', 'paused'],
       default: 'active',
-      index: true,
     },
     appliesTo: {
       type: String,
       enum: ['all', 'category', 'seller'],
       default: 'all',
     },
-    targetId: { type: Schema.Types.ObjectId, index: true },
+    targetId: { type: Schema.Types.ObjectId },
   },
   { timestamps: true },
 );
@@ -68,7 +65,7 @@ const CouponSchema = new Schema<ICoupon, ICouponModel>(
 CouponSchema.index({ code: 1 }, { unique: true });
 CouponSchema.index({ status: 1, startDate: 1, endDate: 1 });
 
-
 CouponSchema.index({ code: 1, usedCount: 1 });
 
-export const Coupon = mongoose.models.Coupon || mongoose.model<ICoupon, ICouponModel>('Coupon', CouponSchema);
+export const Coupon =
+  mongoose.models.Coupon || mongoose.model<ICoupon, ICouponModel>('Coupon', CouponSchema);

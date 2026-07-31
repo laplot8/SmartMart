@@ -1,7 +1,7 @@
-import React, { useImperativeHandle, useRef, useState } from 'react';
+import React, { useImperativeHandle, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, Dimensions, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../app/theme/design';
+import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../app/theme/design';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 export interface BottomSheetProps {

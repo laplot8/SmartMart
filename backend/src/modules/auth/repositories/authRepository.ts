@@ -32,10 +32,7 @@ export const findUserById = async (id: string): Promise<IUser | null> => {
   return User.findById(id).exec();
 };
 
-export const updateUser = async (
-  id: string,
-  data: Partial<IUser>,
-): Promise<IUser | null> => {
+export const updateUser = async (id: string, data: Partial<IUser>): Promise<IUser | null> => {
   return User.findByIdAndUpdate(id, data, { new: true }).exec();
 };
 
@@ -43,17 +40,15 @@ export const saveUser = async (user: IUser): Promise<IUser> => {
   return user.save();
 };
 
-export const findUserByEmailWithPassword = async (
-  email: string,
-): Promise<IUser | null> => {
+export const findUserByEmailWithPassword = async (email: string): Promise<IUser | null> => {
   return User.findOne({ email: email.toLowerCase() }).select('+password').exec();
 };
 
-export const findUserByResetToken = async (
-  token: string,
-): Promise<IUser | null> => {
+export const findUserByResetToken = async (token: string): Promise<IUser | null> => {
   return User.findOne({
     resetPasswordToken: token,
     resetPasswordExpiresAt: { $gt: new Date() },
-  }).select('+resetPasswordToken +resetPasswordExpiresAt +password').exec();
+  })
+    .select('+resetPasswordToken +resetPasswordExpiresAt +password')
+    .exec();
 };

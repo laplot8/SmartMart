@@ -1,6 +1,12 @@
 import bcrypt from 'bcrypt';
 import jwt, { SignOptions } from 'jsonwebtoken';
-import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, JWT_ACCESS_EXPIRES, JWT_REFRESH_EXPIRES, BCRYPT_SALT_ROUNDS } from '../config/auth';
+import {
+  JWT_ACCESS_SECRET,
+  JWT_REFRESH_SECRET,
+  JWT_ACCESS_EXPIRES,
+  JWT_REFRESH_EXPIRES,
+  BCRYPT_SALT_ROUNDS,
+} from '../config/auth';
 import { IUser } from '../models/User';
 import { sendEmail } from './email';
 
@@ -23,11 +29,7 @@ export const generateAccessToken = (user: Pick<IUser, '_id' | 'email' | 'role'>)
 
 export const generateRefreshToken = (user: Pick<IUser, '_id' | 'email'>): string => {
   const options: SignOptions = { expiresIn: JWT_REFRESH_EXPIRES as SignOptions['expiresIn'] };
-  return jwt.sign(
-    { userId: user._id, email: user.email },
-    JWT_REFRESH_SECRET,
-    options,
-  );
+  return jwt.sign({ userId: user._id, email: user.email }, JWT_REFRESH_SECRET, options);
 };
 
 export const verifyAccessToken = (token: string): jwt.JwtPayload | string => {

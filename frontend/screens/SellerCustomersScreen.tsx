@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -7,7 +7,7 @@ import { useTheme, ThemeColors } from '../theme/ThemeContext';
 import { SellerStackParamList } from '../navigation/SellerNavigator';
 import ScreenHeader from '../components/ScreenHeader';
 import { ModalScrollView } from '../components/ModalScrollViews';
-import { DUMMY_CUSTOMERS, SellerCustomer } from '../utils/sellerData';
+import { DUMMY_CUSTOMERS } from '../utils/sellerData';
 import { formatPrice } from '../utils/format';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../theme/design';
 

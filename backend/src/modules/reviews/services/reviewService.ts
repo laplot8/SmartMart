@@ -1,6 +1,7 @@
 import { AppError } from '../../../errors';
 import * as reviewRepository from '../repositories/reviewRepository';
 import * as productRepository from '../../products/repositories/productRepository';
+import { findPurchasedProduct } from '../../orders/repositories/orderRepository';
 
 export const createReview = async (
   userId: string,
@@ -15,6 +16,11 @@ export const createReview = async (
   const product = await productRepository.findProductById(productId);
   if (!product) {
     throw new AppError('Product not found', 404);
+  }
+
+  const purchased = await findPurchasedProduct(userId, productId);
+  if (!purchased) {
+    throw new AppError('You can only review products you have purchased', 403);
   }
 
   const existingReview = await reviewRepository.findOneReview({ userId, productId });

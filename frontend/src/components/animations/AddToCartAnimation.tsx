@@ -6,10 +6,9 @@ import Animated, {
   withTiming,
   withSequence,
   runOnJS,
-  Easing,
 } from 'react-native-reanimated';
 import LottieView from 'lottie-react-native';
-import { useTheme, ThemeColors } from '../../app/theme/ThemeContext';
+import { useTheme } from '../../app/theme/ThemeContext';
 import { FONT_SIZE, FONT_WEIGHT, SPACING } from '../../app/theme/design';
 
 interface AddToCartAnimationProps {
@@ -53,7 +52,7 @@ const AddToCartAnimation: React.FC<AddToCartAnimationProps> = ({
     <Animated.View style={[styles.overlay, animatedStyle]}>
       <LottieView
         ref={lottieRef}
-        source={require('../assets/animations/nes0eQleDL.json')}
+        source={require('../../../assets/animations/nes0eQleDL.json')}
         style={styles.lottie}
         loop={false}
         speed={1.5}

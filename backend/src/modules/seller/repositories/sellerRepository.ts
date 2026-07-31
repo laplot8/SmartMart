@@ -51,17 +51,13 @@ export const countSellerOrders = async (filter: Record<string, any>): Promise<nu
 };
 
 export const findOrderById = async (id: string): Promise<any> => {
-  return Order.findById(id)
-    .populate('userId', 'firstName lastName email')
-    .lean();
+  return Order.findById(id).populate('userId', 'firstName lastName email').lean();
 };
 
 export const findOrderByIdRaw = async (id: string): Promise<any> => {
   return Order.findById(id).exec();
 };
 
-export const findSellerEarningsOrders = async (
-  filter: Record<string, any>,
-): Promise<any[]> => {
+export const findSellerEarningsOrders = async (filter: Record<string, any>): Promise<any[]> => {
   return Order.find(filter).sort({ createdAt: -1 }).lean();
 };

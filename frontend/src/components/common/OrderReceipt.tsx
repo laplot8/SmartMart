@@ -70,7 +70,7 @@ const OrderReceipt = ({
     <View style={styles.paper} collapsable={false}>
       <View style={styles.header}>
         <Image
-          source={require('../assets/images/logo-square-light.png')}
+          source={require('../../../assets/images/logo-square-light.png')}
           style={styles.logo}
           resizeMode="contain"
         />

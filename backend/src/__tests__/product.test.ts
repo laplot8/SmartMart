@@ -31,7 +31,10 @@ describe('GET /products', () => {
   });
 
   it('returns seeded products', async () => {
-    await Product.create([productData, { ...productData, name: 'Second', slug: 'second', sku: 'TST-002' }]);
+    await Product.create([
+      productData,
+      { ...productData, name: 'Second', slug: 'second', sku: 'TST-002' },
+    ]);
 
     const res = await request(app).get('/products').expect(200);
 
@@ -99,9 +102,7 @@ describe('GET /products/:id', () => {
   it('returns a product by id', async () => {
     const product = await Product.create(productData);
 
-    const res = await request(app)
-      .get(`/products/${product._id}`)
-      .expect(200);
+    const res = await request(app).get(`/products/${product._id}`).expect(200);
 
     expect(res.body.success).toBe(true);
     expect(res.body.data.product.name).toBe(productData.name);
@@ -110,9 +111,7 @@ describe('GET /products/:id', () => {
   it('returns 404 for non-existent id', async () => {
     const fakeId = new mongoose.Types.ObjectId().toString();
 
-    const res = await request(app)
-      .get(`/products/${fakeId}`)
-      .expect(404);
+    const res = await request(app).get(`/products/${fakeId}`).expect(404);
 
     expect(res.body.success).toBe(false);
   });

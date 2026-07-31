@@ -2,7 +2,13 @@ import { Router } from 'express';
 import { authenticate } from '../../../permissions';
 import { validate } from '../../../middlewares/validate';
 import { createOrderSchema, requestRefundSchema } from '../validators/orderValidators';
-import { createOrder, getOrders, getOrderById, requestRefund, getOrderTracking } from '../controllers/orderController';
+import {
+  createOrder,
+  getOrders,
+  getOrderById,
+  requestRefund,
+  getOrderTracking,
+} from '../controllers/orderController';
 
 const router = Router();
 

@@ -1,7 +1,10 @@
-import { Notification, NotificationType, NotificationTarget } from '../models/Notification';
-import { User, IUser } from '../models/User';
+import { NotificationType, NotificationTarget } from '../models/Notification';
 import { IOrder } from '../models/Order';
 import { sendPushNotification, initializeFirebase } from './fcm';
+import {
+  createNotification as createNotificationDoc,
+  findUserFcmTokens,
+} from '../modules/notifications/repositories/notificationRepository';
 
 initializeFirebase();
 
@@ -15,11 +18,9 @@ interface CreateNotificationParams {
   data?: Record<string, unknown>;
 }
 
-export const createNotification = async (
-  params: CreateNotificationParams,
-): Promise<void> => {
+export const createNotification = async (params: CreateNotificationParams): Promise<void> => {
   try {
-    await Notification.create({
+    await createNotificationDoc({
       title: params.title,
       body: params.body,
       type: params.type,
@@ -40,7 +41,7 @@ const sendPushToUser = async (
   data?: Record<string, string>,
 ): Promise<void> => {
   try {
-    const user = await User.findById(userId).lean() as IUser | null;
+    const user = await findUserFcmTokens(userId);
     if (!user || !user.fcmTokens?.length) return;
     await sendPushNotification(user.fcmTokens, title, body, data);
   } catch (err) {

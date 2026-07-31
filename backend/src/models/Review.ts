@@ -25,19 +25,16 @@ const ReviewSchema = new Schema<IReview, IReviewModel>(
       type: Schema.Types.ObjectId,
       ref: 'Product',
       required: true,
-      index: true,
     },
     userId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
     sellerId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
     orderId: {
       type: Schema.Types.ObjectId,
@@ -64,7 +61,6 @@ const ReviewSchema = new Schema<IReview, IReviewModel>(
       type: String,
       enum: ['pending', 'approved', 'rejected'],
       default: 'pending',
-      index: true,
     },
     helpfulCount: { type: Number, default: 0 },
   },
@@ -77,4 +73,5 @@ ReviewSchema.index({ sellerId: 1 });
 ReviewSchema.index({ status: 1 });
 ReviewSchema.index({ orderId: 1 });
 
-export const Review = mongoose.models.Review || mongoose.model<IReview, IReviewModel>('Review', ReviewSchema);
+export const Review =
+  mongoose.models.Review || mongoose.model<IReview, IReviewModel>('Review', ReviewSchema);

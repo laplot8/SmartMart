@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../theme/design';
+import { SPACING, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../theme/design';
 
 export interface TimelineItem {
   id: string;

@@ -37,16 +37,23 @@ export const countOrders = async (filter: Record<string, any>): Promise<number> 
 };
 
 export const findOrdersBySellerId = async (sellerId: string): Promise<any[]> => {
-  return Order.find({ sellerId, status: { $ne: 'cancelled' } }).sort({ createdAt: -1 }).lean();
+  return Order.find({ sellerId, status: { $ne: 'cancelled' } })
+    .sort({ createdAt: -1 })
+    .lean();
 };
 
-export const updateOrderById = async (
-  id: string,
-  data: any,
-): Promise<any> => {
+export const updateOrderById = async (id: string, data: any): Promise<any> => {
   return Order.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
 export const saveOrder = async (order: any): Promise<any> => {
   return order.save();
+};
+
+export const findPurchasedProduct = async (userId: string, productId: string): Promise<any> => {
+  return Order.findOne({
+    userId,
+    'items.productId': productId,
+    status: { $ne: 'cancelled' },
+  }).lean();
 };

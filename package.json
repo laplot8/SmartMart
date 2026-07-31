@@ -1,0 +1,16 @@
+{
+  "name": "smartmart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartMart — Full-stack e-commerce platform with React Native frontend and Node.js/Express/MongoDB backend",
+  "scripts": {
+    "dev:frontend": "cd frontend && npm start",
+    "dev:backend": "cd backend && npm run dev",
+    "build:frontend": "cd frontend && npm run build",
+    "build:backend": "cd backend && npm run build",
+    "test:frontend": "cd frontend && npm test",
+    "test:backend": "cd backend && npm test",
+    "docker:up": "cd backend && docker compose up -d",
+    "docker:down": "cd backend && docker compose down"
+  }
+}

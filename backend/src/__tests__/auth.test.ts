@@ -17,10 +17,7 @@ afterEach(async () => {
 
 describe('POST /auth/register', () => {
   it('registers a new user and returns tokens', async () => {
-    const res = await request(app)
-      .post('/auth/register')
-      .send(testUser)
-      .expect(201);
+    const res = await request(app).post('/auth/register').send(testUser).expect(201);
 
     expect(res.body.success).toBe(true);
     expect(res.body.data.user).toMatchObject({
@@ -35,10 +32,7 @@ describe('POST /auth/register', () => {
 
   it('rejects duplicate email with 409', async () => {
     await request(app).post('/auth/register').send(testUser);
-    const res = await request(app)
-      .post('/auth/register')
-      .send(testUser)
-      .expect(409);
+    const res = await request(app).post('/auth/register').send(testUser).expect(409);
 
     expect(res.body.success).toBe(false);
     expect(res.body.error.message).toMatch(/already registered/i);
@@ -120,10 +114,7 @@ describe('POST /auth/refresh', () => {
   });
 
   it('rejects missing refresh token', async () => {
-    const res = await request(app)
-      .post('/auth/refresh')
-      .send({})
-      .expect(400);
+    const res = await request(app).post('/auth/refresh').send({}).expect(400);
 
     expect(res.body.success).toBe(false);
   });

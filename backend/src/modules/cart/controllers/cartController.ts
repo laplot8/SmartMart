@@ -8,7 +8,10 @@ export const getCart = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await cartService.getCart(req.user.userId);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -22,7 +25,10 @@ export const addItem = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await cartService.addItem(req.user.userId, req.body);
     res.status(201).json({ success: true, data: result });
   } catch (error) {
@@ -36,7 +42,10 @@ export const updateItem = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await cartService.updateItem(req.user.userId, req.params.itemId, req.body);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -50,7 +59,10 @@ export const removeItem = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await cartService.removeItem(req.user.userId, req.params.itemId);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -64,7 +76,10 @@ export const clearCart = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     await cartService.clearCart(req.user.userId);
     res.json({ success: true, message: 'Cart cleared' });
   } catch (error) {

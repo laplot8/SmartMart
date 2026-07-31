@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, FlatList, Modal, StyleSheet } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../theme/design';
+import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../theme/design';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 interface DatePickerProps {

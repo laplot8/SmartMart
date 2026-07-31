@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../../app/theme/design';
+import { SPACING, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../../app/theme/design';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 export interface RatingProps {

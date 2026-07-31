@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -9,7 +9,7 @@ import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
 import { showToast } from '../../../utils/toast';
 import { sellerApi } from '../../../features/seller/api/sellerApi';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../../../app/theme/design';
+import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'Withdraw'>;
 

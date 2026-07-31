@@ -14,7 +14,6 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
-import Button from '../../../components/buttons/Button';
 import EmptyState from '../../../components/common/EmptyState';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import { sellerApi, SellerProductData } from '../../../features/seller/api/sellerApi';
@@ -24,8 +23,6 @@ import {
   RADIUS,
   FONT_SIZE,
   FONT_WEIGHT,
-  SEMANTIC,
-  shadow,
 } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerProductList'>;

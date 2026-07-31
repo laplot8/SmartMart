@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import {
   FONT_WEIGHT,
   SEMANTIC,
 } from '../../../app/theme/design';
-import { orderApi, displayStatus } from '../../../features/orders/api/orderApi';
+import { orderApi } from '../../../features/orders/api/orderApi';
 import { showToast } from '../../../utils/toast';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OrderTracking'>;
@@ -49,7 +49,7 @@ const OrderTrackingScreen = ({ route }: Props) => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchTracking = async () => {
+  const fetchTracking = useCallback(async () => {
     try {
       setLoading(true);
       const res = await orderApi.getOrderTracking(orderId);
@@ -58,11 +58,11 @@ const OrderTrackingScreen = ({ route }: Props) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [orderId]);
 
   useEffect(() => {
     fetchTracking();
-  }, [orderId]);
+  }, [fetchTracking]);
 
   const handleRefundRequest = () => {
     Alert.alert(

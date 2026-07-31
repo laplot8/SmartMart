@@ -45,7 +45,10 @@ export const getUsers = async (query: any) => {
     isEmailVerified: u.isEmailVerified,
   }));
 
-  return { users: mapped, pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) } };
+  return {
+    users: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const getUserById = async (id: string) => {
@@ -119,7 +122,10 @@ export const getSellers = async (query: any) => {
     };
   });
 
-  return { sellers: mapped, pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) } };
+  return {
+    sellers: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const updateSeller = async (id: string, body: any) => {
@@ -176,7 +182,10 @@ export const getAdminProducts = async (query: any) => {
     createdAt: p.createdAt,
   }));
 
-  return { products: mapped, pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) } };
+  return {
+    products: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const updateAdminProduct = async (id: string, body: any) => {
@@ -206,7 +215,10 @@ export const getAdminOrders = async (query: any) => {
     adminRepository.countOrders(filter),
   ]);
 
-  return { orders, pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) } };
+  return {
+    orders,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const updateAdminOrder = async (id: string, body: any) => {
@@ -232,7 +244,10 @@ export const getAdminCategories = async (query: any) => {
     adminRepository.countCategories(filter),
   ]);
 
-  return { categories, pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) } };
+  return {
+    categories,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const createCategory = async (body: any) => {
@@ -243,11 +258,13 @@ export const createCategory = async (body: any) => {
   if (existing) throw new AppError('Category with this slug already exists', 400);
 
   const category = await adminRepository.createCategory({
-    name, slug,
+    name,
+    slug,
     description: description || '',
     isActive: isActive ?? true,
     sortOrder: sortOrder ?? 0,
-    image, parentId,
+    image,
+    parentId,
   } as any);
   return { category };
 };
@@ -276,12 +293,28 @@ export const getCoupons = async (query: any) => {
     adminRepository.countCoupons(filter),
   ]);
 
-  return { coupons, pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) } };
+  return {
+    coupons,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const createCoupon = async (body: any) => {
-  const { code, discountType, discountValue, minPurchase, maxDiscount, usageLimit, startDate, endDate, status, appliesTo, targetId } = body;
-  if (!code || !discountType || discountValue === undefined) throw new AppError('Code, discountType, and discountValue are required', 400);
+  const {
+    code,
+    discountType,
+    discountValue,
+    minPurchase,
+    maxDiscount,
+    usageLimit,
+    startDate,
+    endDate,
+    status,
+    appliesTo,
+    targetId,
+  } = body;
+  if (!code || !discountType || discountValue === undefined)
+    throw new AppError('Code, discountType, and discountValue are required', 400);
 
   const existing = await adminRepository.findCouponByCode(code.toUpperCase());
   if (existing) throw new AppError('Coupon code already exists', 400);
@@ -338,12 +371,16 @@ export const getRefundRequests = async (query: any) => {
     createdAt: o.updatedAt,
   }));
 
-  return { refunds: mapped, pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) } };
+  return {
+    refunds: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const updateRefundRequest = async (id: string, body: any) => {
   const { action } = body;
-  if (!action || !['approve', 'reject'].includes(action)) throw new AppError('Action must be "approve" or "reject"', 400);
+  if (!action || !['approve', 'reject'].includes(action))
+    throw new AppError('Action must be "approve" or "reject"', 400);
 
   const order = await adminRepository.findOrderByIdRaw(id);
   if (!order) throw new AppError('Order not found', 404);
@@ -354,7 +391,8 @@ export const updateRefundRequest = async (id: string, body: any) => {
     (order as any).paymentStatus = 'refunded';
     await restoreStockForOrder(order);
   }
-  (order as any).notes = `${order.notes ? order.notes + '\n' : ''}Admin ${action === 'approve' ? 'approved' : 'rejected'} refund on ${new Date().toISOString()}`;
+  (order as any).notes =
+    `${order.notes ? order.notes + '\n' : ''}Admin ${action === 'approve' ? 'approved' : 'rejected'} refund on ${new Date().toISOString()}`;
   await adminRepository.saveOrder(order);
 
   notifyRefundStatusChange(order, action === 'approve' ? 'Approved' : 'Rejected');

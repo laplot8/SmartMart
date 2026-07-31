@@ -8,7 +8,10 @@ export const getNotifications = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await notificationService.getNotifications(req.user.userId, req.query);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -22,7 +25,10 @@ export const markAsRead = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     const result = await notificationService.markAsRead(req.user.userId, req.params.id);
     res.json({ success: true, data: result });
   } catch (error) {
@@ -36,7 +42,10 @@ export const markAllAsRead = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     await notificationService.markAllAsRead(req.user.userId);
     res.json({ success: true, message: 'All notifications marked as read' });
   } catch (error) {
@@ -50,7 +59,10 @@ export const registerDevice = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     await notificationService.registerDevice(req.user.userId, req.body.token);
     res.json({ success: true, message: 'Device registered for push notifications' });
   } catch (error) {
@@ -64,7 +76,10 @@ export const unregisterDevice = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    if (!req.user) { res.status(401).json({ success: false, error: { message: 'Authentication required' } }); return; }
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
     await notificationService.unregisterDevice(req.user.userId, req.body.token);
     res.json({ success: true, message: 'Device unregistered' });
   } catch (error) {

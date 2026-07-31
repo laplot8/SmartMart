@@ -32,7 +32,7 @@ import { logger } from '../../../utils/logger';
 const ProfileScreen = ({ navigation }: any) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const { setCurrentUser } = useAuth();
+  const { setCurrentUser, user: authUser } = useAuth();
   const { t } = useLanguage();
   const [userData, setUserData] = useState<any>(null);
   const [isGuest, setIsGuest] = useState(true);
@@ -239,6 +239,32 @@ const ProfileScreen = ({ navigation }: any) => {
           </>
         ) : (
           <>
+            {(authUser?.role === 'seller' || authUser?.role === 'admin') && (
+              <ProfileSection
+                title="Dashboard"
+                items={[
+                  ...(authUser?.role === 'seller'
+                    ? [
+                        {
+                          icon: 'storefront-outline',
+                          label: 'Seller Dashboard',
+                          onPress: () => navigation.navigate('Seller'),
+                        },
+                      ]
+                    : []),
+                  ...(authUser?.role === 'admin'
+                    ? [
+                        {
+                          icon: 'shield-checkmark-outline',
+                          label: 'Admin Dashboard',
+                          onPress: () => navigation.navigate('Admin'),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+
             <ProfileSection
               title={t('profile.account')}
               items={[

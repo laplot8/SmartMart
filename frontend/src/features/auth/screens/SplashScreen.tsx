@@ -129,10 +129,24 @@ function useSplashNavigation(navigation: Props['navigation']) {
         logger.error('SplashScreen: getCurrentUser error', e);
         return null;
       })
-      .then(userId => {
+      .then(async userId => {
         if (!isMountedRef.current) return;
         if (userId) {
-          navigation.replace('Main');
+          let role: string | undefined;
+          try {
+            const { loadStoredAuth } = await import('../../../features/auth/api/authApi');
+            role = (await loadStoredAuth())?.role;
+          } catch (e) {
+            logger.error('SplashScreen: loadStoredAuth error', e);
+          }
+          if (!isMountedRef.current) return;
+          if (role === 'seller') {
+            navigation.replace('Seller');
+          } else if (role === 'admin') {
+            navigation.replace('Admin');
+          } else {
+            navigation.replace('Main');
+          }
         } else {
           navigation.replace('Login', {});
         }
@@ -171,15 +185,15 @@ const SplashScreen = ({ navigation }: Props) => {
   const videoSource = useMemo(
     () =>
       isDark
-        ? require('../assets/animations/logo-dark.mp4')
-        : require('../assets/animations/logo-light.mp4'),
+        ? require('../../../../assets/animations/logo-dark.mp4')
+        : require('../../../../assets/animations/logo-light.mp4'),
     [isDark],
   );
   const fallbackLogoSource = useMemo(
     () =>
       isDark
-        ? require('../assets/images/logo-square-dark.png')
-        : require('../assets/images/logo-square-light.png'),
+        ? require('../../../../assets/images/logo-square-dark.png')
+        : require('../../../../assets/images/logo-square-light.png'),
     [isDark],
   );
 
@@ -268,7 +282,7 @@ const SplashScreen = ({ navigation }: Props) => {
       </View>
       <LottieView
         ref={lottieRef}
-        source={require('../assets/animations/nes0eQleDL.json')}
+        source={require('../../../../assets/animations/nes0eQleDL.json')}
         autoPlay={false}
         loop
         onAnimationLoaded={handleLottieLoaded}

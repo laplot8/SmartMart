@@ -6,10 +6,9 @@ import Animated, {
   withTiming,
   withSequence,
   runOnJS,
-  Easing,
 } from 'react-native-reanimated';
 import LottieView from 'lottie-react-native';
-import { useTheme, ThemeColors } from '../theme/ThemeContext';
+import { useTheme } from '../theme/ThemeContext';
 import { FONT_SIZE, FONT_WEIGHT, SPACING } from '../theme/design';
 
 interface AddToCartAnimationProps {

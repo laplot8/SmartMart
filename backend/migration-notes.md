@@ -4,27 +4,16 @@
 
 ```
 src/
-├── config/                 # App configuration (env vars, constants, db)
-├── controllers/            # Legacy — do not use for new code
+├── config/                 # App configuration (env vars, constants, db, email)
 ├── errors/                 # AppError class, errorHandler, notFound middleware (re-exports)
 ├── auth/                   # JWT/password/OTP helpers (re-exports from utils/)
 ├── permissions/            # authenticate + authorize middlewares (re-exports)
-├── database/               # DB connection (re-exports from config/db)
-├── constants/              # Config constants (re-exports from config/)
-├── notifications/          # FCM + notification service (re-exports)
-├── emails/                 # Email utilities (re-exports)
-├── logs/                   # Morgan logger (re-exports)
-├── events/                 # Event system (placeholder)
-├── dto/                    # Shared DTOs (future)
-├── schemas/                # Zod validation schemas (future barrel)
-├── routes/                 # Legacy — do not use for new code
-├── middlewares/             # Express middlewares (cors, rateLimiter, validate, etc.)
+├── middlewares/            # Express middlewares (cors, rateLimiter, validate, etc.)
 ├── models/                 # Mongoose schemas + interfaces
-├── services/               # Legacy — do not use for new code
-├── utils/                  # Utility functions (legacy)
-├── validators/             # Legacy — do not use for new code
-├── __tests__/              # Test files (legacy)
-└── modules/                # Feature modules (NEW)
+├── services/               # Shared infra: fcm.ts, notificationService.ts (event + push)
+├── utils/                  # Utility functions (auth, email, escape, logger, orderStatus)
+├── __tests__/              # Test files (exercise module-wired app)
+└── modules/                # Feature modules (ACTIVE)
     ├── auth/               # ✅ DONE
     ├── products/           # ✅ DONE
     ├── categories/         # ✅ DONE
@@ -61,23 +50,22 @@ modules/<name>/
 | Models | `../../../models/ModelName` |
 | Config | `../../../config/...` |
 | Middlewares (validate, rateLimiter) | `../../../middlewares/...` |
-| Notifications | `../../../notifications` |
-| Emails | `../../../emails` |
-| Logger | `../../../logs` |
+| Notifications (event + push) | `../../../services/notificationService` |
+| Email | `../../../utils/email` |
+| Logger | `../../../utils/logger` |
 
 ## Migration Steps (for future modules)
 
 1. Create `modules/<name>/` with subdirectories
 2. Initialize `dto/<name>Dto.ts` with request/response interfaces
-3. Create `repositories/<name>Repository.ts` — extract ALL Mongoose queries from the old controller
-4. Create `services/<name>Service.ts` — extract business logic, import repository
+3. Create `repositories/<name>Repository.ts` — ALL Mongoose queries live here
+4. Create `services/<name>Service.ts` — business logic only, import repository
 5. Create `controllers/<name>Controller.ts` — thin wrapper calling service methods
 6. Copy validators to `validators/<name>Validators.ts`
-7. Create `routes/<name>Routes.ts` — copy from old routes, update import paths
+7. Create `routes/<name>Routes.ts` with middleware chain
 8. Create `index.ts` barrel
-9. Update `src/app.ts` import to point to new module path
+9. Mount the route in `src/app.ts`
 10. Run `npx tsc --noEmit` and `npm test`
-11. Remove old files after verification
 
 ## Status
 
@@ -91,11 +79,18 @@ modules/<name>/
 - ✅ admin — migrated
 - ✅ notifications — migrated
 
-## Legacy Cleanup (pending)
+## Legacy Cleanup (completed 2026-07-31)
 
-After all modules verified, delete these old directories:
-- `src/controllers/`
-- `src/routes/` (except `index.ts`)
-- `src/validators/` (except `index.ts` barrel)
-- `src/services/` (except `fcm.ts` and `notificationService.ts` if still referenced)
-- `src/utils/` (most utils now re-exported via shared infra barrels)
+Deleted during audit:
+- `src/controllers/` (all 10 legacy fat controllers)
+- `src/routes/` (all 10 legacy route files)
+- `src/validators/` (all 8 legacy validator files)
+- `src/middlewares/requestLogger.ts` (unused)
+- Orphan barrels: `constants/`, `notifications/`, `logs/`, `emails/`, `database/`, `models/index.ts`
+- Empty placeholder dirs: `events/`, `dto/`, `schemas/`, `modules/auth/tests/`
+
+Also fixed during audit:
+- `utils/orderStatus.ts` no longer queries mongoose directly — uses `productRepository.restoreStockForOrder`
+- `services/notificationService.ts` DB access moved to `notifications/notificationRepository` (`createNotification`, `findUserFcmTokens`)
+- `apiLimiter` applied to public products/categories routes; `strictLimiter` on admin routes
+- `POST /reviews` now verifies the user purchased the product (403 otherwise)

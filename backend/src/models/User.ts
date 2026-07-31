@@ -38,26 +38,27 @@ interface IUserModel extends Model<IUser> {
   findByEmail(email: string): Promise<IUser | null>;
 }
 
-const addressSchema = new Schema<IAddress>({
-  label: { type: String, required: true },
-  line1: { type: String, required: true },
-  line2: { type: String },
-  city: { type: String, required: true },
-  state: { type: String, required: true },
-  postalCode: { type: String, required: true },
-  country: { type: String, required: true },
-  isDefault: { type: Boolean, default: false },
-}, { _id: true });
+const addressSchema = new Schema<IAddress>(
+  {
+    label: { type: String, required: true },
+    line1: { type: String, required: true },
+    line2: { type: String },
+    city: { type: String, required: true },
+    state: { type: String, required: true },
+    postalCode: { type: String, required: true },
+    country: { type: String, required: true },
+    isDefault: { type: Boolean, default: false },
+  },
+  { _id: true },
+);
 
 const UserSchema = new Schema<IUser, IUserModel>(
   {
     email: {
       type: String,
       required: [true, 'Email is required'],
-      unique: true,
       lowercase: true,
       trim: true,
-      index: true,
     },
     password: {
       type: String,
@@ -83,13 +84,11 @@ const UserSchema = new Schema<IUser, IUserModel>(
       enum: ['customer', 'seller', 'admin'],
       default: 'customer',
       required: true,
-      index: true,
     },
     status: {
       type: String,
       enum: ['active', 'inactive', 'suspended'],
       default: 'active',
-      index: true,
     },
     avatar: {
       type: String,

@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { authLimiter } from '../../../middlewares/rateLimiter';
 import { validate } from '../../../middlewares/validate';
-import { registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from '../validators/authValidators';
+import {
+  registerSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from '../validators/authValidators';
 import {
   register,
   login,

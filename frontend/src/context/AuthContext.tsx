@@ -14,7 +14,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User | null>;
   register: (data: {
     email: string;
     password: string;
@@ -86,6 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         await storeAuthData(response);
         setUser(response.data.user);
         showToast.success('Welcome back!');
+        return response.data.user;
       } else {
         throw new Error('Login failed');
       }
