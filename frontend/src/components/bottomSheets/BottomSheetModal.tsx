@@ -1,5 +1,5 @@
 import React, { useImperativeHandle, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, StyleSheet, Dimensions, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, StyleSheet, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../app/theme/design';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -19,8 +19,6 @@ export interface BottomSheetRef {
   toggle: () => void;
 }
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-
 const BottomSheetModal = React.forwardRef<BottomSheetRef, BottomSheetProps>(({
   visible,
   onClose,
@@ -31,7 +29,7 @@ const BottomSheetModal = React.forwardRef<BottomSheetRef, BottomSheetProps>(({
 }, ref) => {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
-  const [currentSnapIndex, setCurrentSnapIndex] = useState(0);
+  const [currentSnapIndex, _setCurrentSnapIndex] = useState(0);
 
   useImperativeHandle(ref, () => ({
     open: () => { },

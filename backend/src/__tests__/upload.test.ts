@@ -14,15 +14,13 @@ afterAll(async () => {
 
 describe('Image upload', () => {
   it('uploads an image to a product', async () => {
-    const registerRes = await request(app)
-      .post('/auth/register')
-      .send({
-        email: 'uploader@test.com',
-        password: 'Pass1234!',
-        role: 'seller',
-        firstName: 'Upload',
-        lastName: 'Seller',
-      });
+    const registerRes = await request(app).post('/auth/register').send({
+      email: 'uploader@test.com',
+      password: 'Pass1234!',
+      role: 'seller',
+      firstName: 'Upload',
+      lastName: 'Seller',
+    });
     expect(registerRes.body.success).toBe(true);
 
     const loginRes = await request(app)
@@ -60,6 +58,7 @@ describe('Image upload', () => {
     expect(uploadRes.body.data.product.images[0]).toMatch(/^https?:\/\/.+/);
 
     const product = await Product.findById(productId);
-    expect(product.images.length).toBeGreaterThan(0);
+    expect(product).not.toBeNull();
+    expect(product!.images.length).toBeGreaterThan(0);
   });
 });

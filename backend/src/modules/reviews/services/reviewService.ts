@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { AppError } from '../../../errors';
 import * as reviewRepository from '../repositories/reviewRepository';
 import * as productRepository from '../../products/repositories/productRepository';
@@ -29,15 +30,15 @@ export const createReview = async (
   }
 
   const review = await reviewRepository.createReview({
-    productId: productId as any,
-    userId: userId as any,
+    productId: new Types.ObjectId(productId),
+    userId: new Types.ObjectId(userId),
     sellerId: product.sellerId,
     rating,
     title,
     comment,
     images: images || [],
     status: 'approved',
-  } as any);
+  });
 
   const stats = await reviewRepository.aggregateProductRating(productId);
   if (stats.length > 0) {

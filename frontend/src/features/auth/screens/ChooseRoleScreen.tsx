@@ -90,7 +90,7 @@ const ChooseRoleScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,

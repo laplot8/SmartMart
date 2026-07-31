@@ -1,19 +1,19 @@
-import mongoose from 'mongoose';
-import { Review } from '../../../models/Review';
+import mongoose, { FilterQuery } from 'mongoose';
+import { Review, IReview } from '../../../models/Review';
 
-export const createReview = async (data: any): Promise<any> => {
+export const createReview = async (data: Partial<IReview>) => {
   return Review.create(data);
 };
 
-export const findOneReview = async (filter: Record<string, any>): Promise<any> => {
+export const findOneReview = async (filter: FilterQuery<IReview>) => {
   return Review.findOne(filter).exec();
 };
 
 export const findProductReviews = async (
-  filter: Record<string, any>,
+  filter: FilterQuery<IReview>,
   skip: number,
   limitNum: number,
-): Promise<any[]> => {
+) => {
   return Review.find(filter)
     .sort({ createdAt: -1 })
     .skip(skip)
@@ -22,11 +22,11 @@ export const findProductReviews = async (
     .lean();
 };
 
-export const countReviews = async (filter: Record<string, any>): Promise<number> => {
+export const countReviews = async (filter: FilterQuery<IReview>): Promise<number> => {
   return Review.countDocuments(filter);
 };
 
-export const aggregateProductRating = async (productId: string): Promise<any[]> => {
+export const aggregateProductRating = async (productId: string) => {
   const objectId = mongoose.Types.ObjectId.isValid(productId)
     ? new mongoose.Types.ObjectId(productId)
     : productId;

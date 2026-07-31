@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../app/theme/design';
 
 export type BadgeVariant = 'default' | 'success' | 'danger' | 'warning' | 'info' | 'outline';
@@ -29,7 +28,6 @@ const SIZE_MAP: Record<BadgeSize, { paddingH: number; paddingV: number; fontSize
 };
 
 const Badge = ({ label, variant = 'default', size = 'md', dot = false }: BadgeProps) => {
-  const { colors } = useTheme();
   const v = VARIANT_MAP[variant] ?? VARIANT_MAP.default;
   const s = SIZE_MAP[size];
 

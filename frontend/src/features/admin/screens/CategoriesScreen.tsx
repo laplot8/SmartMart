@@ -13,7 +13,13 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../..
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'Categories'>;
 
-const CategoriesScreen = ({ navigation }: Props) => {
+const ItemSpacer = () => <View style={itemSpacerStyles.spacer} />;
+
+const itemSpacerStyles = StyleSheet.create({
+  spacer: { height: SPACING.sm },
+});
+
+const CategoriesScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [categories, setCategories] = useState<AdminCategoryData[]>([]);
@@ -136,7 +142,7 @@ const CategoriesScreen = ({ navigation }: Props) => {
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
         ) : (
-          <FlatList data={filtered} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={() => <View style={{ height: SPACING.sm }} />} />
+          <FlatList data={filtered} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={ItemSpacer} />
         )}
       </ModalScrollView>
     </SafeAreaView>

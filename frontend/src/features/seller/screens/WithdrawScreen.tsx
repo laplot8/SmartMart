@@ -13,7 +13,7 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/th
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'Withdraw'>;
 
-const WithdrawScreen = ({ navigation }: Props) => {
+const WithdrawScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [amount, setAmount] = useState('');
@@ -91,7 +91,7 @@ const WithdrawScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen, paddingBottom: SPACING.xl },

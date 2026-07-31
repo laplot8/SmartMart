@@ -8,12 +8,15 @@ import {
   notifySellerNewOrder,
   notifyAdminRefundRequest,
 } from '../../../services/notificationService';
+import { Types } from 'mongoose';
+import type { ShippingAddressDto } from '../dto/orderDto';
+import type { IOrder } from '../../../models/Order';
 
 export const createOrder = async (
   userId: string,
   body: {
     items: Array<{ productId: string; quantity: number }>;
-    shippingAddress: any;
+    shippingAddress: ShippingAddressDto;
     paymentMethod: string;
   },
 ) => {
@@ -75,9 +78,9 @@ export const createOrder = async (
   const firstProduct = await productRepository.findProductById(resolvedItems[0].productId);
 
   const order = await orderRepository.createOrder({
-    userId: userId as any,
-    sellerId: firstProduct?.sellerId || (userId as any),
-    items: resolvedItems as any,
+    userId: new Types.ObjectId(userId),
+    sellerId: firstProduct?.sellerId || new Types.ObjectId(userId),
+    items: resolvedItems.map((i) => ({ ...i, productId: new Types.ObjectId(i.productId) })),
     subtotal,
     tax: taxRate,
     shipping,
@@ -86,7 +89,7 @@ export const createOrder = async (
     paymentMethod,
     paymentStatus: 'paid',
     status: 'placed',
-  } as any);
+  });
 
   for (const item of resolvedItems) {
     await productRepository.incrementProductStats(
@@ -111,7 +114,7 @@ export const getOrders = async (userId: string) => {
 };
 
 export const getOrderById = async (userId: string, orderId: string) => {
-  const order: any = await orderRepository.findOrderByIdLean(orderId);
+  const order = await orderRepository.findOrderByIdLean(orderId);
 
   if (!order) {
     throw new AppError('Order not found', 404);
@@ -133,11 +136,10 @@ export const updateOrderStatus = async (orderId: string, newStatus: string): Pro
   }
 
   const wasCancelled = newStatus === 'cancelled';
-  (order as any).status = newStatus;
+  order.status = newStatus as IOrder['status'];
 
   if (wasCancelled) {
-    (order as any).notes =
-      `${order.notes ? order.notes + '\n' : ''}Cancelled on ${new Date().toISOString()}`;
+    order.notes = `${order.notes ? order.notes + '\n' : ''}Cancelled on ${new Date().toISOString()}`;
     await orderRepository.saveOrder(order);
     await restoreStockForOrder(order);
   } else {
@@ -155,8 +157,7 @@ export const requestRefund = async (userId: string, orderId: string, reason?: st
     throw new AppError('Refund already requested or processed', 400);
 
   order.refundStatus = 'requested';
-  (order as any).notes =
-    `${order.notes ? order.notes + '\n' : ''}Refund requested on ${new Date().toISOString()}${reason ? ': ' + reason : ''}`;
+  order.notes = `${order.notes ? order.notes + '\n' : ''}Refund requested on ${new Date().toISOString()}${reason ? ': ' + reason : ''}`;
   await orderRepository.saveOrder(order);
 
   notifyAdminRefundRequest(order);
@@ -165,7 +166,7 @@ export const requestRefund = async (userId: string, orderId: string, reason?: st
 };
 
 export const getOrderTracking = async (userId: string, orderId: string) => {
-  const order: any = await orderRepository.findOrderByIdLean(orderId);
+  const order = await orderRepository.findOrderByIdLean(orderId);
   if (!order) throw new AppError('Order not found', 404);
   if (order.userId.toString() !== userId) throw new AppError('Unauthorized', 403);
 

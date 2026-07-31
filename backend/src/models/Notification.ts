@@ -58,5 +58,5 @@ NotificationSchema.index({ type: 1, target: 1 });
 NotificationSchema.index({ status: 1, createdAt: -1 });
 
 export const Notification =
-  mongoose.models.Notification ||
+  (mongoose.models.Notification as INotificationModel) ||
   mongoose.model<INotification, INotificationModel>('Notification', NotificationSchema);

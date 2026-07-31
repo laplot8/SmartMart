@@ -24,7 +24,16 @@ const STATUS_MAP: Record<string, string> = {
   suspended: 'Cancelled',
 };
 
-const UsersScreen = ({ navigation }: Props) => {
+const RowSeparator = () => {
+  const { colors } = useTheme();
+  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
+};
+
+const rowSeparatorStyles = StyleSheet.create({
+  separator: { height: 1, marginVertical: SPACING.xxs },
+});
+
+const UsersScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [search, setSearch] = useState('');
@@ -76,14 +85,14 @@ const UsersScreen = ({ navigation }: Props) => {
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
         ) : (
-          <FlatList data={users} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: colors.border }]} />} scrollEnabled={false} />
+          <FlatList data={users} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
         )}
       </ModalScrollView>
     </SafeAreaView>
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },

@@ -170,7 +170,7 @@ const SellerProductListScreen = ({ navigation }: Props) => {
               >
                 <View style={styles.productRowLeft}>
                   <View style={[styles.thumbnail, { backgroundColor: colors.surface }]}>
-                    <Text style={{ fontSize: 24 }}>📦</Text>
+                    <Text style={styles.thumbnailEmoji}>📦</Text>
                   </View>
                   <View style={styles.productInfo}>
                     <Text style={[styles.productName, { color: colors.text }]} numberOfLines={1}>
@@ -247,7 +247,7 @@ const SellerProductListScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
@@ -294,6 +294,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    thumbnailEmoji: { fontSize: 24 },
     productInfo: { flex: 1 },
     productName: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
     productCategory: { fontSize: FONT_SIZE.xs, marginTop: SPACING.xxs },

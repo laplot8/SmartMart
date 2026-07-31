@@ -14,7 +14,7 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/desi
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'ShopProfile'>;
 
-const ShopProfileScreen = ({ navigation }: Props) => {
+const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [shopName, setShopName] = useState('SmartMart Store');
@@ -64,7 +64,7 @@ const ShopProfileScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     scroll: { flex: 1 },

@@ -1,7 +1,10 @@
 import { AppError } from '../../../errors';
 import * as notificationRepository from '../repositories/notificationRepository';
 
-export const getNotifications = async (userId: string, query: any) => {
+export const getNotifications = async (
+  userId: string,
+  query: { page?: string; limit?: string },
+) => {
   const { page = '1', limit = '50' } = query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));

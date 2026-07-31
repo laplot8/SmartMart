@@ -7,7 +7,6 @@ import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import Button from '../../../components/buttons/Button';
-import { useLanguage } from '../../../context/LanguageContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   SPACING,
@@ -23,7 +22,6 @@ type Props = NativeStackScreenProps<AdminStackParamList, 'AdminSettings'>;
 const AdminSettingsScreen = ({ navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const { t } = useLanguage();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [autoApproveSellers, setAutoApproveSellers] = useState(false);
@@ -63,7 +61,7 @@ const AdminSettingsScreen = ({ navigation }: Props) => {
                 </View>
                 <TouchableOpacity onPress={() => item.onToggle(!item.toggle)} activeOpacity={0.7} disabled={!item.onToggle}>
                   <View style={[styles.toggle, item.toggle ? { backgroundColor: SEMANTIC.success } : { backgroundColor: colors.border }]}>
-                    <View style={[styles.toggleDot, { backgroundColor: '#fff', left: item.toggle ? 22 : 2 }]} />
+                    <View style={[styles.toggleDot, item.toggle ? styles.toggleDotOn : styles.toggleDotOff]} />
                   </View>
                 </TouchableOpacity>
               </View>
@@ -92,7 +90,7 @@ const AdminSettingsScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
@@ -103,7 +101,9 @@ const createStyles = (colors: ThemeColors) =>
     settingIcon: { fontSize: FONT_SIZE.lg },
     settingLabel: { fontSize: FONT_SIZE.md, flex: 1 },
     toggle: { width: 44, height: 24, borderRadius: 12, justifyContent: 'center', paddingHorizontal: 2 },
-    toggleDot: { width: 20, height: 20, borderRadius: 10, position: 'absolute' },
+    toggleDot: { width: 20, height: 20, borderRadius: 10, position: 'absolute', backgroundColor: '#fff' },
+    toggleDotOn: { left: 22 },
+    toggleDotOff: { left: 2 },
     separator: { height: 1 },
     arrow: { fontSize: FONT_SIZE.lg },
     bottomSpacing: { height: SPACING.xl },

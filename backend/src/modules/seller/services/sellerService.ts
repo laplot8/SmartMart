@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { AppError } from '../../../errors';
 import { escapeRegex } from '../../../utils/escape';
 import { updateOrderStatus as orderUpdateStatus } from '../../orders/services/orderService';
@@ -8,6 +9,31 @@ import {
 } from '../../../services/notificationService';
 import * as sellerRepository from '../repositories/sellerRepository';
 import cloudinary from '../../../config/cloudinary';
+import type { IProduct } from '../../../models/Product';
+
+interface ListQuery {
+  page?: string;
+  limit?: string;
+  search?: string;
+  status?: string;
+}
+
+type ProductBody = Partial<
+  Pick<
+    IProduct,
+    | 'name'
+    | 'description'
+    | 'brand'
+    | 'category'
+    | 'price'
+    | 'compareAtPrice'
+    | 'stock'
+    | 'images'
+    | 'isFeatured'
+    | 'tags'
+    | 'status'
+  >
+>;
 
 const generateSlug = (name: string): string => {
   return name
@@ -23,13 +49,13 @@ const generateSku = (name: string, sellerId: string): string => {
   return `${prefix}-${suffix}-${Date.now()}`;
 };
 
-export const getMyProducts = async (userId: string, query: any) => {
+export const getMyProducts = async (userId: string, query: ListQuery) => {
   const { page = '1', limit = '20', search, status } = query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
   const skip = (pageNum - 1) * limitNum;
 
-  const filter: Record<string, any> = { sellerId: userId };
+  const filter: Record<string, unknown> = { sellerId: userId };
   if (status) filter.status = status;
   if (search) {
     const safe = escapeRegex(search);
@@ -50,7 +76,7 @@ export const getMyProducts = async (userId: string, query: any) => {
   };
 };
 
-export const createProduct = async (userId: string, body: any) => {
+export const createProduct = async (userId: string, body: ProductBody) => {
   const {
     name,
     description,
@@ -87,17 +113,17 @@ export const createProduct = async (userId: string, body: any) => {
     compareAtPrice,
     stock: stock ?? 0,
     images: images || [],
-    sellerId: userId as any,
+    sellerId: new Types.ObjectId(userId),
     sku,
     status: status || 'active',
     isFeatured: isFeatured || false,
     tags: tags || [],
-  } as any);
+  });
 
   return { product };
 };
 
-export const updateProduct = async (userId: string, productId: string, body: any) => {
+export const updateProduct = async (userId: string, productId: string, body: ProductBody) => {
   const product = await sellerRepository.findProductById(productId);
   if (!product) throw new AppError('Product not found', 404);
   if (product.sellerId.toString() !== userId)
@@ -118,24 +144,24 @@ export const updateProduct = async (userId: string, productId: string, body: any
   } = body;
 
   if (name !== undefined) {
-    (product as any).name = name;
+    product.name = name;
     let slug = generateSlug(name);
     const existingSlug = await sellerRepository.findOneProduct({ slug, _id: { $ne: product._id } });
     if (existingSlug) {
       slug = `${slug}-${Date.now()}`;
     }
-    (product as any).slug = slug;
+    product.slug = slug;
   }
-  if (description !== undefined) (product as any).description = description;
-  if (brand !== undefined) (product as any).brand = brand;
-  if (category !== undefined) (product as any).category = category;
-  if (price !== undefined) (product as any).price = price;
-  if (compareAtPrice !== undefined) (product as any).compareAtPrice = compareAtPrice;
-  if (stock !== undefined) (product as any).stock = stock;
-  if (images !== undefined) (product as any).images = images;
-  if (isFeatured !== undefined) (product as any).isFeatured = isFeatured;
-  if (tags !== undefined) (product as any).tags = tags;
-  if (status !== undefined) (product as any).status = status;
+  if (description !== undefined) product.description = description;
+  if (brand !== undefined) product.brand = brand;
+  if (category !== undefined) product.category = category;
+  if (price !== undefined) product.price = price;
+  if (compareAtPrice !== undefined) product.compareAtPrice = compareAtPrice;
+  if (stock !== undefined) product.stock = stock;
+  if (images !== undefined) product.images = images;
+  if (isFeatured !== undefined) product.isFeatured = isFeatured;
+  if (tags !== undefined) product.tags = tags;
+  if (status !== undefined) product.status = status;
 
   await sellerRepository.saveProduct(product);
   return { product };
@@ -149,13 +175,13 @@ export const deleteProduct = async (userId: string, productId: string) => {
   await sellerRepository.deleteProduct(product);
 };
 
-export const getSellerOrders = async (userId: string, query: any) => {
+export const getSellerOrders = async (userId: string, query: ListQuery) => {
   const { page = '1', limit = '20', search, status } = query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
   const skip = (pageNum - 1) * limitNum;
 
-  const filter: Record<string, any> = { sellerId: userId };
+  const filter: Record<string, unknown> = { sellerId: userId };
   if (status) filter.status = status;
   if (search) {
     filter.$or = [{ orderNumber: { $regex: escapeRegex(search), $options: 'i' } }];
@@ -173,7 +199,7 @@ export const getSellerOrders = async (userId: string, query: any) => {
 };
 
 export const getSellerOrderById = async (userId: string, orderId: string) => {
-  const order: any = await sellerRepository.findOrderById(orderId);
+  const order = await sellerRepository.findOrderById(orderId);
   if (!order) throw new AppError('Order not found', 404);
   if (order.sellerId.toString() !== userId) throw new AppError('Unauthorized', 403);
   return { order };
@@ -201,16 +227,16 @@ export const updateOrderStatus = async (userId: string, orderId: string, status:
   return { order: updated };
 };
 
-export const getSellerEarnings = async (userId: string, query: any) => {
+export const getSellerEarnings = async (userId: string, query: ListQuery) => {
   const { page = '1', limit = '20', status: earningFilter } = query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
   const skip = (pageNum - 1) * limitNum;
 
-  const filter: Record<string, any> = { sellerId: userId, status: { $ne: 'cancelled' } };
+  const filter: Record<string, unknown> = { sellerId: userId, status: { $ne: 'cancelled' } };
   const allOrders = await sellerRepository.findSellerEarningsOrders(filter);
 
-  const earnings = allOrders.map((order: any) => ({
+  const earnings = allOrders.map((order) => ({
     _id: order._id,
     date: order.createdAt,
     orderNumber: order.orderNumber,
@@ -220,17 +246,17 @@ export const getSellerEarnings = async (userId: string, query: any) => {
   }));
 
   let filtered = earnings;
-  if (earningFilter === 'paid') filtered = earnings.filter((e: any) => e.earningStatus === 'paid');
+  if (earningFilter === 'paid') filtered = earnings.filter((e) => e.earningStatus === 'paid');
   else if (earningFilter === 'pending')
-    filtered = earnings.filter((e: any) => e.earningStatus === 'pending');
+    filtered = earnings.filter((e) => e.earningStatus === 'pending');
   else if (earningFilter === 'withdrawn') filtered = [];
 
   const totalPaid = earnings
-    .filter((e: any) => e.earningStatus === 'paid')
-    .reduce((sum: number, e: any) => sum + e.amount, 0);
+    .filter((e) => e.earningStatus === 'paid')
+    .reduce((sum, e) => sum + e.amount, 0);
   const totalPending = earnings
-    .filter((e: any) => e.earningStatus === 'pending')
-    .reduce((sum: number, e: any) => sum + e.amount, 0);
+    .filter((e) => e.earningStatus === 'pending')
+    .reduce((sum, e) => sum + e.amount, 0);
   const totalWithdrawn = 0;
 
   const paginated = filtered.slice(skip, skip + limitNum);
@@ -259,8 +285,7 @@ export const uploadProductImages = async (
 ) => {
   const product = await sellerRepository.findProductById(productId);
   if (!product) throw new AppError('Product not found', 404);
-  if (product.sellerId.toString() !== userId)
-    throw new AppError('Unauthorized', 403);
+  if (product.sellerId.toString() !== userId) throw new AppError('Unauthorized', 403);
 
   const uploadResults = await Promise.all(
     files.map((file) => {

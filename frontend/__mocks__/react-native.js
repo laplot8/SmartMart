@@ -1,5 +1,3 @@
-const React = require('react');
-
 const ReactNative = {
   Dimensions: {
     get: jest.fn(() => ({ width: 390, height: 844 })),
@@ -33,8 +31,8 @@ const ReactNative = {
     },
     timing: () => ({ start: cb => cb && cb() }),
     spring: () => ({ start: cb => cb && cb() }),
-    parallel: animations => ({ start: cb => cb && cb() }),
-    sequence: animations => ({ start: cb => cb && cb() }),
+    parallel: _animations => ({ start: cb => cb && cb() }),
+    sequence: _animations => ({ start: cb => cb && cb() }),
     createAnimatedComponent: comp => comp,
     addListener: jest.fn(),
     removeListener: jest.fn(),

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Modal, StyleSheet } from 'react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../../app/theme/design';
+import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../app/theme/design';
 import Button from '../buttons/Button';
 
 interface ConfirmationDialogProps {
@@ -32,7 +32,6 @@ const ConfirmationDialog = ({
   const { colors } = useTheme();
 
   const confirmVariant = destructive ? 'danger' : variant === 'danger' ? 'danger' : 'primary';
-  const confirmColor = variant === 'danger' ? SEMANTIC.danger : variant === 'warning' ? SEMANTIC.warning : colors.primary;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => onCancel?.()}>
@@ -42,7 +41,7 @@ const ConfirmationDialog = ({
           <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
           <View style={styles.actions}>
             {onCancel ? (
-              <Button title={cancelLabel} onPress={onCancel} variant="secondary" style={{ flex: 1 }} />
+              <Button title={cancelLabel} onPress={onCancel} variant="secondary" style={styles.actionButton} />
             ) : null}
             <Button
               title={confirmLabel}
@@ -50,7 +49,7 @@ const ConfirmationDialog = ({
               variant={confirmVariant}
               loading={loading}
               disabled={loading}
-              style={{ flex: 1 }}
+              style={styles.actionButton}
             />
           </View>
         </View>
@@ -88,6 +87,9 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: SPACING.sm,
+  },
+  actionButton: {
+    flex: 1,
   },
 });
 

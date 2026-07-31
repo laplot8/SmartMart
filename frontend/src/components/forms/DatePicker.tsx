@@ -78,7 +78,7 @@ const DatePicker = ({ value, onChange, label, minDate, maxDate, disabled = false
     <View>
       {label ? <Text style={[{ color: colors.text, fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, marginBottom: SPACING.xs }]}>{label}</Text> : null}
       <TouchableOpacity
-        style={[styles.trigger, { backgroundColor: colors.card, borderColor: colors.border }, disabled && { opacity: 0.5 }]}
+        style={[styles.trigger, { backgroundColor: colors.card, borderColor: colors.border }, disabled && styles.triggerDisabled]}
         onPress={() => !disabled && setShow(true)}
         activeOpacity={0.7}
       >
@@ -129,7 +129,7 @@ const DatePicker = ({ value, onChange, label, minDate, maxDate, disabled = false
                     <Text style={[
                       styles.dayText,
                       { color: isDisabled ? colors.textSecondary : colors.text },
-                      isSelected && { color: '#fff', backgroundColor: colors.primary },
+                      isSelected && [styles.daySelectedText, { backgroundColor: colors.primary }],
                       isToday && !isSelected && { color: colors.primary, fontWeight: FONT_WEIGHT.bold },
                     ]}>
                       {item.day}
@@ -150,6 +150,7 @@ const DatePicker = ({ value, onChange, label, minDate, maxDate, disabled = false
 
 const styles = StyleSheet.create({
   trigger: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.sm, borderWidth: 1 },
+  triggerDisabled: { opacity: 0.5 },
   triggerText: { fontSize: FONT_SIZE.md, flex: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', paddingHorizontal: SPACING.screen },
   picker: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, maxHeight: 360 },
@@ -159,6 +160,7 @@ const styles = StyleSheet.create({
   weekday: { width: '14.28%', textAlign: 'center', fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold, paddingVertical: SPACING.xs },
   dayCell: { width: '14.28%', alignItems: 'center', paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   dayText: { fontSize: FONT_SIZE.md, width: 32, textAlign: 'center' },
+  daySelectedText: { color: '#fff' },
   doneBtn: { marginTop: SPACING.md, paddingVertical: SPACING.sm, alignItems: 'center', borderRadius: RADIUS.pill, borderWidth: 1, borderColor: 'transparent' },
   doneBtnText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
 });

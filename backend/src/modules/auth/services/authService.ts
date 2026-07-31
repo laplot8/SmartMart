@@ -13,6 +13,7 @@ import {
   sendResetPasswordEmail,
 } from '../../../auth';
 import * as authRepository from '../repositories/authRepository';
+import { IUser } from '../../../models/User';
 import type {
   RegisterRequestDto,
   LoginRequestDto,
@@ -23,14 +24,7 @@ import type {
 
 const ALLOWED_REGISTER_ROLES = ['customer', 'seller'] as const;
 
-const buildAuthResponse = (user: {
-  _id: unknown;
-  email: string;
-  firstName: string;
-  lastName: string;
-  role: string;
-  status: string;
-}): AuthResponseDto => ({
+const buildAuthResponse = (user: IUser): AuthResponseDto => ({
   user: {
     id: String(user._id),
     email: user.email,
@@ -39,8 +33,8 @@ const buildAuthResponse = (user: {
     role: user.role,
     status: user.status,
   },
-  accessToken: generateAccessToken(user as any),
-  refreshToken: generateRefreshToken(user as any),
+  accessToken: generateAccessToken(user),
+  refreshToken: generateRefreshToken(user),
 });
 
 export const register = async (dto: RegisterRequestDto): Promise<AuthResponseDto> => {
@@ -71,10 +65,10 @@ export const register = async (dto: RegisterRequestDto): Promise<AuthResponseDto
     firstName,
     lastName,
     phone,
-    role: sanitizedRole as any,
+    role: sanitizedRole,
     otp,
     otpExpiresAt,
-  } as any);
+  });
 
   sendOtpEmail(user.email, otp).catch((err) => console.error('Failed to send OTP email:', err));
 

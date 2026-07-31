@@ -24,8 +24,6 @@ import {
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerAnalytics'>;
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 const SellerAnalyticsScreen = ({}: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);

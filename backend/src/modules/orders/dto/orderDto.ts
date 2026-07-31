@@ -1,13 +1,15 @@
+export interface ShippingAddressDto {
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+}
+
 export interface CreateOrderDto {
   items: Array<{ productId: string; quantity: number }>;
-  shippingAddress: {
-    line1: string;
-    line2?: string;
-    city: string;
-    state: string;
-    postalCode: string;
-    country: string;
-  };
+  shippingAddress: ShippingAddressDto;
   paymentMethod: string;
 }
 
@@ -35,7 +37,7 @@ export interface OrderResponseDto {
   currency: string;
   status: string;
   refundStatus: string;
-  shippingAddress: Record<string, any>;
+  shippingAddress: ShippingAddressDto;
   paymentMethod: string;
   paymentStatus: string;
   trackingNumber?: string;

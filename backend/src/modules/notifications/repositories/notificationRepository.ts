@@ -1,28 +1,34 @@
-import { Notification } from '../../../models/Notification';
+import { FilterQuery, UpdateQuery } from 'mongoose';
+import {
+  Notification,
+  INotification,
+  NotificationType,
+  NotificationTarget,
+} from '../../../models/Notification';
 import { User } from '../../../models/User';
 
 export const findNotifications = async (
-  filter: Record<string, any>,
+  filter: FilterQuery<INotification>,
   skip: number,
   limitNum: number,
-): Promise<any[]> => {
+) => {
   return Notification.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean();
 };
 
-export const countNotifications = async (filter: Record<string, any>): Promise<number> => {
+export const countNotifications = async (filter: FilterQuery<INotification>): Promise<number> => {
   return Notification.countDocuments(filter);
 };
 
 export const findAndUpdateNotification = async (
-  filter: Record<string, any>,
-  update: Record<string, any>,
-): Promise<any> => {
+  filter: FilterQuery<INotification>,
+  update: UpdateQuery<INotification>,
+) => {
   return Notification.findOneAndUpdate(filter, update, { new: true }).exec();
 };
 
 export const updateManyNotifications = async (
-  filter: Record<string, any>,
-  update: Record<string, any>,
+  filter: FilterQuery<INotification>,
+  update: UpdateQuery<INotification>,
 ): Promise<void> => {
   await Notification.updateMany(filter, update).exec();
 };
@@ -38,12 +44,12 @@ export const removeFcmToken = async (userId: string, token: string): Promise<voi
 export const createNotification = async (data: {
   title: string;
   body: string;
-  type: string;
-  target: string;
+  type: NotificationType;
+  target: NotificationTarget;
   targetId: string;
   senderId?: string;
   data?: Record<string, unknown>;
-}): Promise<any> => {
+}) => {
   return Notification.create({
     title: data.title,
     body: data.body,
@@ -55,6 +61,6 @@ export const createNotification = async (data: {
   });
 };
 
-export const findUserFcmTokens = async (userId: string): Promise<any> => {
+export const findUserFcmTokens = async (userId: string) => {
   return User.findById(userId).lean().select('fcmTokens');
 };

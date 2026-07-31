@@ -1,6 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { NODE_ENV } from '../config/constants';
 
+interface MongoDuplicateKeyError extends Error {
+  code: number;
+  keyValue?: Record<string, unknown>;
+}
+
 export class AppError extends Error {
   public statusCode: number;
   public isOperational: boolean;
@@ -32,9 +37,9 @@ export const errorHandler = (
   } else if (err.name === 'ValidationError') {
     statusCode = 400;
     message = err.message;
-  } else if ((err as any).code === 11000) {
+  } else if ((err as MongoDuplicateKeyError).code === 11000) {
     statusCode = 409;
-    const keyValue = (err as any).keyValue || {};
+    const keyValue = (err as MongoDuplicateKeyError).keyValue || {};
     const fields = Object.keys(keyValue).join(', ');
     message = `Duplicate value for: ${fields}`;
   }

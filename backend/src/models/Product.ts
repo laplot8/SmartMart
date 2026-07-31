@@ -72,4 +72,5 @@ ProductSchema.index({ createdAt: -1 });
 ProductSchema.index({ isFeatured: 1, status: 1 });
 
 export const Product =
-  mongoose.models.Product || mongoose.model<IProduct, IProductModel>('Product', ProductSchema);
+  (mongoose.models.Product as IProductModel) ||
+  mongoose.model<IProduct, IProductModel>('Product', ProductSchema);

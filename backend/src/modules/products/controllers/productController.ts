@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as productService from '../services/productService';
+import type { ProductQueryDto } from '../dto/productDto';
 
 export const getProducts = async (
   req: Request,
@@ -7,7 +8,7 @@ export const getProducts = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const result = await productService.getProducts(req.query as any);
+    const result = await productService.getProducts(req.query as unknown as ProductQueryDto);
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

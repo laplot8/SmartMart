@@ -18,7 +18,7 @@ import {
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminAnalytics'>;
 
-const AdminAnalyticsScreen = ({ navigation }: Props) => {
+const AdminAnalyticsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
@@ -76,7 +76,7 @@ const AdminAnalyticsScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },

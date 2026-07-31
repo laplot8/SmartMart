@@ -23,7 +23,7 @@ export const getProducts = async (query: ProductQueryDto) => {
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
   const skip = (pageNum - 1) * limitNum;
 
-  const filter: Record<string, any> = { status: 'active' };
+  const filter: Record<string, unknown> = { status: 'active' };
 
   if (category) filter.category = category;
   if (brand) {
@@ -31,9 +31,10 @@ export const getProducts = async (query: ProductQueryDto) => {
     filter.brand = { $in: brands };
   }
   if (minPrice || maxPrice) {
-    filter.price = {};
-    if (minPrice) filter.price.$gte = parseFloat(minPrice);
-    if (maxPrice) filter.price.$lte = parseFloat(maxPrice);
+    const priceFilter: { $gte?: number; $lte?: number } = {};
+    if (minPrice) priceFilter.$gte = parseFloat(minPrice);
+    if (maxPrice) priceFilter.$lte = parseFloat(maxPrice);
+    filter.price = priceFilter;
   }
   if (search) {
     const safe = escapeRegex(search);

@@ -36,7 +36,7 @@ const SellerCustomersScreen = ({}: Props) => {
 
         <Text style={[styles.countText, { color: colors.textSecondary }]}>{filtered.length} customer{filtered.length !== 1 ? 's' : ''}</Text>
 
-        {filtered.map((customer, idx) => (
+        {filtered.map((customer) => (
           <View key={customer.id} style={[styles.customerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={[styles.avatar, { backgroundColor: colors.primary + '20' }]}>
               <Text style={[styles.avatarText, { color: colors.primary }]}>{customer.name.charAt(0)}</Text>
@@ -63,7 +63,7 @@ const SellerCustomersScreen = ({}: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },

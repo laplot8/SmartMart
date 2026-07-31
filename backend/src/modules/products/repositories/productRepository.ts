@@ -1,39 +1,40 @@
-import { Product } from '../../../models/Product';
+import { FilterQuery } from 'mongoose';
+import { Product, IProduct } from '../../../models/Product';
 
 export const findProducts = async (
-  filter: Record<string, any>,
+  filter: FilterQuery<IProduct>,
   sortOption: Record<string, 1 | -1>,
   skip: number,
   limitNum: number,
-): Promise<any[]> => {
+) => {
   return Product.find(filter).sort(sortOption).skip(skip).limit(limitNum).lean();
 };
 
-export const countProducts = async (filter: Record<string, any>): Promise<number> => {
+export const countProducts = async (filter: FilterQuery<IProduct>): Promise<number> => {
   return Product.countDocuments(filter);
 };
 
-export const findProductById = async (id: string): Promise<any> => {
+export const findProductById = async (id: string) => {
   return Product.findById(id).lean();
 };
 
-export const findProductBySlug = async (slug: string): Promise<any> => {
+export const findProductBySlug = async (slug: string) => {
   return Product.findOne({ slug }).lean();
 };
 
-export const findOneProduct = async (filter: Record<string, any>): Promise<any> => {
+export const findOneProduct = async (filter: FilterQuery<IProduct>) => {
   return Product.findOne(filter).exec();
 };
 
-export const createProduct = async (data: any): Promise<any> => {
+export const createProduct = async (data: Partial<IProduct>) => {
   return Product.create(data);
 };
 
-export const updateProductById = async (id: string, data: any): Promise<any> => {
+export const updateProductById = async (id: string, data: Partial<IProduct>) => {
   return Product.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
-export const deleteProductById = async (id: string): Promise<any> => {
+export const deleteProductById = async (id: string) => {
   return Product.findByIdAndDelete(id).exec();
 };
 
@@ -49,10 +50,15 @@ export const incrementProductStats = async (
 };
 
 export const restoreStockForOrder = async (
-  items: { productId: string | any; quantity: number; total: number }[],
+  items: { productId: string | { toString(): string }; quantity: number; total: number }[],
 ): Promise<void> => {
   for (const item of items) {
-    await incrementProductStats(item.productId, item.quantity, -item.quantity, -item.total);
+    await incrementProductStats(
+      item.productId.toString(),
+      item.quantity,
+      -item.quantity,
+      -item.total,
+    );
   }
 };
 

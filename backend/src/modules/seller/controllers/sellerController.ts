@@ -152,16 +152,12 @@ export const uploadProductImages = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    const files = (req as any).files as { buffer: Buffer; originalname: string; mimetype: string }[];
+    const files = req.files as Express.Multer.File[] | undefined;
     if (!files || files.length === 0) {
       res.status(400).json({ success: false, error: { message: 'No image files provided' } });
       return;
     }
-    const result = await sellerService.uploadProductImages(
-      req.user.userId,
-      req.params.id,
-      files,
-    );
+    const result = await sellerService.uploadProductImages(req.user.userId, req.params.id, files);
     res.json({ success: true, data: { product: result } });
   } catch (error) {
     next(error);

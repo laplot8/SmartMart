@@ -13,7 +13,7 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../..
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerEarnings'>;
 
-const SellerEarningsScreen = ({ navigation }: Props) => {
+const SellerEarningsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [filter, setFilter] = useState<'all' | 'paid' | 'pending' | 'withdrawn'>('all');
@@ -92,7 +92,7 @@ const SellerEarningsScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },

@@ -145,4 +145,5 @@ OrderSchema.pre('validate', function (next) {
 });
 
 export const Order =
-  mongoose.models.Order || mongoose.model<IOrder, IOrderModel>('Order', OrderSchema);
+  (mongoose.models.Order as IOrderModel) ||
+  mongoose.model<IOrder, IOrderModel>('Order', OrderSchema);

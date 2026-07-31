@@ -34,7 +34,6 @@ const Timeline = ({ items, currentIndex, showDate = true }: TimelineProps) => {
       {items.map((item, index) => {
         const status = item.status ?? (index < (currentIndex ?? 0) ? 'completed' : index === (currentIndex ?? 0) ? 'active' : 'upcoming');
         const config = STATUS_CONFIG[status] ?? STATUS_CONFIG.upcoming;
-        const isLast = index === items.length - 1;
         const isPast = index < (currentIndex ?? 0);
 
         return (
@@ -63,7 +62,7 @@ const Timeline = ({ items, currentIndex, showDate = true }: TimelineProps) => {
   );
 };
 
-const createStyles = (colors: any) =>
+const createStyles = (_colors: any) =>
   StyleSheet.create({
     container: { flexDirection: 'row', paddingHorizontal: SPACING.screen, paddingVertical: SPACING.md },
     connector: { width: 24, height: 2, alignSelf: 'center', marginHorizontal: SPACING.xs, marginTop: 12 },

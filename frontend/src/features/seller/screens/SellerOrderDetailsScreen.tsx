@@ -106,7 +106,7 @@ const SellerOrderDetailsScreen = ({ navigation, route }: Props) => {
         <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Order Info</Text>
           <View style={styles.infoRow}><Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Payment</Text><Text style={[styles.infoValue, { color: colors.text }]}>{order.paymentMethod}</Text></View>
-          <View style={[styles.infoRow, { borderBottomWidth: 0 }]}><Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Shipping</Text><Text style={[styles.infoValue, { color: colors.text }]}>{shippingAddr}</Text></View>
+          <View style={[styles.infoRow, styles.infoRowLast]}><Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Shipping</Text><Text style={[styles.infoValue, { color: colors.text }]}>{shippingAddr}</Text></View>
         </View>
 
         <View style={[styles.itemsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -132,7 +132,6 @@ const SellerOrderDetailsScreen = ({ navigation, route }: Props) => {
           <View style={styles.statusGrid}>
             {STATUS_OPTIONS.map((s) => {
               const isActive = order.status === s;
-              const isNext = !isActive;
               return (
                 <TouchableOpacity
                   key={s}
@@ -179,6 +178,7 @@ const createStyles = (colors: ThemeColors) =>
     infoCard: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.md },
     sectionTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold, marginBottom: SPACING.md },
     infoRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+    infoRowLast: { borderBottomWidth: 0 },
     infoLabel: { fontSize: FONT_SIZE.md },
     infoValue: { fontSize: FONT_SIZE.md, flex: 1, textAlign: 'right', marginLeft: SPACING.md },
     itemsCard: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.md },

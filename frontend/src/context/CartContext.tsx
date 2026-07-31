@@ -34,7 +34,6 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = '@cart_guest_items';
-const getCartKey = (userId: string) => `@cart_items_${userId}`;
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
   children,

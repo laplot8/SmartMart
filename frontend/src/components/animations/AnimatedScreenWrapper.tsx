@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -36,7 +36,7 @@ const AnimatedScreenWrapper: React.FC<AnimatedScreenWrapperProps> = ({
     <Animated.View
       entering={entering}
       layout={Layout.duration(duration)}
-      style={[{ flex: 1 }, style]}
+      style={[styles.flex1, style]}
     >
       {children}
     </Animated.View>
@@ -83,5 +83,9 @@ export const AnimatedHeader: React.FC<{
 
   return <Animated.View style={[animatedStyle, style]}>{children}</Animated.View>;
 };
+
+const styles = StyleSheet.create({
+  flex1: { flex: 1 },
+});
 
 export default AnimatedScreenWrapper;

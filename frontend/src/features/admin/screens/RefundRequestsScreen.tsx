@@ -17,7 +17,13 @@ type Props = NativeStackScreenProps<AdminStackParamList, 'RefundRequests'>;
 
 const STATUS_BADGE_MAP: Record<string, string> = { pending: 'Processing', approved: 'Delivered', rejected: 'Cancelled' };
 
-const RefundRequestsScreen = ({ navigation }: Props) => {
+const ItemSpacer = () => <View style={itemSpacerStyles.spacer} />;
+
+const itemSpacerStyles = StyleSheet.create({
+  spacer: { height: SPACING.sm },
+});
+
+const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [refunds, setRefunds] = useState<AdminRefundData[]>([]);
@@ -95,7 +101,7 @@ const RefundRequestsScreen = ({ navigation }: Props) => {
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
         ) : (
-          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={() => <View style={{ height: SPACING.sm }} />} />
+          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={ItemSpacer} />
         )}
       </ModalScrollView>
     </SafeAreaView>

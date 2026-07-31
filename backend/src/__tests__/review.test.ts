@@ -1,7 +1,7 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../app';
-import { Product } from '../models/Product';
+import { Product, IProduct } from '../models/Product';
 import { Review } from '../models/Review';
 
 const shippingAddress = {
@@ -22,7 +22,7 @@ async function registerAndGetToken(email: string): Promise<string> {
   return res.body.data.accessToken;
 }
 
-async function createProduct(overrides: Record<string, any> = {}): Promise<any> {
+async function createProduct(overrides: Partial<IProduct> = {}) {
   return Product.create({
     name: 'Review Product',
     slug: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -39,7 +39,7 @@ async function createProduct(overrides: Record<string, any> = {}): Promise<any> 
   });
 }
 
-async function placeOrder(token: string, productId: string): Promise<any> {
+async function placeOrder(token: string, productId: string) {
   return request(app)
     .post('/orders')
     .set('Authorization', `Bearer ${token}`)
@@ -72,14 +72,11 @@ describe('POST /reviews', () => {
     const token = await registerAndGetToken(`nobuy-${Date.now()}@example.com`);
     const product = await createProduct();
 
-    const res = await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 5,
-        comment: 'Great product!',
-      });
+    const res = await request(app).post('/reviews').set('Authorization', `Bearer ${token}`).send({
+      productId: product._id.toString(),
+      rating: 5,
+      comment: 'Great product!',
+    });
 
     expect(res.status).toBe(403);
     expect(res.body.success).toBe(false);
@@ -91,14 +88,11 @@ describe('POST /reviews', () => {
     const product = await createProduct();
     await placeOrder(token, product._id.toString());
 
-    const res = await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 10,
-        comment: 'Great product!',
-      });
+    const res = await request(app).post('/reviews').set('Authorization', `Bearer ${token}`).send({
+      productId: product._id.toString(),
+      rating: 10,
+      comment: 'Great product!',
+    });
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -109,14 +103,11 @@ describe('POST /reviews', () => {
     const product = await createProduct();
     await placeOrder(token, product._id.toString());
 
-    const res = await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 5,
-        comment: 'Absolutely love it!',
-      });
+    const res = await request(app).post('/reviews').set('Authorization', `Bearer ${token}`).send({
+      productId: product._id.toString(),
+      rating: 5,
+      comment: 'Absolutely love it!',
+    });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -130,23 +121,17 @@ describe('POST /reviews', () => {
     const product = await createProduct();
     await placeOrder(token, product._id.toString());
 
-    await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 4,
-        comment: 'First review',
-      });
+    await request(app).post('/reviews').set('Authorization', `Bearer ${token}`).send({
+      productId: product._id.toString(),
+      rating: 4,
+      comment: 'First review',
+    });
 
-    const res = await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 5,
-        comment: 'Second review',
-      });
+    const res = await request(app).post('/reviews').set('Authorization', `Bearer ${token}`).send({
+      productId: product._id.toString(),
+      rating: 5,
+      comment: 'Second review',
+    });
 
     expect(res.status).toBe(409);
     expect(res.body.success).toBe(false);
@@ -158,14 +143,11 @@ describe('POST /reviews', () => {
     const product = await createProduct({ rating: 0, reviewCount: 0 });
     await placeOrder(token, product._id.toString());
 
-    await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 4,
-        comment: 'Nice!',
-      });
+    await request(app).post('/reviews').set('Authorization', `Bearer ${token}`).send({
+      productId: product._id.toString(),
+      rating: 4,
+      comment: 'Nice!',
+    });
 
     const updated = await Product.findById(product._id);
     expect(updated!.rating).toBe(4);
@@ -192,19 +174,13 @@ describe('GET /reviews/product/:id', () => {
 
     await Review.findByIdAndUpdate(reviewA.body.data.review._id, { status: 'approved' });
 
-    await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${buyerB}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 3,
-        comment: 'Rejected review',
-      });
+    await request(app).post('/reviews').set('Authorization', `Bearer ${buyerB}`).send({
+      productId: product._id.toString(),
+      rating: 3,
+      comment: 'Rejected review',
+    });
 
-    await Review.findOneAndUpdate(
-      { comment: 'Rejected review' },
-      { status: 'rejected' },
-    );
+    await Review.findOneAndUpdate({ comment: 'Rejected review' }, { status: 'rejected' });
 
     const res = await request(app).get(`/reviews/product/${product._id}`);
 

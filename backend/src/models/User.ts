@@ -140,4 +140,5 @@ const findByEmail = async function (this: IUserModel, email: string): Promise<IU
 
 UserSchema.statics.findByEmail = findByEmail;
 
-export const User = mongoose.models.User || mongoose.model<IUser, IUserModel>('User', UserSchema);
+export const User =
+  (mongoose.models.User as IUserModel) || mongoose.model<IUser, IUserModel>('User', UserSchema);

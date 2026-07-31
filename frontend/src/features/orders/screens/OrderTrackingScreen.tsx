@@ -94,7 +94,7 @@ const OrderTrackingScreen = ({ route }: Props) => {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
         <ScreenHeader title="Track Order" />
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       </SafeAreaView>
@@ -105,7 +105,7 @@ const OrderTrackingScreen = ({ route }: Props) => {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
         <ScreenHeader title="Track Order" />
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: SPACING.screen }}>
+        <View style={styles.centeredPadded}>
           <Text style={[styles.noData, { color: colors.textSecondary }]}>Unable to load tracking information</Text>
         </View>
       </SafeAreaView>
@@ -248,9 +248,11 @@ const OrderTrackingScreen = ({ route }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    centeredPadded: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: SPACING.screen },
     content: { padding: SPACING.screen },
     noData: { fontSize: FONT_SIZE.lg, textAlign: 'center' },
     orderInfoCard: {

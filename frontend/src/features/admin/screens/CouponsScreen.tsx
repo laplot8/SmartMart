@@ -17,7 +17,13 @@ type Props = NativeStackScreenProps<AdminStackParamList, 'Coupons'>;
 
 const STATUS_BADGE_MAP: Record<string, string> = { active: 'Delivered', expired: 'Cancelled', paused: 'Processing' };
 
-const CouponsScreen = ({ navigation }: Props) => {
+const ItemSpacer = () => <View style={itemSpacerStyles.spacer} />;
+
+const itemSpacerStyles = StyleSheet.create({
+  spacer: { height: SPACING.sm },
+});
+
+const CouponsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [coupons, setCoupons] = useState<AdminCouponData[]>([]);
@@ -125,14 +131,14 @@ const CouponsScreen = ({ navigation }: Props) => {
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
         ) : (
-          <FlatList data={coupons} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={() => <View style={{ height: SPACING.sm }} />} />
+          <FlatList data={coupons} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={ItemSpacer} />
         )}
       </ModalScrollView>
     </SafeAreaView>
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../app';
-import { Product } from '../models/Product';
+import { Product, IProduct } from '../models/Product';
 
 const shippingAddress = {
   line1: '123 Test St',
@@ -21,7 +21,7 @@ async function registerAndGetToken(email: string): Promise<string> {
   return res.body.data.accessToken;
 }
 
-async function createProduct(overrides: Record<string, any> = {}): Promise<any> {
+async function createProduct(overrides: Partial<IProduct> = {}) {
   return Product.create({
     name: 'Test Product',
     slug: `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,

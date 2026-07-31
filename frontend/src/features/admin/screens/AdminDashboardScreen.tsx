@@ -51,20 +51,6 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
   ];
 
   const recentOrders = DUMMY_ADMIN_ORDERS.slice(0, 5);
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'Order Placed': return '#3B82F6';
-      case 'Confirmed': return '#8B5CF6';
-      case 'Processing': return '#F59E0B';
-      case 'Packed': return '#0EA5E9';
-      case 'Shipped': return '#16A34A';
-      case 'Out for Delivery': return '#F97316';
-      case 'Delivered': return '#16A34A';
-      case 'Received': return '#059669';
-      case 'Cancelled': return '#EF4444';
-      default: return '#6B7280';
-    }
-  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -128,7 +114,7 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },

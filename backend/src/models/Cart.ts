@@ -10,7 +10,7 @@ export interface ICartItem {
 export interface ICart extends IBaseDocument {
   userId: mongoose.Types.ObjectId;
   sellerId?: mongoose.Types.ObjectId;
-  items: ICartItem[];
+  items: mongoose.Types.DocumentArray<ICartItem>;
 }
 
 interface ICartModel extends Model<ICart> {
@@ -49,4 +49,5 @@ CartSchema.index({ userId: 1 }, { unique: true });
 CartSchema.index({ sellerId: 1 });
 CartSchema.index({ 'items.productId': 1 });
 
-export const Cart = mongoose.models.Cart || mongoose.model<ICart, ICartModel>('Cart', CartSchema);
+export const Cart =
+  (mongoose.models.Cart as ICartModel) || mongoose.model<ICart, ICartModel>('Cart', CartSchema);

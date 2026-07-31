@@ -25,7 +25,10 @@ export const getProductReviews = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const result = await reviewService.getProductReviews(req.params.id, req.query as any);
+    const result = await reviewService.getProductReviews(
+      req.params.id,
+      req.query as unknown as { page?: string; limit?: string },
+    );
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

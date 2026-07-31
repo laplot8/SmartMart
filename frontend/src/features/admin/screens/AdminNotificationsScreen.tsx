@@ -11,6 +11,12 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../..
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminNotifications'>;
 
+const ItemSeparator = () => <View style={itemSeparatorStyles.separator} />;
+
+const itemSeparatorStyles = StyleSheet.create({
+  separator: { height: SPACING.sm },
+});
+
 interface Notification {
   id: string;
   title: string;
@@ -38,7 +44,7 @@ const typeBadgeMap: Record<string, string> = {
   system: 'Confirmed',
 };
 
-const AdminNotificationsScreen = ({ navigation }: Props) => {
+const AdminNotificationsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [notifications, setNotifications] = useState(DUMMY_NOTIFICATIONS);
@@ -50,7 +56,7 @@ const AdminNotificationsScreen = ({ navigation }: Props) => {
   const markRead = (id: string) => setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
 
   const renderItem = ({ item }: { item: Notification }) => (
-    <TouchableOpacity style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: item.read ? 1 : 1 }]} onPress={() => markRead(item.id)} activeOpacity={0.7}>
+    <TouchableOpacity style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => markRead(item.id)} activeOpacity={0.7}>
       <View style={styles.cardHeader}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>{item.title}</Text>
         {!item.read && <View style={styles.unreadDot} />}
@@ -79,7 +85,7 @@ const AdminNotificationsScreen = ({ navigation }: Props) => {
           </TouchableOpacity>
         </View>
 
-        <FlatList data={filtered} keyExtractor={item => item.id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={() => <View style={{ height: SPACING.sm }} />} />
+        <FlatList data={filtered} keyExtractor={item => item.id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={ItemSeparator} />
       </ModalScrollView>
     </SafeAreaView>
   );

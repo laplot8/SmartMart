@@ -1,11 +1,20 @@
-import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
+import { initializeApp, getApps, cert, App, ServiceAccount } from 'firebase-admin/app';
 import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
 import fs from 'fs';
 import path from 'path';
 
 let firebaseApp: App | null = null;
 
-const getServiceAccount = (): Record<string, string> | null => {
+interface RawServiceAccountJson {
+  project_id?: string;
+  projectId?: string;
+  client_email?: string;
+  clientEmail?: string;
+  private_key?: string;
+  privateKey?: string;
+}
+
+const getServiceAccount = (): RawServiceAccountJson | null => {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
     try {
       return JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
@@ -50,7 +59,12 @@ export const initializeFirebase = (): void => {
   }
 
   try {
-    firebaseApp = initializeApp({ credential: cert(serviceAccount as any) });
+    const credential: ServiceAccount = {
+      projectId: serviceAccount.project_id || serviceAccount.projectId,
+      clientEmail: serviceAccount.client_email || serviceAccount.clientEmail,
+      privateKey: serviceAccount.private_key || serviceAccount.privateKey,
+    };
+    firebaseApp = initializeApp({ credential: cert(credential) });
     console.log('FCM: Firebase initialized successfully');
   } catch (err) {
     console.error('FCM: Firebase initialization failed', err);

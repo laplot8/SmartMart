@@ -55,7 +55,7 @@ const AddProductScreen = ({ navigation }: Props) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
-  const [uploadingImages, setUploadingImages] = useState(false);
+  const [_uploadingImages, setUploadingImages] = useState(false);
 
   const handleSubmit = async () => {
     try {
@@ -89,7 +89,7 @@ const AddProductScreen = ({ navigation }: Props) => {
       if (selectedImages.length > 0) {
         setUploadingImages(true);
         const formData = new FormData();
-        selectedImages.forEach((img, index) => {
+        selectedImages.forEach((img, _index) => {
           formData.append('images', {
             uri: img.uri,
             type: img.type,

@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { AppError } from '../../../errors';
 import * as cartRepository from '../repositories/cartRepository';
 import * as productRepository from '../../products/repositories/productRepository';
@@ -5,7 +6,7 @@ import * as productRepository from '../../products/repositories/productRepositor
 export const getCart = async (userId: string) => {
   let cart = await cartRepository.findCartByUserId(userId);
   if (!cart) {
-    cart = await cartRepository.createCart({ userId: userId as any, items: [] });
+    cart = await cartRepository.createCart({ userId: new Types.ObjectId(userId), items: [] });
   }
   return { cart };
 };
@@ -31,24 +32,28 @@ export const addItem = async (userId: string, body: { productId: string; quantit
   let cart = await cartRepository.findOneCart({ userId });
   if (!cart) {
     cart = await cartRepository.createCart({
-      userId: userId as any,
-      items: [{ productId: productId as any, quantity: qty }] as any,
+      userId: new Types.ObjectId(userId),
+      items: [{ productId: new Types.ObjectId(productId), quantity: qty, addedAt: new Date() }],
       sellerId: product.sellerId,
-    } as any);
+    });
   } else {
-    const cartItem = (cart as any).items.find(
-      (item: any) => item.productId.toString() === productId,
-    );
+    const cartItem = cart.items.find((item) => item.productId.toString() === productId);
 
     if (cartItem) {
       cartItem.quantity = Math.min(cartItem.quantity + qty, product.stock);
     } else {
-      (cart as any).items.push({ productId: productId as any, quantity: qty });
+      cart.items.push({
+        productId: new Types.ObjectId(productId),
+        quantity: qty,
+        addedAt: new Date(),
+      });
     }
 
-    const firstProduct = await productRepository.findProductById((cart as any).items[0]?.productId);
+    const firstProduct = await productRepository.findProductById(
+      cart.items[0]?.productId.toString(),
+    );
     if (firstProduct) {
-      (cart as any).sellerId = firstProduct.sellerId;
+      cart.sellerId = firstProduct.sellerId;
     }
 
     await cartRepository.saveCart(cart);
@@ -70,12 +75,12 @@ export const updateItem = async (userId: string, itemId: string, body: { quantit
     throw new AppError('Cart not found', 404);
   }
 
-  const item = (cart as any).items.id(itemId);
+  const item = cart.items.id(itemId);
   if (!item) {
     throw new AppError('Item not found in cart', 404);
   }
 
-  const product = await productRepository.findProductById(item.productId);
+  const product = await productRepository.findProductById(item.productId.toString());
   if (!product) {
     throw new AppError('Product not found', 404);
   }
@@ -93,7 +98,7 @@ export const removeItem = async (userId: string, itemId: string) => {
     throw new AppError('Cart not found', 404);
   }
 
-  const item = (cart as any).items.id(itemId);
+  const item = cart.items.id(itemId);
   if (!item) {
     throw new AppError('Item not found in cart', 404);
   }

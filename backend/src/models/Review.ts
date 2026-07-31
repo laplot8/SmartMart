@@ -74,4 +74,5 @@ ReviewSchema.index({ status: 1 });
 ReviewSchema.index({ orderId: 1 });
 
 export const Review =
-  mongoose.models.Review || mongoose.model<IReview, IReviewModel>('Review', ReviewSchema);
+  (mongoose.models.Review as IReviewModel) ||
+  mongoose.model<IReview, IReviewModel>('Review', ReviewSchema);

@@ -341,7 +341,7 @@ const SearchScreen = () => {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
         <View style={[styles.searchRow, { paddingTop: SPACING.xl }]}>
-          <ActivityIndicator size="large" color={colors.primary} style={{ flex: 1 }} />
+          <ActivityIndicator size="large" color={colors.primary} style={styles.flex1} />
         </View>
       </SafeAreaView>
     );
@@ -496,6 +496,7 @@ const AnimatedProductCard = ({
 const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
+    flex1: { flex: 1 },
     searchRow: {
       flexDirection: 'row',
       alignItems: 'center',

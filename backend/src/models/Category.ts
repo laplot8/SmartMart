@@ -35,4 +35,5 @@ CategorySchema.index({ parentId: 1 });
 CategorySchema.index({ isActive: 1, sortOrder: 1 });
 
 export const Category =
-  mongoose.models.Category || mongoose.model<ICategory>('Category', CategorySchema);
+  (mongoose.models.Category as mongoose.Model<ICategory>) ||
+  mongoose.model<ICategory>('Category', CategorySchema);

@@ -68,4 +68,5 @@ CouponSchema.index({ status: 1, startDate: 1, endDate: 1 });
 CouponSchema.index({ code: 1, usedCount: 1 });
 
 export const Coupon =
-  mongoose.models.Coupon || mongoose.model<ICoupon, ICouponModel>('Coupon', CouponSchema);
+  (mongoose.models.Coupon as ICouponModel) ||
+  mongoose.model<ICoupon, ICouponModel>('Coupon', CouponSchema);

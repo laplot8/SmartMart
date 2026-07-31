@@ -25,7 +25,7 @@ const ComponentPreviewScreen = ({ navigation }: Props) => {
   const [dateValue, setDateValue] = useState('');
   const [ratingValue, setRatingValue] = useState(3);
   const [confirmVisible, setConfirmVisible] = useState(false);
-  const [bottomSheetVisible, setBottomSheetVisible] = useState(false);
+  const [_bottomSheetVisible, setBottomSheetVisible] = useState(false);
 
   const dropdownOptions = [
     { label: 'Option A', value: 'a' },
@@ -121,7 +121,7 @@ const ComponentPreviewScreen = ({ navigation }: Props) => {
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen, gap: SPACING.lg },
