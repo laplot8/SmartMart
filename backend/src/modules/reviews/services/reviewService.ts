@@ -36,7 +36,7 @@ export const createReview = async (
     title,
     comment,
     images: images || [],
-    status: 'pending',
+    status: 'approved',
   } as any);
 
   const stats = await reviewRepository.aggregateProductRating(productId);

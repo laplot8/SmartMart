@@ -3,15 +3,27 @@ import { api } from '../../../services/api/httpClient';
 export interface ApiReview {
   _id: string;
   productId: string;
-  userId: string | { _id: string; firstName: string; lastName: string; avatar?: string };
+  userId: string | { firstName?: string; lastName?: string; avatar?: string };
+  sellerId: string;
+  orderId?: string;
   rating: number;
   title?: string;
   comment: string;
   images: string[];
-  status: string;
+  status: 'pending' | 'approved' | 'rejected';
   helpfulCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MappedReview {
+  id: string;
+  userName: string;
+  rating: number;
+  title?: string;
+  comment: string;
+  date: string;
+  verified: boolean;
 }
 
 export interface ReviewsResponse {
@@ -22,26 +34,42 @@ export interface ReviewsResponse {
   };
 }
 
+export interface CreateReviewInput {
+  productId: string;
+  rating: number;
+  title?: string;
+  comment: string;
+}
+
+export const mapReview = (r: ApiReview): MappedReview => {
+  const user =
+    typeof r.userId === 'string'
+      ? { firstName: 'Customer', lastName: '' }
+      : r.userId || { firstName: 'Customer', lastName: '' };
+
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || 'Customer';
+
+  return {
+    id: r._id,
+    userName: name,
+    rating: r.rating,
+    title: r.title,
+    comment: r.comment,
+    date: r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '',
+    verified: r.status === 'approved',
+  };
+};
+
 export const reviewApi = {
-  getProductReviews: async (
-    productId: string,
-    page = 1,
-    limit = 10,
-  ): Promise<ReviewsResponse> => {
-    const response = await api.get<ReviewsResponse>(`/reviews/product/${productId}`, {
+  list: async (productId: string, page = 1, limit = 20): Promise<ReviewsResponse> => {
+    const response = await api.get<ReviewsResponse>('/reviews/product/' + productId, {
       params: { page, limit },
     });
     return response.data;
   },
 
-  create: async (data: {
-    productId: string;
-    rating: number;
-    title?: string;
-    comment: string;
-    images?: string[];
-  }): Promise<{ success: boolean; data: { review: ApiReview } }> => {
-    const response = await api.post('/reviews', data);
+  create: async (input: CreateReviewInput): Promise<{ success: boolean; data: { review: ApiReview } }> => {
+    const response = await api.post<{ success: boolean; data: { review: ApiReview } }>('/reviews', input);
     return response.data;
   },
 };

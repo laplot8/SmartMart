@@ -1,20 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   TextInput,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
+import { useAuth } from '../../../context/AuthContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import Button from '../../../components/buttons/Button';
+import ErrorState from '../../../components/common/ErrorState';
+import EmptyState from '../../../components/common/EmptyState';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import { showToast } from '../../../utils/toast';
+import { logger } from '../../../utils/logger';
+import { reviewApi, mapReview, MappedReview } from '../api/reviewApi';
 import {
   SPACING,
   RADIUS,
@@ -26,47 +32,41 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reviews'>;
 
-interface Review {
-  id: string;
-  userName: string;
-  rating: number;
-  comment: string;
-  date: string;
-}
+const getErrorMessage = (e: any): string => {
+  return e?.response?.data?.error?.message || e?.message || 'Something went wrong';
+};
 
-const DUMMY_REVIEWS: Review[] = [
-  {
-    id: 'r1',
-    userName: 'Alice M.',
-    rating: 5,
-    comment: 'Absolutely love this product! Exceeded my expectations.',
-    date: '2026-06-15',
-  },
-  {
-    id: 'r2',
-    userName: 'John D.',
-    rating: 4,
-    comment: 'Great quality for the price. Would recommend.',
-    date: '2026-06-10',
-  },
-  {
-    id: 'r3',
-    userName: 'Sarah K.',
-    rating: 3,
-    comment: 'Decent product but could be better.',
-    date: '2026-05-28',
-  },
-];
-
-const ReviewsScreen = ({ route }: Props) => {
+const ReviewsScreen = ({ route, navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const { productName } = route.params;
-  const [reviews] = useState<Review[]>(DUMMY_REVIEWS);
+  const { productId, productName } = route.params;
+  const { isAuthenticated } = useAuth();
+  const [reviews, setReviews] = useState<MappedReview[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [userRating, setUserRating] = useState(0);
   const [userComment, setUserComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmitReview = () => {
+  const fetchReviews = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await reviewApi.list(productId);
+      setReviews(res.data.reviews.map(mapReview));
+    } catch (e) {
+      logger.error('ReviewsScreen: fetch reviews error', e);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [productId]);
+
+  useEffect(() => {
+    fetchReviews();
+  }, [fetchReviews]);
+
+  const handleSubmitReview = async () => {
     if (userRating === 0) {
       showToast.error('Please select a rating');
       return;
@@ -75,10 +75,127 @@ const ReviewsScreen = ({ route }: Props) => {
       showToast.error('Please write a comment');
       return;
     }
-    showToast.success('Review submitted successfully!');
-    setUserRating(0);
-    setUserComment('');
+    setSubmitting(true);
+    try {
+      const res = await reviewApi.create({
+        productId,
+        rating: userRating,
+        comment: userComment.trim(),
+      });
+      const mapped = mapReview(res.data.review);
+      setReviews(prev => [mapped, ...prev]);
+      showToast.success('Review submitted successfully!');
+      setUserRating(0);
+      setUserComment('');
+    } catch (e) {
+      const message = getErrorMessage(e);
+      if (message.includes('purchased')) {
+        showToast.error('You can only review products you have purchased');
+      } else if (message.includes('already reviewed')) {
+        showToast.error('You have already reviewed this product');
+      } else if (message.includes('Authentication')) {
+        showToast.error('Please log in to review this product');
+      } else {
+        showToast.error(message);
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const renderStars = (rating: number, size: number) => (
+    <View style={styles.reviewStars}>
+      {Array(5).fill(null).map((_, i) => (
+        <Ionicons
+          key={i}
+          name={i < rating ? 'star' : 'star-outline'}
+          size={size}
+          color={SEMANTIC.star}
+        />
+      ))}
+    </View>
+  );
+
+  const renderWriteCard = () => {
+    if (!isAuthenticated) {
+      return (
+        <View style={[styles.writeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.writeTitle, { color: colors.text }]}>
+            Write a Review
+          </Text>
+          <Text style={[styles.loginHint, { color: colors.textSecondary }]}>
+            Log in to share your experience with this product.
+          </Text>
+          <Button
+            title="Login to Review"
+            onPress={() =>
+              navigation.navigate('Login', {
+                from: 'Reviews',
+                returnTo: 'Reviews',
+              })
+            }
+          />
+        </View>
+      );
+    }
+
+    return (
+      <View style={[styles.writeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.writeTitle, { color: colors.text }]}>
+          Write a Review
+        </Text>
+        <View style={styles.starRow}>
+          {[1, 2, 3, 4, 5].map(star => (
+            <TouchableOpacity
+              key={star}
+              onPress={() => setUserRating(star)}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name={star <= userRating ? 'star' : 'star-outline'}
+                size={32}
+                color={SEMANTIC.star}
+                style={{ marginRight: SPACING.xs }}
+              />
+            </TouchableOpacity>
+          ))}
+        </View>
+        <TextInput
+          style={[styles.commentInput, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+          placeholder="Share your experience..."
+          placeholderTextColor={colors.textSecondary}
+          value={userComment}
+          onChangeText={setUserComment}
+          multiline
+          numberOfLines={4}
+          textAlignVertical="top"
+        />
+        <Button title="Submit Review" onPress={handleSubmitReview} loading={submitting} disabled={submitting} />
+      </View>
+    );
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="Reviews" />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="Reviews" />
+        <ErrorState
+          title="Could not load reviews"
+          message="Something went wrong while loading reviews. Please try again."
+          onRetry={fetchReviews}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -91,75 +208,56 @@ const ReviewsScreen = ({ route }: Props) => {
           {productName}
         </Text>
 
-        <View style={[styles.writeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.writeTitle, { color: colors.text }]}>
-            Write a Review
-          </Text>
-          <View style={styles.starRow}>
-            {[1, 2, 3, 4, 5].map(star => (
-              <TouchableOpacity
-                key={star}
-                onPress={() => setUserRating(star)}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={star <= userRating ? 'star' : 'star-outline'}
-                  size={32}
-                  color={SEMANTIC.star}
-                  style={{ marginRight: SPACING.xs }}
-                />
-              </TouchableOpacity>
-            ))}
-          </View>
-          <TextInput
-            style={[styles.commentInput, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
-            placeholder="Share your experience..."
-            placeholderTextColor={colors.textSecondary}
-            value={userComment}
-            onChangeText={setUserComment}
-            multiline
-            numberOfLines={4}
-            textAlignVertical="top"
-          />
-          <Button title="Submit Review" onPress={handleSubmitReview} />
-        </View>
+        {renderWriteCard()}
 
         <Text style={[styles.reviewsTitle, { color: colors.text }]}>
           {reviews.length} Review{reviews.length !== 1 ? 's' : ''}
         </Text>
 
-        {reviews.map(review => (
-          <View key={review.id} style={[styles.reviewCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.reviewHeader}>
-              <View style={[styles.avatar, { backgroundColor: colors.primary + '20' }]}>
-                <Text style={[styles.avatarText, { color: colors.primary }]}>
-                  {review.userName.charAt(0)}
-                </Text>
+        {reviews.length === 0 ? (
+          <EmptyState
+            icon="star-outline"
+            title="No reviews yet"
+            subtitle="Be the first to review this product."
+          />
+        ) : (
+          reviews.map(review => (
+            <View key={review.id} style={[styles.reviewCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.reviewHeader}>
+                <View style={[styles.avatar, { backgroundColor: colors.primary + '20' }]}>
+                  <Text style={[styles.avatarText, { color: colors.primary }]}>
+                    {review.userName.charAt(0)}
+                  </Text>
+                </View>
+                <View style={styles.reviewUserInfo}>
+                  <View style={styles.userNameRow}>
+                    <Text style={[styles.reviewUserName, { color: colors.text }]}>
+                      {review.userName}
+                    </Text>
+                    {review.verified && (
+                      <View style={[styles.verifiedBadge, { backgroundColor: SEMANTIC.success + '1A' }]}>
+                        <Ionicons name="checkmark-circle" size={12} color={SEMANTIC.success} />
+                        <Text style={[styles.verifiedText, { color: SEMANTIC.success }]}>Verified</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[styles.reviewDate, { color: colors.textSecondary }]}>
+                    {review.date}
+                  </Text>
+                </View>
+                {renderStars(review.rating, 14)}
               </View>
-              <View style={styles.reviewUserInfo}>
-                <Text style={[styles.reviewUserName, { color: colors.text }]}>
-                  {review.userName}
+              {review.title ? (
+                <Text style={[styles.reviewTitle, { color: colors.text }]}>
+                  {review.title}
                 </Text>
-                <Text style={[styles.reviewDate, { color: colors.textSecondary }]}>
-                  {review.date}
-                </Text>
-              </View>
-              <View style={styles.reviewStars}>
-                {Array(5).fill(null).map((_, i) => (
-                  <Ionicons
-                    key={i}
-                    name={i < review.rating ? 'star' : 'star-outline'}
-                    size={14}
-                    color={SEMANTIC.star}
-                  />
-                ))}
-              </View>
+              ) : null}
+              <Text style={[styles.reviewComment, { color: colors.textSecondary }]}>
+                {review.comment}
+              </Text>
             </View>
-            <Text style={[styles.reviewComment, { color: colors.textSecondary }]}>
-              {review.comment}
-            </Text>
-          </View>
-        ))}
+          ))
+        )}
       </ModalScrollView>
     </SafeAreaView>
   );
@@ -188,6 +286,10 @@ const createStyles = (colors: ThemeColors) =>
     writeTitle: {
       fontSize: FONT_SIZE.xl,
       fontWeight: FONT_WEIGHT.bold,
+      marginBottom: SPACING.md,
+    },
+    loginHint: {
+      fontSize: FONT_SIZE.md,
       marginBottom: SPACING.md,
     },
     starRow: {
@@ -234,8 +336,25 @@ const createStyles = (colors: ThemeColors) =>
     reviewUserInfo: {
       flex: 1,
     },
+    userNameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.xs,
+    },
     reviewUserName: {
       fontSize: FONT_SIZE.md,
+      fontWeight: FONT_WEIGHT.semibold,
+    },
+    verifiedBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      paddingHorizontal: SPACING.xs,
+      paddingVertical: 1,
+      borderRadius: RADIUS.xs,
+    },
+    verifiedText: {
+      fontSize: FONT_SIZE.xs,
       fontWeight: FONT_WEIGHT.semibold,
     },
     reviewDate: {
@@ -244,6 +363,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     reviewStars: {
       flexDirection: 'row',
+    },
+    reviewTitle: {
+      fontSize: FONT_SIZE.md,
+      fontWeight: FONT_WEIGHT.bold,
+      marginBottom: SPACING.xs,
     },
     reviewComment: {
       fontSize: FONT_SIZE.md,

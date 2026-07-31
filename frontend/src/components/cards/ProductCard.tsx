@@ -78,7 +78,7 @@ const ProductCard = ({ product, compact = false }: Props) => {
   };
 
   const handleNavigateToDetail = () => {
-    navigation.navigate('ProductDetail', { product });
+    navigation.navigate('ProductDetail', { productId: product.id });
   };
 
   const renderStars = (rating: number) => {

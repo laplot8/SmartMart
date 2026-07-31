@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Review } from '../../../models/Review';
 
 export const createReview = async (data: any): Promise<any> => {
@@ -26,8 +27,11 @@ export const countReviews = async (filter: Record<string, any>): Promise<number>
 };
 
 export const aggregateProductRating = async (productId: string): Promise<any[]> => {
+  const objectId = mongoose.Types.ObjectId.isValid(productId)
+    ? new mongoose.Types.ObjectId(productId)
+    : productId;
   return Review.aggregate([
-    { $match: { productId, status: 'approved' } },
+    { $match: { productId: objectId, status: 'approved' } },
     { $group: { _id: null, avgRating: { $avg: '$rating' }, count: { $sum: 1 } } },
   ]);
 };

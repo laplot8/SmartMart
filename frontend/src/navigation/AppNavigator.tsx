@@ -44,7 +44,7 @@ import { CartItem } from '../context/CartContext';
 export type RootStackParamList = {
   Splash: undefined;
   Main: undefined;
-  ProductDetail: { product: Product };
+  ProductDetail: { productId: string };
   Cart: undefined;
   CategoryDetail: { categoryName: string };
   Login: { from?: string; returnTo?: string };

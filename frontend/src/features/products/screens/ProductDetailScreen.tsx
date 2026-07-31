@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -13,6 +14,7 @@ import { RootStackParamList } from '../../../navigation/AppNavigator';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { useCart } from '../../../context/CartContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
+import ErrorState from '../../../components/common/ErrorState';
 import Button from '../../../components/buttons/Button';
 import QuantitySelector from '../../../components/forms/QuantitySelector';
 import AddToCartAnimation from '../../../components/animations/AddToCartAnimation';
@@ -20,7 +22,6 @@ import AnimatedScreenWrapper from '../../../components/animations/AnimatedScreen
 import { showToast } from '../../../utils/toast';
 import { formatPrice } from '../../../utils/format';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import {
   SPACING,
@@ -31,6 +32,7 @@ import {
   SEMANTIC,
 } from '../../../app/theme/design';
 import { logger } from '../../../utils/logger';
+import { productApi, mapProduct, MappedProduct } from '../api/productApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProductDetail'>;
 
@@ -38,13 +40,34 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { addToCart } = useCart();
-  const product = route.params?.product;
+  const productId = route.params?.productId;
+  const [product, setProduct] = useState<MappedProduct | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [currentStock, setCurrentStock] = useState(product?.stock || 0);
   const [showCartAnim, setShowCartAnim] = useState(false);
   const [animProductName, setAnimProductName] = useState('');
   const imageListRef = useRef<FlatList | null>(null);
+
+  const fetchProduct = useCallback(async () => {
+    if (!productId) return;
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await productApi.getById(productId);
+      setProduct(mapProduct(res.data.product));
+    } catch (e) {
+      logger.error('ProductDetailScreen: fetch product error', e);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [productId]);
+
+  useEffect(() => {
+    fetchProduct();
+  }, [fetchProduct]);
 
   const renderImageItem = useCallback(
     ({ item, index }: { item: any; index: number }) => (
@@ -69,41 +92,24 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
     [colors, styles, activeImageIndex, imageListRef, setActiveImageIndex],
   );
 
-  useEffect(() => {
-    const loadStock = async () => {
-      if (!product) return;
-      try {
-        const stockJson = await AsyncStorage.getItem('@product_stock');
-        if (stockJson) {
-          const stockOverrides = JSON.parse(stockJson);
-          if (stockOverrides[product.id] !== undefined) {
-            setCurrentStock(stockOverrides[product.id]);
-          } else {
-            setCurrentStock(product.stock);
-          }
-        }
-      } catch (e) {
-        logger.error('ProductDetailScreen: loadStock error', e);
-        setCurrentStock(product.stock);
-      }
-    };
-    loadStock();
-  }, [product]);
-
-  if (!product) {
+  if (loading) {
     return (
       <SafeAreaView style={[styles.container, styles.centerContent]} edges={['top', 'left', 'right']}>
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          Product not found
-        </Text>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: colors.primary }]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={[styles.backButtonText, { color: colors.primaryText }]}>
-            Go Back
-          </Text>
-        </TouchableOpacity>
+        <ScreenHeader title="Product" />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <SafeAreaView style={[styles.container, styles.centerContent]} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="Product" />
+        <ErrorState
+          title="Could not load product"
+          message="Something went wrong while loading this product. Please try again."
+          onRetry={fetchProduct}
+        />
       </SafeAreaView>
     );
   }
@@ -112,6 +118,7 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
     product.images && product.images.length > 0
       ? product.images
       : [product.image];
+  const currentStock = product.stock ?? 0;
   const isOutOfStock = currentStock <= 0;
   const subtotal = product.priceNum * quantity;
 
@@ -134,6 +141,13 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
       mode: 'buynow',
       product,
       quantity,
+    });
+  };
+
+  const handleViewReviews = () => {
+    navigation.navigate('Reviews', {
+      productId,
+      productName: product.name,
     });
   };
 
@@ -314,6 +328,13 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
 
           {renderStars(product.rating)}
 
+          <TouchableOpacity onPress={handleViewReviews} activeOpacity={0.7} style={styles.reviewsLinkRow}>
+            <Text style={[styles.reviewsLink, { color: colors.primary }]}>
+              View All Reviews
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+          </TouchableOpacity>
+
           <Text style={[styles.price, { color: colors.primary }]}>
             {formatPrice(product.priceNum)}
           </Text>
@@ -484,12 +505,23 @@ const createStyles = (colors: ThemeColors) =>
     starRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: SPACING.md,
+      marginBottom: SPACING.xs,
     },
     ratingText: {
       fontSize: FONT_SIZE.lg,
       fontWeight: FONT_WEIGHT.semibold,
       marginLeft: SPACING.sm,
+    },
+    reviewsLinkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      marginBottom: SPACING.md,
+      paddingVertical: SPACING.xxs,
+    },
+    reviewsLink: {
+      fontSize: FONT_SIZE.md,
+      fontWeight: FONT_WEIGHT.semibold,
     },
     price: {
       fontSize: FONT_SIZE['3xl'],

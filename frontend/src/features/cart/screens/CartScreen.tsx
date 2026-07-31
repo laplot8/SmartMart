@@ -109,7 +109,7 @@ const CartScreen = () => {
 
   const handleProductPress = useCallback(
     (product: any) => {
-      navigation.navigate('ProductDetail', { product });
+      navigation.navigate('ProductDetail', { productId: product.id || product._id });
     },
     [navigation],
   );
