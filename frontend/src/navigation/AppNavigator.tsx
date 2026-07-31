@@ -40,6 +40,7 @@ import ComponentPreviewScreen from '../features/dev/screens/ComponentPreviewScre
 import { useTheme } from '../app/theme/ThemeContext';
 import { Product } from '../constants/Products';
 import { CartItem } from '../context/CartContext';
+import { navigationRef, flushPendingNavigation } from './RootNavigation';
 
 export type RootStackParamList = {
   Splash: undefined;
@@ -98,7 +99,11 @@ const AppNavigator = () => {
 
   return (
     <>
-      <NavigationContainer theme={navigationTheme}>
+      <NavigationContainer
+        ref={navigationRef}
+        theme={navigationTheme}
+        onReady={flushPendingNavigation}
+      >
         <StatusBarManager />
         <Stack.Navigator
           initialRouteName="Splash"

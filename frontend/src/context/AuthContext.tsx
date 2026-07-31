@@ -9,6 +9,7 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authApi, storeAuthData, loadStoredAuth, clearAuth, User } from '../features/auth/api/authApi';
 import { showToast } from '../utils/toast';
+import { initPushNotifications, unregisterDeviceFromBackend } from '../services/notification/firebaseMessaging';
 
 interface AuthContextType {
   user: User | null;
@@ -55,6 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         const storedUser = await loadStoredAuth();
         if (storedUser) {
           setUser(storedUser);
+          initPushNotifications();
         }
       } catch (error) {
         console.error('Failed to initialize auth:', error);
@@ -86,6 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         await storeAuthData(response);
         setUser(response.data.user);
         showToast.success('Welcome back!');
+        initPushNotifications();
         return response.data.user;
       } else {
         throw new Error('Login failed');
@@ -223,6 +226,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const logout = useCallback(async () => {
+    try {
+      await unregisterDeviceFromBackend();
+    } catch (error) {
+      console.error('Failed to unregister device:', error);
+    }
     try {
       await authApi.logout();
     } catch (error) {

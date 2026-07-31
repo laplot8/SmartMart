@@ -23,10 +23,10 @@ export const showToast = {
     });
   },
 
-  info: (message: string) => {
+  info: (message: string, title: string = 'Info') => {
     Toast.show({
       type: 'info',
-      text1: 'Info',
+      text1: title,
       text2: message,
       position: 'top',
       visibilityTime: 2200,

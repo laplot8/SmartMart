@@ -7,33 +7,41 @@ import { StatusBarProvider } from '../context/StatusBarContext';
 import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
-import { NotificationProvider } from '../context/NotificationContext';
+import { NotificationProvider, useNotifications } from '../context/NotificationContext';
 import AppNavigator from '../navigation/AppNavigator';
 import { toastConfig } from '../utils/toastConfig';
 import { AlertRoot } from '../components/dialogs/CustomAlert';
+import { showToast } from '../utils/toast';
 import {
-  requestNotificationPermission,
-  registerDeviceWithBackend,
   onTokenRefreshHandler,
   setupForegroundHandler,
-  setupBackgroundHandler,
   setupNotificationOpenedHandler,
+  navigateForNotificationData,
 } from '../services/notification/firebaseMessaging';
 
-const PushInitializer: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const PushNotificationListener: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { reloadNotifications } = useNotifications();
+
   useEffect(() => {
-    const init = async () => {
-      const permitted = await requestNotificationPermission();
-      if (permitted) {
-        await registerDeviceWithBackend();
-        onTokenRefreshHandler();
-        setupForegroundHandler();
-        setupBackgroundHandler();
-        setupNotificationOpenedHandler();
-      }
+    const unsubForeground = setupForegroundHandler((message) => {
+      const title = message.notification?.title ?? 'New notification';
+      const body = message.notification?.body ?? '';
+      showToast.info(body, title);
+      reloadNotifications();
+    });
+
+    const unsubOpened = setupNotificationOpenedHandler((remoteMessage) => {
+      navigateForNotificationData(remoteMessage.data as Record<string, string | undefined>);
+    });
+
+    const unsubTokenRefresh = onTokenRefreshHandler();
+
+    return () => {
+      unsubForeground();
+      unsubOpened();
+      unsubTokenRefresh();
     };
-    init();
-  }, []);
+  }, [reloadNotifications]);
 
   return <>{children}</>;
 };
@@ -62,11 +70,11 @@ const App = () => {
             <AuthProvider>
               <CartProvider>
                 <NotificationProvider>
-                  <PushInitializer>
+                  <PushNotificationListener>
                     <AppNavigator />
                     <Toast config={toastConfig} />
                     <AlertRoot />
-                  </PushInitializer>
+                  </PushNotificationListener>
                 </NotificationProvider>
               </CartProvider>
             </AuthProvider>

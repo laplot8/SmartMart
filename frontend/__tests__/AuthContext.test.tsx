@@ -10,6 +10,10 @@ jest.mock('../src/utils/toast', () => ({
     error: jest.fn(),
   },
 }));
+jest.mock('../src/services/notification/firebaseMessaging', () => ({
+  initPushNotifications: jest.fn(),
+  unregisterDeviceFromBackend: jest.fn().mockResolvedValue(undefined),
+}));
 
 const mockAuthApi = authApi as jest.Mocked<typeof authApi>;
 const mockStoreAuthData = storeAuthData as jest.MockedFunction<typeof storeAuthData>;
