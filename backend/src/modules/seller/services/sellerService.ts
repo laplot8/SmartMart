@@ -106,7 +106,11 @@ export const getMyProducts = async (userId: string, query: ListQuery) => {
   };
 };
 
-export const createProduct = async (userId: string, body: ProductBody) => {
+export const createProduct = async (
+  userId: string,
+  body: ProductBody,
+  files?: { buffer: Buffer; originalname: string; mimetype: string }[],
+) => {
   await assertNotSuspended(userId);
 
   const {
@@ -139,6 +143,15 @@ export const createProduct = async (userId: string, body: ProductBody) => {
     );
   }
 
+  if (!files?.length && !images?.length) {
+    throw new AppError('At least one product photo is required', 400);
+  }
+
+  // Upload before writing anything to the DB — if Cloudinary fails, this
+  // throws and no product document is created, instead of leaving behind a
+  // product with no images that the seller then has to notice and fix.
+  const uploadedImages = files?.length ? await uploadFilesToCloudinary(files) : [];
+
   let slug = generateSlug(name);
   const existingSlug = await sellerRepository.findOneProduct({ slug });
   if (existingSlug) {
@@ -160,7 +173,7 @@ export const createProduct = async (userId: string, body: ProductBody) => {
     price: computeFinalPrice(retailPrice, resolvedDiscount),
     unit: unit || 'pcs',
     stock: stock ?? 0,
-    images: images || [],
+    images: uploadedImages.length ? uploadedImages : images || [],
     sellerId: new Types.ObjectId(userId),
     sku,
     status: status || 'active',
@@ -582,6 +595,22 @@ export const getCustomers = async (sellerId: string) => {
   return { customers };
 };
 
+const uploadFilesToCloudinary = async (
+  files: { buffer: Buffer; originalname: string; mimetype: string }[],
+): Promise<{ url: string; publicId: string }[]> => {
+  const uploadResults = await Promise.all(
+    files.map((file) => {
+      const base64 = file.buffer.toString('base64');
+      const dataUri = `data:${file.mimetype};base64,${base64}`;
+      return cloudinary.uploader.upload(dataUri, {
+        resource_type: 'image',
+        folder: 'smartmart/products',
+      });
+    }),
+  );
+  return uploadResults.map((r) => ({ url: r.secure_url, publicId: r.public_id }));
+};
+
 export const uploadProductImages = async (
   userId: string,
   productId: string,
@@ -593,18 +622,7 @@ export const uploadProductImages = async (
   if (!product) throw new AppError('Product not found', 404);
   if (product.sellerId.toString() !== userId) throw new AppError('Unauthorized', 403);
 
-  const uploadResults = await Promise.all(
-    files.map((file) => {
-      const base64 = file.buffer.toString('base64');
-      const dataUri = `data:${file.mimetype};base64,${base64}`;
-      return cloudinary.uploader.upload(dataUri, {
-        resource_type: 'image',
-        folder: 'smartmart/products',
-      });
-    }),
-  );
-
-  const images = uploadResults.map((r) => ({ url: r.secure_url, publicId: r.public_id }));
+  const images = await uploadFilesToCloudinary(files);
   return sellerRepository.addImageUrls(productId, images);
 };
 

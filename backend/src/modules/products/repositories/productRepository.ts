@@ -58,7 +58,23 @@ export const incrementProductStats = async (
   }).exec();
 };
 
+// Cancellation only ever happens pre-delivery (see VALID_STATUS_TRANSITIONS
+// — 'cancelled' isn't reachable from 'delivered'/'received'), at which point
+// totalSold/totalRevenue were never incremented yet (that now happens on
+// delivery, not on placement) — so cancelling only needs to give the stock
+// back, not reverse sale stats that were never recorded.
 export const restoreStockForOrder = async (
+  items: { productId: string | { toString(): string }; quantity: number; total: number }[],
+): Promise<void> => {
+  for (const item of items) {
+    await incrementProductStats(item.productId.toString(), item.quantity, 0, 0);
+  }
+};
+
+// Refunds are only requestable on delivered/received orders, i.e. after
+// totalSold/totalRevenue were already recorded — approving one needs to
+// both restock and reverse those stats.
+export const reverseSaleForOrder = async (
   items: { productId: string | { toString(): string }; quantity: number; total: number }[],
 ): Promise<void> => {
   for (const item of items) {

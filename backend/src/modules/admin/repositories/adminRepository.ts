@@ -150,7 +150,7 @@ export const sumRevenueAndCount = async (
   from?: Date,
   to?: Date,
 ): Promise<{ revenue: number; count: number }> => {
-  const match: FilterQuery<IOrder> = { status: { $ne: 'cancelled' } };
+  const match: FilterQuery<IOrder> = { status: { $in: ['delivered', 'received'] } };
   if (from || to) {
     match.createdAt = {};
     if (from) (match.createdAt as Record<string, Date>).$gte = from;
@@ -175,7 +175,7 @@ export const getDailyRevenue = async (days: number) => {
   from.setHours(0, 0, 0, 0);
 
   return Order.aggregate([
-    { $match: { status: { $ne: 'cancelled' }, createdAt: { $gte: from } } },
+    { $match: { status: { $in: ['delivered', 'received'] }, createdAt: { $gte: from } } },
     {
       $group: {
         _id: {
@@ -193,7 +193,7 @@ export const getDailyRevenue = async (days: number) => {
 
 export const getCategoryRevenue = async () => {
   return Order.aggregate([
-    { $match: { status: { $ne: 'cancelled' } } },
+    { $match: { status: { $in: ['delivered', 'received'] } } },
     { $unwind: '$items' },
     {
       $lookup: {
@@ -248,7 +248,12 @@ export const aggregateProductCounts = async (sellerIds: Types.ObjectId[]) => {
 
 export const aggregateOrderCounts = async (sellerIds: Types.ObjectId[]) => {
   return Order.aggregate([
-    { $match: { sellerId: { $in: sellerIds } } },
+    {
+      $match: {
+        sellerId: { $in: sellerIds },
+        status: { $in: ['delivered', 'received'] },
+      },
+    },
     { $group: { _id: '$sellerId', count: { $sum: 1 }, revenue: { $sum: '$total' } } },
   ]);
 };

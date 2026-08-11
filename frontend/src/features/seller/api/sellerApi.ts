@@ -231,9 +231,16 @@ export const sellerApi = {
   },
 
   createProduct: async (
-    data: SellerProductInput,
+    formData: FormData,
+    onProgress?: (progress: number) => void,
   ): Promise<{ success: boolean; data: { product: SellerProductData } }> => {
-    const response = await api.post('/seller/products', data);
+    const response = await api.post('/seller/products', formData, {
+      onUploadProgress: (event) => {
+        if (event.total && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      },
+    });
     return response.data;
   },
 

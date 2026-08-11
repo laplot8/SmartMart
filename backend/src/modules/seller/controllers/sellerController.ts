@@ -29,7 +29,8 @@ export const createProduct = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    const result = await sellerService.createProduct(req.user.userId, req.body);
+    const files = req.files as Express.Multer.File[] | undefined;
+    const result = await sellerService.createProduct(req.user.userId, req.body, files);
     res.status(201).json({ success: true, data: result });
   } catch (error) {
     next(error);

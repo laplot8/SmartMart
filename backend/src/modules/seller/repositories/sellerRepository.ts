@@ -106,7 +106,7 @@ export const sumRevenueAndCount = async (
 ): Promise<{ revenue: number; count: number }> => {
   const match: FilterQuery<IOrder> = {
     sellerId: new Types.ObjectId(sellerId),
-    status: { $ne: 'cancelled' },
+    status: { $in: ['delivered', 'received'] },
   };
   if (from || to) {
     match.createdAt = {};
@@ -162,7 +162,9 @@ export const getMonthlyRevenue = async (sellerId: string, months: number) => {
     {
       $match: {
         sellerId: new Types.ObjectId(sellerId),
-        status: { $ne: 'cancelled' },
+        // Revenue is only real once an order is delivered — a placed/
+        // packed/shipped order can still be cancelled before then.
+        status: { $in: ['delivered', 'received'] },
         createdAt: { $gte: from },
       },
     },
@@ -186,7 +188,9 @@ export const getDailyRevenue = async (sellerId: string, days: number) => {
     {
       $match: {
         sellerId: new Types.ObjectId(sellerId),
-        status: { $ne: 'cancelled' },
+        // Revenue is only real once an order is delivered — a placed/
+        // packed/shipped order can still be cancelled before then.
+        status: { $in: ['delivered', 'received'] },
         createdAt: { $gte: from },
       },
     },
@@ -214,7 +218,9 @@ export const getYearlyRevenue = async (sellerId: string, years: number) => {
     {
       $match: {
         sellerId: new Types.ObjectId(sellerId),
-        status: { $ne: 'cancelled' },
+        // Revenue is only real once an order is delivered — a placed/
+        // packed/shipped order can still be cancelled before then.
+        status: { $in: ['delivered', 'received'] },
         createdAt: { $gte: from },
       },
     },
@@ -231,7 +237,12 @@ export const getYearlyRevenue = async (sellerId: string, years: number) => {
 
 export const getTopProducts = async (sellerId: string, limit: number) => {
   return Order.aggregate([
-    { $match: { sellerId: new Types.ObjectId(sellerId), status: { $ne: 'cancelled' } } },
+    {
+      $match: {
+        sellerId: new Types.ObjectId(sellerId),
+        status: { $in: ['delivered', 'received'] },
+      },
+    },
     { $unwind: '$items' },
     {
       $group: {

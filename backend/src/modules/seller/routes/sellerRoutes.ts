@@ -46,7 +46,7 @@ router.get('/status', getStatus);
 router.use(assertSellerDashboardActive);
 
 router.get('/products', getMyProducts);
-router.post('/products', validate(createProductSchema), createProduct);
+router.post('/products', upload.array('images', 5), validate(createProductSchema), createProduct);
 router.put('/products/:id', validate(updateProductSchema), updateProduct);
 router.delete('/products/:id', deleteProduct);
 

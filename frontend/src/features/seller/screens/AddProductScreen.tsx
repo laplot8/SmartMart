@@ -108,38 +108,33 @@ const AddProductScreen = ({ navigation }: Props) => {
     }
 
     setSubmitting(true);
+    setUploadingImages(true);
     try {
-      const createResult = await sellerApi.createProduct({
-        name,
-        brand,
-        costPrice: parseFloat(costPrice),
-        retailPrice: parseFloat(retailPrice),
-        discountPercent: discountPercent ? parseFloat(discountPercent) : 0,
-        unit,
-        stock: parseInt(stock, 10),
-        category,
-        description,
-      });
-
-      const productId = createResult.data.product._id;
-
-      setUploadingImages(true);
       const formData = new FormData();
-      selectedImages.forEach((img, _index) => {
+      formData.append('name', name);
+      formData.append('brand', brand);
+      formData.append('costPrice', costPrice);
+      formData.append('retailPrice', retailPrice);
+      formData.append('discountPercent', discountPercent || '0');
+      formData.append('unit', unit);
+      formData.append('stock', stock);
+      formData.append('category', category);
+      formData.append('description', description);
+      selectedImages.forEach((img) => {
         formData.append('images', {
           uri: img.uri,
           type: img.type,
           name: img.name,
         } as any);
       });
-      await sellerApi.uploadProductImages(
-        productId,
-        formData,
-        (progress) => {
-          showToast.info(`Uploading images ${progress}%`);
-        },
-      );
-      setUploadingImages(false);
+
+      // One request for both the product data and its photos — the backend
+      // uploads images before creating anything, so a failure here (bad
+      // network, image host down, etc.) never leaves behind a product with
+      // no photos; either the whole thing succeeds or nothing is created.
+      await sellerApi.createProduct(formData, (progress) => {
+        showToast.info(`Uploading ${progress}%`);
+      });
 
       showToast.success('Product added successfully');
       navigation.goBack();

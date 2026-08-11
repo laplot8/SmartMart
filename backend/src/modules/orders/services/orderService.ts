@@ -1,5 +1,9 @@
 import { AppError } from '../../../errors';
-import { validateTransition, restoreStockForOrder } from '../../../utils/orderStatus';
+import {
+  validateTransition,
+  restoreStockForOrder,
+  recordDeliveredSale,
+} from '../../../utils/orderStatus';
 import * as orderRepository from '../repositories/orderRepository';
 import * as productRepository from '../../products/repositories/productRepository';
 import { bumpInterest } from '../../../utils/interests';
@@ -116,13 +120,11 @@ export const createOrder = async (
     await redeemCoupon(redeemedCoupon._id as Types.ObjectId);
   }
 
+  // Only reserve stock at placement — totalSold/totalRevenue are recorded
+  // once the order actually reaches 'delivered' (see updateOrderStatus),
+  // since a placed order can still be cancelled before then.
   for (const item of resolvedItems) {
-    await productRepository.incrementProductStats(
-      item.productId,
-      -item.quantity,
-      item.quantity,
-      item.total,
-    );
+    await productRepository.incrementProductStats(item.productId, -item.quantity, 0, 0);
   }
 
   notifyOrderPlaced(order);
@@ -182,6 +184,9 @@ export const updateOrderStatus = async (orderId: string, newStatus: string): Pro
     await restoreStockForOrder(order);
   } else {
     await orderRepository.saveOrder(order);
+    if (newStatus === 'delivered') {
+      await recordDeliveredSale(order);
+    }
   }
 };
 
