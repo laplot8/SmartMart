@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,14 @@ import {
   StyleSheet,
   Switch,
   ActivityIndicator,
-  LayoutAnimation,
+  TextInput,
 } from 'react-native';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
+import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import ScreenHeader from '../../../components/common/ScreenHeader';
@@ -24,8 +25,9 @@ import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshContr
 import { useRefresh } from '../../../hooks/useRefresh';
 import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useNotifications, OrderProductInfo } from '../../../context/NotificationContext';
+import { useNotifications } from '../../../context/NotificationContext';
 import { logger } from '../../../utils/logger';
+import { addressApi, ApiAddress, AddressInput } from '../api/addressApi';
 import {
   SPACING,
   RADIUS,
@@ -39,210 +41,122 @@ import { RootStackParamList } from '../../../navigation/AppNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ShippingAddress'>;
 
-// The full set of fields that make up a single postal address. Both the
-// shipping and billing portions of an address record share this shape.
-interface AddressFields {
-  fullName: string;
-  phoneNumber: string;
-  country: string;
-  state: string;
-  city: string;
-  area: string;
-  postalCode: string;
-  streetAddress: string;
-  houseApartmentNumber: string;
-}
+type Address = ApiAddress;
 
-// A saved address record now stores BOTH the shipping and billing address in
-// a single record. When `sameAsBilling` is true the billing fields mirror the
-// shipping fields.
-interface Address {
-  id: string;
-  shipping: AddressFields;
-  billing: AddressFields;
-  isDefault: boolean;
-  sameAsBilling: boolean;
-}
-
-const EMPTY_FIELDS: AddressFields = {
+const EMPTY_FIELDS: AddressInput = {
+  label: '',
   fullName: '',
-  phoneNumber: '',
-  country: '',
-  state: '',
+  phone: '',
+  line1: '',
+  line2: '',
   city: '',
-  area: '',
+  state: '',
   postalCode: '',
-  streetAddress: '',
-  houseApartmentNumber: '',
+  country: '',
+  isDefault: false,
 };
 
-// Normalises an arbitrary object into a well-formed AddressFields object.
-const toFields = (obj: any): AddressFields => ({
-  fullName: obj?.fullName ?? '',
-  phoneNumber: obj?.phoneNumber ?? '',
-  country: obj?.country ?? '',
-  state: obj?.state ?? '',
-  city: obj?.city ?? '',
-  area: obj?.area ?? '',
-  postalCode: obj?.postalCode ?? '',
-  streetAddress: obj?.streetAddress ?? '',
-  houseApartmentNumber: obj?.houseApartmentNumber ?? '',
-});
+const GUEST_ADDRESSES_KEY = '@addresses_guest_v2';
 
-const getCurrentUserId = async () => {
-  const id = await AsyncStorage.getItem('@current_user_id');
-  return id && id !== 'guest' ? id : 'guest';
-};
-
-const ShippingAddressScreen = ({ navigation }: Props) => {
+const ShippingAddressScreen = ({}: Props) => {
   const { colors, isDark } = useTheme();
   const { t } = useLanguage();
+  const { isAuthenticated, currentUserId } = useAuth();
   const styles = createStyles(colors);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
 
-  
+  const isRealAccount = isAuthenticated && !!currentUserId && currentUserId !== 'guest';
+
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
 
-  
-  const [shipping, setShipping] = useState<AddressFields>({ ...EMPTY_FIELDS });
-  const [billing, setBilling] = useState<AddressFields>({ ...EMPTY_FIELDS });
-  const [addrIsDefault, setAddrIsDefault] = useState(false);
-  const [addrSameAsBilling, setAddrSameAsBilling] = useState(true);
-  const [shipErrors, setShipErrors] = useState<Record<string, string>>({});
-  const [billErrors, setBillErrors] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<AddressInput>({ ...EMPTY_FIELDS });
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const fullNameRef = useRef<TextInput>(null);
+  const phoneRef = useRef<TextInput>(null);
+  const line1Ref = useRef<TextInput>(null);
+  const line2Ref = useRef<TextInput>(null);
+  const cityRef = useRef<TextInput>(null);
+  const stateRef = useRef<TextInput>(null);
+  const postalCodeRef = useRef<TextInput>(null);
+  const countryRef = useRef<TextInput>(null);
 
-  const updateShipping = (key: keyof AddressFields, value: string) =>
-    setShipping(prev => ({ ...prev, [key]: value }));
-  const updateBilling = (key: keyof AddressFields, value: string) =>
-    setBilling(prev => ({ ...prev, [key]: value }));
+  const updateField = (key: keyof AddressInput, value: string) =>
+    setForm(prev => ({ ...prev, [key]: value }));
 
   const { addNotification } = useNotifications();
   const notifyAccountChange = (title: string, message: string) =>
-    addNotification({
-      orderType: 'system',
-      title,
-      message,
-      products: [] as OrderProductInfo[],
-      totalQuantity: 0,
-      totalBill: 0,
-      date: '',
-      time: '',
-    });
-
-  const getAddressKey = (userId: string) => `@addresses_${userId}`;
-
-  const migrateAddresses = (list: any[]): Address[] => {
-    if (!Array.isArray(list)) return [];
-    return list.map((a, index) => {
-      const sameAsBilling = a?.sameAsBilling !== false;
-
-      // Already in the new nested shape.
-      if (a?.shipping) {
-        const shippingFields = toFields(a.shipping);
-        return {
-          id: a.id ?? `addr_${Date.now()}_${index}`,
-          shipping: shippingFields,
-          billing:
-            sameAsBilling || !a.billing
-              ? { ...shippingFields }
-              : toFields(a.billing),
-          isDefault: !!a.isDefault,
-          sameAsBilling,
-        };
-      }
-
-      // Legacy flat record -> promote fields into shipping, mirror for billing.
-      const shippingFields = toFields(a);
-      return {
-        id: a?.id ?? `addr_${Date.now()}_${index}`,
-        shipping: shippingFields,
-        billing: { ...shippingFields },
-        isDefault: !!a?.isDefault,
-        sameAsBilling,
-      };
-    });
-  };
+    addNotification({ title, message, category: 'Address' });
 
   const loadAddresses = useCallback(async () => {
     try {
-      const userId = await getCurrentUserId();
-      const json = await AsyncStorage.getItem(getAddressKey(userId));
-      if (json) setAddresses(migrateAddresses(JSON.parse(json)));
-      else setAddresses([]);
+      if (isRealAccount) {
+        const res = await addressApi.list();
+        setAddresses(res.data.addresses);
+      } else {
+        const json = await AsyncStorage.getItem(GUEST_ADDRESSES_KEY);
+        setAddresses(json ? JSON.parse(json) : []);
+      }
     } catch (e) {
       logger.log('Error loading addresses', e);
       setAddresses([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isRealAccount]);
 
   useEffect(() => {
     loadAddresses();
-    const unsubscribe = navigation.addListener('focus', () => {
-      loadAddresses();
-    });
-    return unsubscribe;
-  }, [loadAddresses, navigation]);
+  }, [loadAddresses]);
 
   const { refreshing, onRefresh } = useRefresh(loadAddresses);
 
   const resetAddressForm = () => {
-    setShipping({ ...EMPTY_FIELDS });
-    setBilling({ ...EMPTY_FIELDS });
-    setAddrIsDefault(false);
-    setAddrSameAsBilling(true);
+    setForm({ ...EMPTY_FIELDS });
     setEditingAddress(null);
-    setShipErrors({});
-    setBillErrors({});
+    setErrors({});
   };
 
   const populateAddressForm = (addr: Address) => {
-    setShipping({ ...addr.shipping });
-    setBilling({ ...addr.billing });
-    setAddrIsDefault(addr.isDefault);
-    setAddrSameAsBilling(addr.sameAsBilling);
-    setShipErrors({});
-    setBillErrors({});
+    setForm({
+      label: addr.label,
+      fullName: addr.fullName,
+      phone: addr.phone,
+      line1: addr.line1,
+      line2: addr.line2 || '',
+      city: addr.city,
+      state: addr.state,
+      postalCode: addr.postalCode,
+      country: addr.country,
+      isDefault: addr.isDefault,
+    });
+    setErrors({});
   };
 
-  const validateFields = (f: AddressFields): Record<string, string> => {
+  const validateFields = (f: AddressInput): Record<string, string> => {
     const e: Record<string, string> = {};
+    if (!f.label.trim()) e.label = t('validation.fullNameRequired');
     if (!f.fullName.trim()) e.fullName = t('validation.fullNameRequired');
-    if (!f.phoneNumber.trim()) e.phoneNumber = t('validation.phoneRequired');
-    else if (!/^[0-9+()\- ]{7,15}$/.test(f.phoneNumber.trim()))
-      e.phoneNumber = t('validation.phoneInvalid');
+    if (!f.phone.trim()) e.phone = t('validation.phoneRequired');
+    else if (!/^[0-9+()\- ]{7,15}$/.test(f.phone.trim())) e.phone = t('validation.phoneInvalid');
     if (!f.country.trim()) e.country = t('validation.countryRequired');
     if (!f.state.trim()) e.state = t('validation.stateRequired');
     if (!f.city.trim()) e.city = t('validation.cityRequired');
-    if (!f.area.trim()) e.area = t('validation.areaRequired');
     if (!f.postalCode.trim()) e.postalCode = t('validation.postalRequired');
     else if (!/^[0-9A-Za-z\- ]{3,10}$/.test(f.postalCode.trim()))
       e.postalCode = t('validation.postalInvalid');
-    if (!f.streetAddress.trim()) e.streetAddress = t('validation.streetRequired');
-    if (!f.houseApartmentNumber.trim())
-      e.houseApartmentNumber = t('validation.houseRequired');
+    if (!f.line1.trim()) e.line1 = t('validation.streetRequired');
     return e;
-  };
-
-  const handleToggleSameAsBilling = (value: boolean) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setAddrSameAsBilling(value);
-    if (value) setBillErrors({});
   };
 
   const handleSaveAddress = async () => {
     if (saving) return;
 
-    const sErr = validateFields(shipping);
-    const bErr = addrSameAsBilling ? {} : validateFields(billing);
-    setShipErrors(sErr);
-    setBillErrors(bErr);
-
-    if (Object.keys(sErr).length > 0 || Object.keys(bErr).length > 0) {
+    const errs = validateFields(form);
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) {
       showAlert({
         title: t('msg.error'),
         message: t('address.requiredFields'),
@@ -250,48 +164,42 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
       });
       return;
     }
+
     setSaving(true);
     try {
-      const userId = await getCurrentUserId();
-
-      const shippingData: AddressFields = { ...shipping };
-      const billingData: AddressFields = addrSameAsBilling
-        ? { ...shipping }
-        : { ...billing };
-
-      const newAddress: Address = {
-        id: editingAddress?.id || `addr_${Date.now()}`,
-        shipping: shippingData,
-        billing: billingData,
-        isDefault: addrIsDefault,
-        sameAsBilling: addrSameAsBilling,
-      };
-
-      let updated = [...addresses];
-      if (addrIsDefault) {
-        updated = updated.map(a => ({ ...a, isDefault: false }));
-      }
-      if (editingAddress) {
-        const idx = updated.findIndex(a => a.id === editingAddress.id);
-        if (idx >= 0) updated[idx] = newAddress;
+      if (isRealAccount) {
+        const res = editingAddress
+          ? await addressApi.update(editingAddress.id, form)
+          : await addressApi.add(form);
+        setAddresses(res.data.addresses);
       } else {
-        updated.push(newAddress);
+        const newAddress: Address = {
+          id: editingAddress?.id || `addr_${Date.now()}`,
+          ...form,
+          isDefault: form.isDefault || addresses.length === 0,
+        };
+        let updated = [...addresses];
+        if (newAddress.isDefault) {
+          updated = updated.map(a => ({ ...a, isDefault: false }));
+        }
+        if (editingAddress) {
+          const idx = updated.findIndex(a => a.id === editingAddress.id);
+          if (idx >= 0) updated[idx] = newAddress;
+        } else {
+          updated.push(newAddress);
+        }
+        await AsyncStorage.setItem(GUEST_ADDRESSES_KEY, JSON.stringify(updated));
+        setAddresses(updated);
       }
 
-      await AsyncStorage.setItem(
-        getAddressKey(userId),
-        JSON.stringify(updated),
-      );
-      setAddresses(updated);
       setShowAddressModal(false);
       resetAddressForm();
 
-      const location = [shipping.area, shipping.city].filter(Boolean).join(', ');
       notifyAccountChange(
         t('address.updated'),
         t('address.updatedBody', {
           action: editingAddress ? 'updated' : 'added',
-          location: location ? ` (${location})` : '',
+          location: form.city ? ` (${form.city})` : '',
         }),
       );
     } catch (e) {
@@ -307,14 +215,19 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
   };
 
   const handleSetDefault = async (id: string) => {
-    const userId = await getCurrentUserId();
-    const updated = addresses.map(a => ({ ...a, isDefault: a.id === id }));
-    await AsyncStorage.setItem(getAddressKey(userId), JSON.stringify(updated));
-    setAddresses(updated);
-    notifyAccountChange(
-      t('address.defaultUpdated'),
-      t('address.defaultUpdatedBody'),
-    );
+    try {
+      if (isRealAccount) {
+        const res = await addressApi.setDefault(id);
+        setAddresses(res.data.addresses);
+      } else {
+        const updated = addresses.map(a => ({ ...a, isDefault: a.id === id }));
+        await AsyncStorage.setItem(GUEST_ADDRESSES_KEY, JSON.stringify(updated));
+        setAddresses(updated);
+      }
+      notifyAccountChange(t('address.defaultUpdated'), t('address.defaultUpdatedBody'));
+    } catch (e) {
+      logger.error('ShippingAddressScreen: setDefault error', e);
+    }
   };
 
   const handleDeleteAddress = (id: string) => {
@@ -328,21 +241,23 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            const userId = await getCurrentUserId();
-            const updated = addresses.filter(a => a.id !== id);
-            await AsyncStorage.setItem(
-              getAddressKey(userId),
-              JSON.stringify(updated),
-            );
-            setAddresses(updated);
-            if (editingAddress?.id === id) {
-              setShowAddressModal(false);
-              resetAddressForm();
+            try {
+              if (isRealAccount) {
+                const res = await addressApi.remove(id);
+                setAddresses(res.data.addresses);
+              } else {
+                const updated = addresses.filter(a => a.id !== id);
+                await AsyncStorage.setItem(GUEST_ADDRESSES_KEY, JSON.stringify(updated));
+                setAddresses(updated);
+              }
+              if (editingAddress?.id === id) {
+                setShowAddressModal(false);
+                resetAddressForm();
+              }
+              notifyAccountChange(t('address.removed'), t('address.removedBody'));
+            } catch (e) {
+              logger.error('ShippingAddressScreen: delete error', e);
             }
-            notifyAccountChange(
-              t('address.removed'),
-              t('address.removedBody'),
-            );
           },
         },
       ],
@@ -359,100 +274,6 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
     setEditingAddress(addr);
     setShowAddressModal(true);
   };
-
-  // Renders the shared set of address fields for either the shipping or the
-  // billing section, keeping both forms perfectly in sync.
-  const renderAddressFields = (
-    fields: AddressFields,
-    update: (key: keyof AddressFields, value: string) => void,
-    fieldErrors: Record<string, string>,
-  ) => (
-    <>
-      <InputField
-        label={t('address.fullName')}
-        type="name"
-        value={fields.fullName}
-        onChangeText={v => update('fullName', v)}
-        placeholder="e.g. John Doe"
-        autoCapitalize="words"
-        error={fieldErrors.fullName}
-      />
-      <InputField
-        label={t('address.phoneNumber')}
-        type="phone"
-        value={fields.phoneNumber}
-        onChangeText={v => update('phoneNumber', v)}
-        placeholder="e.g. 0300 1234567"
-        keyboardType="phone-pad"
-        error={fieldErrors.phoneNumber}
-      />
-      <InputField
-        label={t('address.country')}
-        type="name"
-        value={fields.country}
-        onChangeText={v => update('country', v)}
-        placeholder="e.g. Pakistan"
-        autoCapitalize="words"
-        error={fieldErrors.country}
-      />
-      <InputField
-        label={t('address.state')}
-        type="name"
-        value={fields.state}
-        onChangeText={v => update('state', v)}
-        placeholder="e.g. Punjab"
-        autoCapitalize="words"
-        error={fieldErrors.state}
-      />
-      <InputField
-        label={t('address.city')}
-        type="name"
-        value={fields.city}
-        onChangeText={v => update('city', v)}
-        placeholder="e.g. Lahore"
-        autoCapitalize="words"
-        error={fieldErrors.city}
-      />
-      <InputField
-        label={t('address.area')}
-        type="name"
-        value={fields.area}
-        onChangeText={v => update('area', v)}
-        placeholder="e.g. DHA Phase 5"
-        autoCapitalize="words"
-        error={fieldErrors.area}
-      />
-      <InputField
-        label={t('address.postalCode')}
-        type="number"
-        value={fields.postalCode}
-        onChangeText={v => update('postalCode', v)}
-        placeholder="e.g. 54000"
-        keyboardType="number-pad"
-        error={fieldErrors.postalCode}
-      />
-      <InputField
-        label={t('address.street')}
-        type="text"
-        maxLength={100}
-        value={fields.streetAddress}
-        onChangeText={v => update('streetAddress', v)}
-        placeholder="e.g. Main Boulevard"
-        autoCapitalize="words"
-        error={fieldErrors.streetAddress}
-      />
-      <InputField
-        label={t('address.house')}
-        type="text"
-        maxLength={20}
-        value={fields.houseApartmentNumber}
-        onChangeText={v => update('houseApartmentNumber', v)}
-        placeholder="e.g. 12-B"
-        autoCapitalize="characters"
-        error={fieldErrors.houseApartmentNumber}
-      />
-    </>
-  );
 
   const renderAddressItem = ({ item }: { item: Address }) => (
     <View
@@ -473,34 +294,23 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
 
         <View style={styles.cardBody}>
           <View style={styles.nameRow}>
-            <Text style={[styles.cardName, { color: colors.text }]}>
-              {item.shipping.fullName}
-            </Text>
+            <Text style={[styles.cardName, { color: colors.text }]}>{item.label}</Text>
             {item.isDefault && (
               <View style={[styles.defaultBadge, { backgroundColor: colors.primary }]}>
                 <Text style={styles.defaultBadgeText}>Default</Text>
               </View>
             )}
           </View>
-          <Text style={[styles.cardLinePrimary, { color: colors.text }]}>
-            {item.shipping.houseApartmentNumber} {item.shipping.streetAddress}
+          <Text style={[styles.cardLinePrimary, { color: colors.text }]}>{item.fullName}</Text>
+          <Text style={[styles.cardLine, { color: colors.textSecondary }]}>
+            {item.line1}
+            {item.line2 ? `, ${item.line2}` : ''}
           </Text>
           <Text style={[styles.cardLine, { color: colors.textSecondary }]}>
-            {item.shipping.area}, {item.shipping.city}, {item.shipping.state}{' '}
-            {item.shipping.postalCode}
+            {item.city}, {item.state} {item.postalCode}
           </Text>
           <Text style={[styles.cardLine, { color: colors.textSecondary }]}>
-            {item.shipping.country} · {item.shipping.phoneNumber}
-          </Text>
-          <Text
-            style={[
-              styles.cardNote,
-              { color: item.sameAsBilling ? colors.textSecondary : colors.primary },
-            ]}
-          >
-            {item.sameAsBilling
-              ? t('address.sameBillingNote')
-              : t('address.differentBilling')}
+            {item.country} · {item.phone}
           </Text>
         </View>
 
@@ -517,9 +327,7 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
               styles.actionBtn,
               styles.actionBtnDelete,
               {
-                backgroundColor: isDark
-                  ? SEMANTIC.danger + '1A'
-                  : SEMANTIC.dangerBg,
+                backgroundColor: isDark ? SEMANTIC.danger + '1A' : SEMANTIC.dangerBg,
               },
             ]}
             onPress={() => handleDeleteAddress(item.id)}
@@ -531,33 +339,23 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
       </View>
 
       {!item.isDefault && (
-          <TouchableOpacity
-            style={styles.setDefaultRow}
-            onPress={() => handleSetDefault(item.id)}
-          >
+        <TouchableOpacity style={styles.setDefaultRow} onPress={() => handleSetDefault(item.id)}>
           <Ionicons name="star-outline" size={16} color={colors.primary} />
-          <Text style={styles.setDefaultText}>
-            {t('address.setDefault')}
-          </Text>
+          <Text style={styles.setDefaultText}>{t('address.setDefault')}</Text>
         </TouchableOpacity>
       )}
     </View>
   );
 
-  const summary = addresses.length > 0 ? (
-    <View style={[styles.summary, { backgroundColor: colors.primary + '12' }]}>
-      <Ionicons
-        name="location"
-        size={16}
-        color={colors.primary}
-        style={styles.summaryIcon}
-      />
-      <Text style={[styles.summaryTitle, { color: colors.primary }]}>
-        {addresses.length}{' '}
-        {addresses.length === 1 ? 'address' : 'addresses'} saved
-      </Text>
-    </View>
-  ) : null;
+  const summary =
+    addresses.length > 0 ? (
+      <View style={[styles.summary, { backgroundColor: colors.primary + '12' }]}>
+        <Ionicons name="location" size={16} color={colors.primary} style={styles.summaryIcon} />
+        <Text style={[styles.summaryTitle, { color: colors.primary }]}>
+          {addresses.length} {addresses.length === 1 ? 'address' : 'addresses'} saved
+        </Text>
+      </View>
+    ) : null;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -614,76 +412,149 @@ const ShippingAddressScreen = ({ navigation }: Props) => {
             paddingBottom: SPACING.xl,
           }}
         >
-          <View style={styles.sectionHeaderRow}>
-            <View style={[styles.sectionIcon, { backgroundColor: colors.primary + '14' }]}>
-              <Ionicons name="location-outline" size={16} color={colors.primary} />
-            </View>
-            <Text style={[styles.prefsLabel, { color: colors.textSecondary }]}>
-              {t('address.shippingSection')}
-            </Text>
-          </View>
-
-          {renderAddressFields(shipping, updateShipping, shipErrors)}
+          <InputField
+            label={t('address.label')}
+            type="text"
+            maxLength={30}
+            value={form.label}
+            onChangeText={v => updateField('label', v)}
+            placeholder="e.g. Home, Work"
+            autoCapitalize="words"
+            error={errors.label}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => fullNameRef.current?.focus()}
+            required
+          />
+          <InputField
+            ref={fullNameRef}
+            label={t('address.fullName')}
+            type="name"
+            value={form.fullName}
+            onChangeText={v => updateField('fullName', v)}
+            placeholder="e.g. John Doe"
+            autoCapitalize="words"
+            error={errors.fullName}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => phoneRef.current?.focus()}
+            required
+          />
+          <InputField
+            ref={phoneRef}
+            label={t('address.phoneNumber')}
+            type="phone"
+            value={form.phone}
+            onChangeText={v => updateField('phone', v)}
+            placeholder="e.g. 0300 1234567"
+            keyboardType="phone-pad"
+            error={errors.phone}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => line1Ref.current?.focus()}
+            required
+          />
+          <InputField
+            ref={line1Ref}
+            label={t('address.line1')}
+            type="text"
+            maxLength={150}
+            value={form.line1}
+            onChangeText={v => updateField('line1', v)}
+            placeholder="e.g. 12-B Main Boulevard"
+            autoCapitalize="words"
+            error={errors.line1}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => line2Ref.current?.focus()}
+            required
+          />
+          <InputField
+            ref={line2Ref}
+            label={t('address.line2')}
+            type="text"
+            maxLength={150}
+            value={form.line2 || ''}
+            onChangeText={v => updateField('line2', v)}
+            placeholder="e.g. DHA Phase 5"
+            autoCapitalize="words"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => cityRef.current?.focus()}
+          />
+          <InputField
+            ref={cityRef}
+            label={t('address.city')}
+            type="name"
+            value={form.city}
+            onChangeText={v => updateField('city', v)}
+            placeholder="e.g. Lahore"
+            autoCapitalize="words"
+            error={errors.city}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => stateRef.current?.focus()}
+            required
+          />
+          <InputField
+            ref={stateRef}
+            label={t('address.state')}
+            type="name"
+            value={form.state}
+            onChangeText={v => updateField('state', v)}
+            placeholder="e.g. Punjab"
+            autoCapitalize="words"
+            error={errors.state}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => postalCodeRef.current?.focus()}
+            required
+          />
+          <InputField
+            ref={postalCodeRef}
+            label={t('address.postalCode')}
+            type="number"
+            value={form.postalCode}
+            onChangeText={v => updateField('postalCode', v)}
+            placeholder="e.g. 54000"
+            keyboardType="number-pad"
+            error={errors.postalCode}
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => countryRef.current?.focus()}
+            required
+          />
+          <InputField
+            ref={countryRef}
+            label={t('address.country')}
+            type="name"
+            value={form.country}
+            onChangeText={v => updateField('country', v)}
+            placeholder="e.g. Pakistan"
+            autoCapitalize="words"
+            error={errors.country}
+            returnKeyType="done"
+            onSubmitEditing={handleSaveAddress}
+            required
+          />
 
           <View style={[styles.prefsDivider, { backgroundColor: colors.border }]} />
-          <Text style={[styles.prefsLabel, { color: colors.textSecondary }]}>
-            {t('address.preferences')}
-          </Text>
 
           <View style={styles.toggleRow}>
             <View style={styles.toggleTextWrap}>
               <Text style={[styles.toggleText, { color: colors.text }]}>
                 {t('address.defaultLabel')}
               </Text>
-              <Text
-                style={[styles.toggleSub, { color: colors.textSecondary }]}
-              >
+              <Text style={[styles.toggleSub, { color: colors.textSecondary }]}>
                 {t('address.defaultSub')}
               </Text>
             </View>
             <Switch
-              value={addrIsDefault}
-              onValueChange={setAddrIsDefault}
+              value={!!form.isDefault}
+              onValueChange={v => setForm(prev => ({ ...prev, isDefault: v }))}
               trackColor={{ false: colors.border, true: colors.primary }}
             />
           </View>
-
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleTextWrap}>
-              <Text style={[styles.toggleText, { color: colors.text }]}>
-                {t('address.sameAsBillingLabel')}
-              </Text>
-              <Text
-                style={[styles.toggleSub, { color: colors.textSecondary }]}
-              >
-                {t('address.sameAsBillingSub')}
-              </Text>
-            </View>
-            <Switch
-              value={addrSameAsBilling}
-              onValueChange={handleToggleSameAsBilling}
-              trackColor={{ false: colors.border, true: colors.primary }}
-            />
-          </View>
-
-          {!addrSameAsBilling && (
-            <View style={styles.billingSection}>
-              <View style={[styles.prefsDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.sectionHeaderRow}>
-                <View style={[styles.sectionIcon, { backgroundColor: colors.primary + '14' }]}>
-                  <Ionicons name="receipt-outline" size={16} color={colors.primary} />
-                </View>
-                <Text style={[styles.prefsLabel, { color: colors.textSecondary }]}>
-                  {t('address.billingSection')}
-                </Text>
-              </View>
-              <Text style={[styles.sectionSub, { color: colors.textSecondary }]}>
-                {t('address.billingSectionSub')}
-              </Text>
-
-              {renderAddressFields(billing, updateBilling, billErrors)}
-            </View>
-          )}
 
           <Button
             title={saving ? t('address.saving') : t('address.save')}
@@ -774,11 +645,6 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: FONT_SIZE.sm,
       lineHeight: FONT_LINE_HEIGHT.normal,
     },
-    cardNote: {
-      fontSize: FONT_SIZE.xs,
-      marginTop: SPACING.xs,
-      fontWeight: FONT_WEIGHT.medium,
-    },
     cardActions: {
       flexDirection: 'column',
       alignItems: 'center',
@@ -833,13 +699,6 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.border,
       marginVertical: SPACING.lg,
     },
-    prefsLabel: {
-      fontSize: FONT_SIZE.sm,
-      fontWeight: FONT_WEIGHT.bold,
-      letterSpacing: 1,
-      marginBottom: SPACING.sm,
-      textTransform: 'uppercase',
-    },
     toggleRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -862,26 +721,6 @@ const createStyles = (colors: ThemeColors) =>
     toggleSub: {
       fontSize: FONT_SIZE.sm,
       marginTop: SPACING.xxs,
-    },
-    sectionHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: SPACING.xs,
-    },
-    sectionIcon: {
-      width: 28,
-      height: 28,
-      borderRadius: 999,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: SPACING.sm,
-    },
-    sectionSub: {
-      fontSize: FONT_SIZE.sm,
-      marginBottom: SPACING.xs,
-    },
-    billingSection: {
-      overflow: 'hidden',
     },
     saveButton: {
       marginTop: SPACING.xl,

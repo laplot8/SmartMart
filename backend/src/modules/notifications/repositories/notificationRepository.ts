@@ -33,6 +33,19 @@ export const updateManyNotifications = async (
   await Notification.updateMany(filter, update).exec();
 };
 
+export const deleteOneNotification = async (
+  filter: FilterQuery<INotification>,
+): Promise<boolean> => {
+  const result = await Notification.deleteOne(filter).exec();
+  return result.deletedCount > 0;
+};
+
+export const deleteManyNotifications = async (
+  filter: FilterQuery<INotification>,
+): Promise<void> => {
+  await Notification.deleteMany(filter).exec();
+};
+
 export const addFcmToken = async (userId: string, token: string): Promise<void> => {
   await User.findByIdAndUpdate(userId, { $addToSet: { fcmTokens: token } }).exec();
 };

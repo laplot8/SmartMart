@@ -12,16 +12,25 @@ export interface ICoupon extends IBaseDocument {
   maxDiscount?: number;
   usageLimit: number;
   usedCount: number;
+  // How many times ONE customer may redeem this code — independent of
+  // usageLimit, which caps total redemptions across every customer
+  // combined. Defaults to 1 (the original, hardcoded "once per person"
+  // behavior) so every coupon created before this field existed keeps
+  // working exactly as it did.
+  perUserLimit: number;
   startDate: Date;
   endDate: Date;
   status: CouponStatus;
   appliesTo: 'all' | 'category' | 'seller';
   targetId?: mongoose.Types.ObjectId;
+  // Non-empty only for coupons generated from the customer-churn win-back
+  // flow (adminService.sendChurnCouponOffer) — restricts redemption to
+  // exactly this set of users instead of everyone. Empty/undefined means
+  // the coupon is open to any account, same as before this field existed.
+  eligibleUserIds?: mongoose.Types.ObjectId[];
 }
 
-interface ICouponModel extends Model<ICoupon> {
-  findValidCoupon(code: string): Promise<ICoupon | null>;
-}
+type ICouponModel = Model<ICoupon>;
 
 const CouponSchema = new Schema<ICoupon, ICouponModel>(
   {
@@ -45,6 +54,7 @@ const CouponSchema = new Schema<ICoupon, ICouponModel>(
     maxDiscount: { type: Number, min: 0 },
     usageLimit: { type: Number, required: true, min: 1 },
     usedCount: { type: Number, default: 0, min: 0 },
+    perUserLimit: { type: Number, default: 1, min: 1 },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     status: {
@@ -58,6 +68,7 @@ const CouponSchema = new Schema<ICoupon, ICouponModel>(
       default: 'all',
     },
     targetId: { type: Schema.Types.ObjectId },
+    eligibleUserIds: { type: [Schema.Types.ObjectId], ref: 'User' },
   },
   { timestamps: true },
 );

@@ -1,18 +1,20 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import Button from '../../../components/buttons/Button';
 import {
   SPACING,
@@ -22,7 +24,6 @@ import {
   SEMANTIC,
 } from '../../../app/theme/design';
 import { orderApi } from '../../../features/orders/api/orderApi';
-import { showToast } from '../../../utils/toast';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OrderTracking'>;
 
@@ -41,13 +42,12 @@ const REFUND_BTN_MAP: Record<string, string> = {
   processed: 'Refund Processed',
 };
 
-const OrderTrackingScreen = ({ route }: Props) => {
+const OrderTrackingScreen = ({ route, navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const { orderId } = route.params;
   const [tracking, setTracking] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
 
   const fetchTracking = useCallback(async () => {
     try {
@@ -60,35 +60,19 @@ const OrderTrackingScreen = ({ route }: Props) => {
     }
   }, [orderId]);
 
-  useEffect(() => {
-    fetchTracking();
-  }, [fetchTracking]);
+  // Refresh on every focus so returning from the refund screen reflects
+  // the latest refund status without a manual pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      fetchTracking();
+    }, [fetchTracking]),
+  );
 
-  const handleRefundRequest = () => {
-    Alert.alert(
-      'Request Refund',
-      'Are you sure you want to request a refund for this order?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Request',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setSubmitting(true);
-              await orderApi.requestRefund(orderId);
-              showToast.success('Refund requested');
-              fetchTracking();
-            } catch {
-              showToast.error('Failed to request refund');
-            } finally {
-              setSubmitting(false);
-            }
-          },
-        },
-      ],
-    );
-  };
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchTracking();
+    }, [fetchTracking]),
+  );
 
   if (loading) {
     return (
@@ -114,7 +98,14 @@ const OrderTrackingScreen = ({ route }: Props) => {
 
   const activeStepIdx = ALL_STEPS.findIndex(s => s.key === tracking.currentStatus);
   const isCancelled = tracking.cancelled;
-  const canRequestRefund = tracking.currentStatus === 'delivered' && tracking.refundStatus === 'none';
+  const refundRequestCount = tracking.refundRequestCount ?? 0;
+  const isDelivered = tracking.currentStatus === 'delivered' || tracking.currentStatus === 'received';
+  // First request, or exactly one re-request after a rejection.
+  const canRequestRefund =
+    isDelivered &&
+    (tracking.refundStatus === 'none' ||
+      (tracking.refundStatus === 'rejected' && refundRequestCount < 2));
+  const isReRequest = tracking.refundStatus === 'rejected' && canRequestRefund;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -122,6 +113,9 @@ const OrderTrackingScreen = ({ route }: Props) => {
       <ModalScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <View style={[styles.orderInfoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.orderIdText, { color: colors.text }]}>
@@ -234,12 +228,20 @@ const OrderTrackingScreen = ({ route }: Props) => {
         )}
 
         {canRequestRefund && (
-          <View style={{ marginTop: SPACING.xl }}>
+          <View style={styles.refundActionArea}>
+            {isReRequest ? (
+              <View style={[styles.reRequestHint, { backgroundColor: colors.primary + '12' }]}>
+                <Ionicons name="refresh-circle-outline" size={18} color={colors.primary} />
+                <Text style={[styles.reRequestHintText, { color: colors.primary }]}>
+                  Your previous refund request was not approved. You have one
+                  more chance to submit a new request.
+                </Text>
+              </View>
+            ) : null}
             <Button
-              title="Request Refund"
-              onPress={handleRefundRequest}
-              variant="secondary"
-              loading={submitting}
+              title={isReRequest ? 'Request Again' : 'Request Refund'}
+              onPress={() => navigation.navigate('RefundRequest', { orderId })}
+              variant={isReRequest ? 'primary' : 'secondary'}
             />
           </View>
         )}
@@ -283,6 +285,16 @@ const createStyles = (_colors: ThemeColors) =>
     stepContent: { flex: 1, paddingLeft: SPACING.md, paddingBottom: SPACING.xl },
     stepLabel: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.semibold },
     stepDate: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
+    refundActionArea: { marginTop: SPACING.xl },
+    reRequestHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      borderRadius: RADIUS.md,
+      padding: SPACING.md,
+      marginBottom: SPACING.md,
+    },
+    reRequestHintText: { flex: 1, fontSize: FONT_SIZE.sm, lineHeight: 18, fontWeight: FONT_WEIGHT.medium },
   });
 
 export default OrderTrackingScreen;

@@ -6,6 +6,7 @@ import {
   TextInput,
   StyleSheet,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,7 +18,9 @@ import ScreenHeader from '../../../components/common/ScreenHeader';
 import Button from '../../../components/buttons/Button';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
-import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { showToast } from '../../../utils/toast';
 import { logger } from '../../../utils/logger';
 import { reviewApi, mapReview, MappedReview } from '../api/reviewApi';
@@ -66,6 +69,12 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
     fetchReviews();
   }, [fetchReviews]);
 
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchReviews();
+    }, [fetchReviews]),
+  );
+
   const handleSubmitReview = async () => {
     if (userRating === 0) {
       showToast.error('Please select a rating');
@@ -103,16 +112,58 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
     }
   };
 
-  const renderStars = (rating: number, size: number) => (
+  const renderStars = (rating: number) => (
     <View style={styles.reviewStars}>
-      {Array(5).fill(null).map((_, i) => (
+      {[1, 2, 3, 4, 5].map((n) => (
         <Ionicons
-          key={i}
-          name={i < rating ? 'star' : 'star-outline'}
-          size={size}
+          key={n}
+          name={n <= rating ? 'star' : 'star-outline'}
+          size={14}
           color={SEMANTIC.star}
         />
       ))}
+    </View>
+  );
+
+  const renderReviewCard = (review: MappedReview) => (
+    <View
+      key={review.id}
+      style={[styles.reviewCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+    >
+      <View style={styles.reviewHeader}>
+        {review.userAvatar ? (
+          <Image source={{ uri: review.userAvatar }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, { backgroundColor: colors.primary + '20' }]}>
+            <Text style={[styles.avatarText, { color: colors.primary }]}>
+              {review.userName.charAt(0)}
+            </Text>
+          </View>
+        )}
+        <View style={styles.reviewUserInfo}>
+          <Text style={[styles.reviewUserName, { color: colors.text }]} numberOfLines={1}>
+            {review.userName}
+          </Text>
+          <Text style={[styles.reviewDate, { color: colors.textSecondary }]}>
+            {review.date}
+          </Text>
+        </View>
+        {review.verified && (
+          <View style={[styles.verifiedBadge, { backgroundColor: SEMANTIC.success + '1A' }]}>
+            <Ionicons name="checkmark-circle" size={12} color={SEMANTIC.success} />
+            <Text style={[styles.verifiedText, { color: SEMANTIC.success }]}>Verified</Text>
+          </View>
+        )}
+      </View>
+      {renderStars(review.rating)}
+      {review.title ? (
+        <Text style={[styles.reviewTitle, { color: colors.text }]}>
+          {review.title}
+        </Text>
+      ) : null}
+      <Text style={[styles.reviewComment, { color: colors.textSecondary }]}>
+        {review.comment}
+      </Text>
     </View>
   );
 
@@ -200,9 +251,11 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Reviews" />
-      <ModalScrollView
+      <KeyboardScreen
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <Text style={[styles.productName, { color: colors.text }]}>
           {productName}
@@ -221,44 +274,9 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
             subtitle="Be the first to review this product."
           />
         ) : (
-          reviews.map(review => (
-            <View key={review.id} style={[styles.reviewCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.reviewHeader}>
-                <View style={[styles.avatar, { backgroundColor: colors.primary + '20' }]}>
-                  <Text style={[styles.avatarText, { color: colors.primary }]}>
-                    {review.userName.charAt(0)}
-                  </Text>
-                </View>
-                <View style={styles.reviewUserInfo}>
-                  <View style={styles.userNameRow}>
-                    <Text style={[styles.reviewUserName, { color: colors.text }]}>
-                      {review.userName}
-                    </Text>
-                    {review.verified && (
-                      <View style={[styles.verifiedBadge, { backgroundColor: SEMANTIC.success + '1A' }]}>
-                        <Ionicons name="checkmark-circle" size={12} color={SEMANTIC.success} />
-                        <Text style={[styles.verifiedText, { color: SEMANTIC.success }]}>Verified</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text style={[styles.reviewDate, { color: colors.textSecondary }]}>
-                    {review.date}
-                  </Text>
-                </View>
-                {renderStars(review.rating, 14)}
-              </View>
-              {review.title ? (
-                <Text style={[styles.reviewTitle, { color: colors.text }]}>
-                  {review.title}
-                </Text>
-              ) : null}
-              <Text style={[styles.reviewComment, { color: colors.textSecondary }]}>
-                {review.comment}
-              </Text>
-            </View>
-          ))
+          reviews.map(review => renderReviewCard(review))
         )}
-      </ModalScrollView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 };
@@ -336,14 +354,10 @@ const createStyles = (_colors: ThemeColors) =>
     reviewUserInfo: {
       flex: 1,
     },
-    userNameRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: SPACING.xs,
-    },
     reviewUserName: {
       fontSize: FONT_SIZE.md,
       fontWeight: FONT_WEIGHT.semibold,
+      flexShrink: 1,
     },
     verifiedBadge: {
       flexDirection: 'row',
@@ -352,6 +366,7 @@ const createStyles = (_colors: ThemeColors) =>
       paddingHorizontal: SPACING.xs,
       paddingVertical: 1,
       borderRadius: RADIUS.xs,
+      flexShrink: 0,
     },
     verifiedText: {
       fontSize: FONT_SIZE.xs,
@@ -363,6 +378,8 @@ const createStyles = (_colors: ThemeColors) =>
     },
     reviewStars: {
       flexDirection: 'row',
+      gap: 2,
+      marginBottom: SPACING.sm,
     },
     reviewTitle: {
       fontSize: FONT_SIZE.md,

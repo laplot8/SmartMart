@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { formatPrice } from '../../utils/format';
+import { getPaymentMethodLabel } from '../../utils/printReceipt';
 import {
   SPACING,
   RADIUS,
@@ -37,6 +38,7 @@ export interface OrderReceiptProps {
   date: string;
   time: string;
   customerName?: string;
+  paymentMethod?: string;
   items: OrderReceiptItem[];
   subtotal: number;
   discounts?: OrderReceiptDiscount[];
@@ -55,6 +57,7 @@ const OrderReceipt = ({
   date,
   time,
   customerName,
+  paymentMethod,
   items,
   subtotal,
   discounts = [],
@@ -103,6 +106,10 @@ const OrderReceipt = ({
             <Text style={styles.metaValue}>{customerName}</Text>
           </View>
         ) : null}
+        <View style={[styles.metaRow, styles.metaRowBordered]}>
+          <Text style={styles.metaLabel}>Payment Method</Text>
+          <Text style={styles.metaValue}>{getPaymentMethodLabel(paymentMethod)}</Text>
+        </View>
       </View>
 
       <View style={styles.rule} />

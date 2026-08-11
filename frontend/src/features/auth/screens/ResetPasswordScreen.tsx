@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  TextInput,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
+import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import InputField from '../../../components/inputs/InputField';
 import Button from '../../../components/buttons/Button';
 import { showToast } from '../../../utils/toast';
@@ -31,6 +33,7 @@ const ResetPasswordScreen = ({ navigation, route }: Props) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const confirmPasswordRef = useRef<TextInput>(null);
 
   const getStrength = (pass: string) => {
     if (!pass) return { text: '', color: colors.textSecondary };
@@ -44,8 +47,8 @@ const ResetPasswordScreen = ({ navigation, route }: Props) => {
   const strength = getStrength(password);
 
   const handleReset = async () => {
-    if (password.length < 6) {
-      showToast.error('Password must be at least 6 characters');
+    if (password.length < 8) {
+      showToast.error('Password must be at least 8 characters');
       return;
     }
     if (password !== confirmPassword) {
@@ -69,7 +72,7 @@ const ResetPasswordScreen = ({ navigation, route }: Props) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Reset Password" />
-      <View style={styles.content}>
+      <KeyboardScreen contentContainerStyle={styles.content}>
         <View style={styles.iconContainer}>
           <Ionicons name="shield-checkmark-outline" size={56} color={colors.primary} />
         </View>
@@ -88,6 +91,10 @@ const ResetPasswordScreen = ({ navigation, route }: Props) => {
           onChangeText={setPassword}
           placeholder="Enter new password"
           secure
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+          required
         />
         {password.length > 0 && (
           <Text style={[styles.strengthText, { color: strength.color }]}>
@@ -96,12 +103,16 @@ const ResetPasswordScreen = ({ navigation, route }: Props) => {
         )}
 
         <InputField
+          ref={confirmPasswordRef}
           label="Confirm Password"
           type="password"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           placeholder="Confirm new password"
           secure
+          returnKeyType="done"
+          onSubmitEditing={handleReset}
+          required
         />
 
         <Button
@@ -111,7 +122,7 @@ const ResetPasswordScreen = ({ navigation, route }: Props) => {
           disabled={loading}
           style={{ marginTop: SPACING.lg }}
         />
-      </View>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 };
@@ -122,7 +133,7 @@ const createStyles = (_colors: ThemeColors) =>
       flex: 1,
     },
     content: {
-      flex: 1,
+      flexGrow: 1,
       paddingHorizontal: SPACING.screen,
       paddingTop: SPACING.xl,
     },

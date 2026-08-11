@@ -72,3 +72,6 @@ coverage/
 
 # Docker volumes
 mongo_data/
+
+# Local AI-assistant tool config (machine/session-specific, not project config)
+.claude/

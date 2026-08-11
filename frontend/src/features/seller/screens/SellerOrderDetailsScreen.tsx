@@ -2,12 +2,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
 import { sellerApi, SellerOrderData, mapOrderStatus } from '../../../features/seller/api/sellerApi';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { formatPrice } from '../../../utils/format';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
@@ -16,7 +17,7 @@ type Props = NativeStackScreenProps<SellerStackParamList, 'SellerOrderDetails'>;
 
 const STATUS_OPTIONS = ['placed', 'packed', 'shipped', 'delivered', 'cancelled'];
 
-const SellerOrderDetailsScreen = ({ navigation, route }: Props) => {
+const SellerOrderDetailsScreen = ({ route }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const { orderId } = route.params;
@@ -39,6 +40,12 @@ const SellerOrderDetailsScreen = ({ navigation, route }: Props) => {
   useEffect(() => {
     fetchOrder();
   }, [fetchOrder]);
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchOrder();
+    }, [fetchOrder]),
+  );
 
   const handleStatusChange = async (newStatus: string) => {
     if (newStatus === order?.status) return;
@@ -87,12 +94,15 @@ const SellerOrderDetailsScreen = ({ navigation, route }: Props) => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
-      <ScreenHeader title="Order Details" right={
-        <TouchableOpacity onPress={() => navigation.navigate('SellerOrderList')} activeOpacity={0.7}>
-          <Ionicons name="list-outline" size={24} color={colors.primary} />
-        </TouchableOpacity>
-      } />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScreenHeader title="Order Details" />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <View style={[styles.headerCard, { backgroundColor: colors.surface }]}>
           <View style={styles.headerRow}>
             <Text style={[styles.orderId, { color: colors.text }]}>#{order.orderNumber?.slice(-6) || order._id.slice(-6)}</Text>

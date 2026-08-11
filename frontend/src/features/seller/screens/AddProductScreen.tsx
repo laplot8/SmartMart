@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,17 +6,26 @@ import {
   StyleSheet,
   ScrollView,
   Image,
+  TextInput,
 } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
+import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
+import Dropdown from '../../../components/forms/Dropdown';
+import FormSectionCard from '../components/FormSectionCard';
 import { showToast } from '../../../utils/toast';
+import { formatPrice } from '../../../utils/format';
 import { sellerApi } from '../../../features/seller/api/sellerApi';
+import { categoryApi } from '../../../features/categories/api/categoryApi';
+import { logger } from '../../../utils/logger';
+import { UNIT_OPTIONS, productFormSchema, computeFinalPrice } from '../constants/productForm';
 import {
   SPACING,
   RADIUS,
@@ -24,19 +33,8 @@ import {
   FONT_WEIGHT,
   SEMANTIC,
 } from '../../../app/theme/design';
-import * as YUP from 'yup';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'AddProduct'>;
-
-const categoryOptions = ['Electronics', 'Clothing', 'Accessories', 'Home', 'Sports'];
-
-const productSchema = YUP.object().shape({
-  name: YUP.string().required('Product name is required'),
-  price: YUP.number().positive('Price must be positive').required('Price is required'),
-  stock: YUP.number().integer('Must be a whole number').min(0, 'Must be 0 or more').required('Stock is required'),
-  category: YUP.string().required('Category is required'),
-  description: YUP.string().max(500, 'Description must be under 500 characters'),
-});
 
 interface SelectedImage {
   uri: string;
@@ -45,10 +43,14 @@ interface SelectedImage {
 }
 
 const AddProductScreen = ({ navigation }: Props) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = createStyles(colors);
   const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
+  const [brand, setBrand] = useState('');
+  const [costPrice, setCostPrice] = useState('');
+  const [retailPrice, setRetailPrice] = useState('');
+  const [discountPercent, setDiscountPercent] = useState('');
+  const [unit, setUnit] = useState('pcs');
   const [stock, setStock] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
@@ -56,10 +58,33 @@ const AddProductScreen = ({ navigation }: Props) => {
   const [submitting, setSubmitting] = useState(false);
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
   const [_uploadingImages, setUploadingImages] = useState(false);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const brandRef = useRef<TextInput>(null);
+  const costPriceRef = useRef<TextInput>(null);
+  const retailPriceRef = useRef<TextInput>(null);
+  const discountRef = useRef<TextInput>(null);
+  const stockRef = useRef<TextInput>(null);
+  const descriptionRef = useRef<TextInput>(null);
+
+  const finalPrice = useMemo(
+    () => computeFinalPrice(retailPrice, discountPercent),
+    [retailPrice, discountPercent],
+  );
+  const hasDiscount = finalPrice !== null && parseFloat(discountPercent) > 0;
+
+  useEffect(() => {
+    categoryApi
+      .list()
+      .then(res => setCategoryOptions(res.data.categories.map(c => c.name)))
+      .catch(e => logger.error('AddProductScreen: fetch categories error', e));
+  }, []);
 
   const handleSubmit = async () => {
     try {
-      await productSchema.validate({ name, price, stock, category, description }, { abortEarly: false });
+      await productFormSchema.validate(
+        { name, brand, costPrice, retailPrice, discountPercent, unit, stock, category, description },
+        { abortEarly: false },
+      );
       setErrors({});
     } catch (error: any) {
       const fieldErrors: Record<string, string> = {};
@@ -70,7 +95,15 @@ const AddProductScreen = ({ navigation }: Props) => {
           }
         });
       }
+      if (selectedImages.length === 0) {
+        fieldErrors.images = 'At least one product photo is required';
+      }
       setErrors(fieldErrors);
+      return;
+    }
+
+    if (selectedImages.length === 0) {
+      setErrors(e => ({ ...e, images: 'At least one product photo is required' }));
       return;
     }
 
@@ -78,7 +111,11 @@ const AddProductScreen = ({ navigation }: Props) => {
     try {
       const createResult = await sellerApi.createProduct({
         name,
-        price: parseFloat(price),
+        brand,
+        costPrice: parseFloat(costPrice),
+        retailPrice: parseFloat(retailPrice),
+        discountPercent: discountPercent ? parseFloat(discountPercent) : 0,
+        unit,
         stock: parseInt(stock, 10),
         category,
         description,
@@ -86,25 +123,23 @@ const AddProductScreen = ({ navigation }: Props) => {
 
       const productId = createResult.data.product._id;
 
-      if (selectedImages.length > 0) {
-        setUploadingImages(true);
-        const formData = new FormData();
-        selectedImages.forEach((img, _index) => {
-          formData.append('images', {
-            uri: img.uri,
-            type: img.type,
-            name: img.name,
-          } as any);
-        });
-        await sellerApi.uploadProductImages(
-          productId,
-          formData,
-          (progress) => {
-            showToast.info(`Uploading images ${progress}%`);
-          },
-        );
-        setUploadingImages(false);
-      }
+      setUploadingImages(true);
+      const formData = new FormData();
+      selectedImages.forEach((img, _index) => {
+        formData.append('images', {
+          uri: img.uri,
+          type: img.type,
+          name: img.name,
+        } as any);
+      });
+      await sellerApi.uploadProductImages(
+        productId,
+        formData,
+        (progress) => {
+          showToast.info(`Uploading images ${progress}%`);
+        },
+      );
+      setUploadingImages(false);
 
       showToast.success('Product added successfully');
       navigation.goBack();
@@ -131,6 +166,7 @@ const AddProductScreen = ({ navigation }: Props) => {
         type: asset.type ?? 'image/jpeg',
       }));
       setSelectedImages((prev) => [...prev, ...newImages].slice(0, 5));
+      setErrors(e => ({ ...e, images: '' }));
     }
   };
 
@@ -141,154 +177,294 @@ const AddProductScreen = ({ navigation }: Props) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Add Product" />
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <InputField
-          label="Product Name"
-          placeholder="Enter product name"
-          value={name}
-          onChangeText={text => {
-            setName(text);
-            if (errors.name) setErrors(e => ({ ...e, name: '' }));
-          }}
-          error={errors.name}
-          type="text"
-        />
+      <KeyboardScreen contentContainerStyle={styles.content}>
+        <FormSectionCard icon="information-circle-outline" title="Basic Information">
+          <InputField
+            label="Product Name"
+            placeholder="Enter product name"
+            value={name}
+            onChangeText={text => {
+              setName(text);
+              if (errors.name) setErrors(e => ({ ...e, name: '' }));
+            }}
+            error={errors.name}
+            type="text"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => brandRef.current?.focus()}
+            compact
+            required
+          />
 
-        <View style={styles.row}>
-          <View style={styles.halfField}>
-            <InputField
-              label="Price ($)"
-              placeholder="0.00"
-              value={price}
-              onChangeText={text => {
-                setPrice(text);
-                if (errors.price) setErrors(e => ({ ...e, price: '' }));
-              }}
-              error={errors.price}
-              type="decimal"
-            />
-          </View>
-          <View style={styles.halfField}>
-            <InputField
-              label="Stock"
-              placeholder="0"
-              value={stock}
-              onChangeText={text => {
-                setStock(text);
-                if (errors.stock) setErrors(e => ({ ...e, stock: '' }));
-              }}
-              error={errors.stock}
-              type="number"
-            />
-          </View>
-        </View>
+          <InputField
+            ref={brandRef}
+            label="Brand / Company Name"
+            placeholder="e.g. Apple, H&M, Tech-Bites"
+            value={brand}
+            onChangeText={text => {
+              setBrand(text);
+              if (errors.brand) setErrors(e => ({ ...e, brand: '' }));
+            }}
+            error={errors.brand}
+            type="text"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => costPriceRef.current?.focus()}
+            compact
+            required
+          />
 
-        <Text style={[styles.label, { color: colors.text }]}>Category</Text>
-        <View style={styles.categoryGrid}>
-          {categoryOptions.map(cat => (
-            <TouchableOpacity
-              key={cat}
-              style={[
-                styles.categoryOption,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-                category === cat && { backgroundColor: colors.primary, borderColor: colors.primary },
-              ]}
-              onPress={() => {
-                setCategory(cat);
-                setErrors(e => ({ ...e, category: '' }));
-              }}
-              activeOpacity={0.7}
-            >
-              <Text
+          <Dropdown
+            label="Category"
+            value={category}
+            options={categoryOptions.map(cat => ({ label: cat, value: cat }))}
+            onChange={value => {
+              setCategory(value);
+              if (errors.category) setErrors(e => ({ ...e, category: '' }));
+            }}
+            placeholder="Select a category"
+            error={errors.category}
+            searchable
+            compact
+            required
+          />
+
+          <InputField
+            ref={descriptionRef}
+            label="Description"
+            placeholder="Describe the product..."
+            value={description}
+            onChangeText={text => {
+              setDescription(text);
+              if (errors.description) setErrors(e => ({ ...e, description: '' }));
+            }}
+            error={errors.description}
+            type="text"
+            multiline
+            numberOfLines={3}
+            returnKeyType="default"
+            compact
+            required
+          />
+        </FormSectionCard>
+
+        <FormSectionCard icon="pricetags-outline" title="Pricing">
+          <View style={styles.row}>
+            <View style={styles.halfField}>
+              <InputField
+                ref={costPriceRef}
+                label="Cost Price ($)"
+                placeholder="0.00"
+                value={costPrice}
+                onChangeText={text => {
+                  setCostPrice(text);
+                  if (errors.costPrice) setErrors(e => ({ ...e, costPrice: '' }));
+                }}
+                error={errors.costPrice}
+                type="decimal"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => retailPriceRef.current?.focus()}
+                compact
+                required
+              />
+            </View>
+            <View style={styles.halfField}>
+              <InputField
+                ref={retailPriceRef}
+                label="Retail Price ($)"
+                placeholder="0.00"
+                value={retailPrice}
+                onChangeText={text => {
+                  setRetailPrice(text);
+                  if (errors.retailPrice) setErrors(e => ({ ...e, retailPrice: '' }));
+                }}
+                error={errors.retailPrice}
+                type="decimal"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => discountRef.current?.focus()}
+                compact
+                required
+              />
+            </View>
+          </View>
+
+          <InputField
+            ref={discountRef}
+            label="Discount (%)"
+            placeholder="0 (optional)"
+            value={discountPercent}
+            onChangeText={text => {
+              setDiscountPercent(text);
+              if (errors.discountPercent) setErrors(e => ({ ...e, discountPercent: '' }));
+            }}
+            error={errors.discountPercent}
+            type="decimal"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => stockRef.current?.focus()}
+            compact
+          />
+
+          <View
+            style={[
+              styles.finalPriceRow,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View>
+              <Text style={[styles.finalPriceLabel, { color: colors.textSecondary }]}>
+                Customers Pay
+              </Text>
+              <Text style={[styles.finalPriceValue, { color: colors.primary }]}>
+                {finalPrice !== null ? formatPrice(finalPrice) : '—'}
+              </Text>
+            </View>
+            {hasDiscount && (
+              <View
                 style={[
-                  styles.categoryOptionText,
-                  { color: category === cat ? colors.primaryText : colors.text },
+                  styles.savingsBadge,
+                  { backgroundColor: isDark ? SEMANTIC.success + '1A' : SEMANTIC.successBg },
                 ]}
               >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        {errors.category ? (
-          <Text style={[styles.errorText, { color: SEMANTIC.danger }]}>{errors.category}</Text>
-        ) : null}
-
-        <Text style={[styles.label, { color: colors.text }]}>Product Images</Text>
-        {selectedImages.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.imageScroll}
-          >
-            {selectedImages.map((img, index) => (
-              <View key={index} style={styles.imagePreviewContainer}>
-                <Image source={{ uri: img.uri }} style={styles.imagePreview} />
-                <TouchableOpacity
-                  style={styles.imageRemoveBtn}
-                  onPress={() => removeImage(index)}
+                <Text
+                  style={[
+                    styles.savingsText,
+                    { color: isDark ? SEMANTIC.success : SEMANTIC.successText },
+                  ]}
                 >
-                  <Text style={styles.imageRemoveText}>✕</Text>
-                </TouchableOpacity>
+                  {discountPercent}% OFF
+                </Text>
               </View>
-            ))}
-          </ScrollView>
-        )}
-        <TouchableOpacity style={styles.addImageBtn} onPress={pickImages}>
-          <Text style={styles.addImageBtnText}>
-            {selectedImages.length === 0 ? '+ Add Photos' : '+ Add More'}
-          </Text>
-        </TouchableOpacity>
+            )}
+          </View>
+        </FormSectionCard>
 
-        <InputField
-              label="Description"
-              placeholder="Product description (optional)"
-              value={description}
-              onChangeText={setDescription}
-              error={errors.description}
-              type="text"
-            />
+        <FormSectionCard icon="cube-outline" title="Inventory">
+          <View style={styles.row}>
+            <View style={styles.halfField}>
+              <InputField
+                ref={stockRef}
+                label="Stock"
+                placeholder="0"
+                value={stock}
+                onChangeText={text => {
+                  setStock(text);
+                  if (errors.stock) setErrors(e => ({ ...e, stock: '' }));
+                }}
+                error={errors.stock}
+                type="number"
+                returnKeyType="done"
+                compact
+                required
+              />
+            </View>
+            <View style={styles.halfField}>
+              <Dropdown
+                label="Unit (UOM)"
+                value={unit}
+                options={UNIT_OPTIONS}
+                onChange={setUnit}
+                placeholder="Select unit"
+                compact
+                required
+              />
+            </View>
+          </View>
+        </FormSectionCard>
+
+        <FormSectionCard
+          icon="images-outline"
+          title="Product Photos"
+          subtitle="At least one photo is required"
+        >
+          {selectedImages.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.imageScroll}
+            >
+              {selectedImages.map((img, index) => (
+                <View key={index} style={styles.imagePreviewContainer}>
+                  <Image source={{ uri: img.uri }} style={styles.imagePreview} />
+                  <TouchableOpacity
+                    style={styles.imageRemoveBtn}
+                    onPress={() => removeImage(index)}
+                  >
+                    <Ionicons name="close" size={13} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          <TouchableOpacity
+            style={[
+              styles.addImageBtn,
+              { borderColor: errors.images ? SEMANTIC.danger : colors.primary },
+            ]}
+            onPress={pickImages}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="camera-outline" size={18} color={colors.primary} />
+            <Text style={[styles.addImageBtnText, { color: colors.primary }]}>
+              {selectedImages.length === 0 ? 'Add Photos' : 'Add More'}
+            </Text>
+          </TouchableOpacity>
+          {errors.images ? (
+            <Text style={[styles.errorText, { color: SEMANTIC.danger }]}>{errors.images}</Text>
+          ) : null}
+        </FormSectionCard>
 
         <Button
           title="Add Product"
           onPress={handleSubmit}
           loading={submitting}
           disabled={submitting}
-          style={{ marginTop: SPACING.lg }}
         />
-      </ScrollView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 };
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    scroll: { flex: 1 },
-    content: { padding: SPACING.screen, paddingBottom: SPACING.xl },
-    row: { flexDirection: 'row', gap: SPACING.md },
+    content: { padding: SPACING.screen, paddingBottom: SPACING.lg },
+    row: { flexDirection: 'row', gap: SPACING.sm },
     halfField: { flex: 1 },
-    label: {
-      fontSize: FONT_SIZE.md,
-      fontWeight: FONT_WEIGHT.semibold,
-      marginBottom: SPACING.xs,
-      marginTop: SPACING.md,
+    finalPriceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.xs,
+      marginTop: SPACING.xxs,
+    },
+    finalPriceLabel: { fontSize: FONT_SIZE.sm, marginBottom: SPACING.xxs },
+    finalPriceValue: { fontSize: FONT_SIZE['2xl'], fontWeight: FONT_WEIGHT.bold },
+    savingsBadge: {
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.xs,
+      borderRadius: RADIUS.pill,
+    },
+    savingsText: {
+      fontSize: FONT_SIZE.sm,
+      fontWeight: FONT_WEIGHT.bold,
     },
     imageScroll: {
       flexDirection: 'row',
-      marginBottom: SPACING.sm,
+      marginBottom: SPACING.xs,
     },
     imagePreviewContainer: {
       position: 'relative',
       marginRight: SPACING.sm,
     },
     imagePreview: {
-      width: 80,
-      height: 80,
+      width: 64,
+      height: 64,
       borderRadius: RADIUS.md,
     },
     imageRemoveBtn: {
@@ -302,37 +478,17 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    imageRemoveText: {
-      color: 'white',
-      fontSize: 12,
-      fontWeight: 'bold',
-    },
     addImageBtn: {
-      paddingVertical: SPACING.sm,
-      paddingHorizontal: SPACING.md,
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-      borderColor: colors.border,
+      flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: SPACING.md,
+      justifyContent: 'center',
+      gap: SPACING.xs,
+      paddingVertical: SPACING.sm,
+      borderRadius: RADIUS.md,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
     },
     addImageBtnText: {
-      color: colors.primary,
-      fontSize: FONT_SIZE.md,
-      fontWeight: FONT_WEIGHT.semibold,
-    },
-    categoryGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: SPACING.sm,
-    },
-    categoryOption: {
-      paddingHorizontal: SPACING.lg,
-      paddingVertical: SPACING.md,
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-    },
-    categoryOptionText: {
       fontSize: FONT_SIZE.md,
       fontWeight: FONT_WEIGHT.semibold,
     },

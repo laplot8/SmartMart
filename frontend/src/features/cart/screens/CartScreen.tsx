@@ -18,6 +18,8 @@ import EmptyState from '../../../components/common/EmptyState';
 import { showToast } from '../../../utils/toast';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import {
   SPACING,
   RADIUS,
@@ -35,6 +37,7 @@ const CartScreen = () => {
   const {
     items,
     loading,
+    refreshCart,
     removeFromCart,
     updateQuantity,
     clearCart,
@@ -42,6 +45,12 @@ const CartScreen = () => {
     getSubtotal,
     getGrandTotal,
   } = useCart();
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await refreshCart();
+    }, [refreshCart]),
+  );
 
   const totalItems = getTotalItems();
   const subtotal = getSubtotal();
@@ -228,6 +237,9 @@ const CartScreen = () => {
             removeClippedSubviews={true}
             showsVerticalScrollIndicator={false}
             scrollIndicatorRight={-6}
+            refreshControl={
+              <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            }
           />
 
           <View

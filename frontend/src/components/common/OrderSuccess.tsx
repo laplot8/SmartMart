@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import LottieView from 'lottie-react-native';
-import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { OrderReceiptItem, OrderReceiptDiscount } from './OrderReceipt';
 import ReceiptCapture, {
@@ -10,7 +9,6 @@ import ReceiptCapture, {
 } from './ReceiptCapture';
 import ReceiptActions from './ReceiptActions';
 import Button from '../buttons/Button';
-import { StaggeredItem } from '../animations/AnimatedScreenWrapper';
 import { ModalScrollView } from '../layouts/ModalScrollViews';
 import { buildReceiptData } from '../../utils/printReceipt';
 import {
@@ -19,6 +17,7 @@ import {
   FONT_SIZE,
   FONT_WEIGHT,
   FONT_LINE_HEIGHT,
+  SEMANTIC,
   shadow,
 } from '../../app/theme/design';
 
@@ -27,6 +26,7 @@ export interface OrderSuccessProps {
   date: string;
   time: string;
   customerName?: string;
+  paymentMethod?: string;
   items: OrderReceiptItem[];
   subtotal: number;
   discounts?: OrderReceiptDiscount[];
@@ -44,9 +44,10 @@ const OrderSuccess = ({
   date,
   time,
   customerName,
+  paymentMethod,
   items,
-  subtotal: _subtotal,
-  discounts: _discounts,
+  subtotal,
+  discounts,
   grandTotal,
   storeName = 'SmartMart',
   message,
@@ -65,12 +66,15 @@ const OrderSuccess = ({
     date,
     time,
     customerName,
+    paymentMethod,
     products: items.map(i => ({
       name: i.name,
       quantity: i.quantity,
       subtotal: i.lineTotal,
     })),
     totalBill: grandTotal,
+    subtotal,
+    discounts,
     storeName,
   });
 
@@ -96,35 +100,23 @@ const OrderSuccess = ({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Animated.View
-          entering={FadeInDown.duration(500).springify()}
-          style={styles.header}
-        >
-          <LottieView
-            source={require('../../../assets/animations/success.json')}
-            autoPlay
-            loop={false}
-            style={styles.animation}
-          />
+        <View style={styles.header}>
+          <View style={[styles.iconCircle, { backgroundColor: SEMANTIC.successBg }]}>
+            <Ionicons name="checkmark-circle" size={72} color={SEMANTIC.success} />
+          </View>
           <Text style={[styles.title, { color: colors.text }]}>
             Order Placed Successfully!
           </Text>
-          <Animated.Text
-            entering={FadeIn.duration(600).delay(300)}
-            style={[styles.message, { color: colors.textSecondary }]}
-          >
+          <Text style={[styles.message, { color: colors.textSecondary }]}>
             {message ?? 'Your order has been placed. A confirmation has been sent.'}
-          </Animated.Text>
-        </Animated.View>
+          </Text>
+        </View>
 
-        <StaggeredItem index={1}>
-          <View style={styles.receiptShell}>
-            <ReceiptCapture ref={receiptRef} data={receiptData} />
-          </View>
-        </StaggeredItem>
+        <View style={styles.receiptShell}>
+          <ReceiptCapture ref={receiptRef} data={receiptData} />
+        </View>
 
-        <StaggeredItem index={2}>
-          <View style={styles.actions}>
+        <View style={styles.actions}>
             <Text style={[styles.actionsLabel, { color: colors.textSecondary }]}>
               Save or print your receipt
             </Text>
@@ -143,7 +135,6 @@ const OrderSuccess = ({
               </Text>
             )}
           </View>
-        </StaggeredItem>
       </ModalScrollView>
     </SafeAreaView>
   );
@@ -163,9 +154,13 @@ const makeStyles = (colors: any) =>
       alignItems: 'center',
       marginBottom: SPACING.lg,
     },
-    animation: {
-      width: 130,
-      height: 130,
+    iconCircle: {
+      width: 110,
+      height: 110,
+      borderRadius: 55,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: SPACING.md,
     },
     title: {
       fontSize: FONT_SIZE['3xl'],

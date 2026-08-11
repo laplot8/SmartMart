@@ -11,10 +11,13 @@ import { SPACING } from '../../../app/theme/design';
 import ProductCard from '../../../components/cards/ProductCard';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
+import ErrorState from '../../../components/common/ErrorState';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import { productApi, mapProduct, MappedProduct } from '../../../features/products/api/productApi';
+import { logger } from '../../../utils/logger';
+import { useLanguage } from '../../../context/LanguageContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CategoryDetail'>;
 
@@ -22,17 +25,21 @@ const CategoryDetailScreen = ({ route }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const categoryName = route.params?.categoryName ?? '';
+  const { t } = useLanguage();
 
   const [categoryProducts, setCategoryProducts] = useState<MappedProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await productApi.list({ category: categoryName, limit: 50 });
+      const res = await productApi.list({ category: categoryName, limit: 20 });
       setCategoryProducts(res.data.products.map(mapProduct));
+      setHasError(false);
     } catch (error) {
-      console.error('CategoryDetailScreen: fetch error', error);
+      logger.error('CategoryDetailScreen: fetch error', error);
+      setHasError(true);
     } finally {
       setLoading(false);
     }
@@ -80,7 +87,15 @@ const CategoryDetailScreen = ({ route }: Props) => {
           <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
-          <EmptyState icon="cube-outline" title="No items found in this category" />
+          hasError ? (
+            <ErrorState
+              title={t('connectivity.loadFailed')}
+              onRetry={fetchProducts}
+              retryLabel={t('action.retry')}
+            />
+          ) : (
+            <EmptyState icon="cube-outline" title="No items found in this category" />
+          )
         }
       />
     </SafeAreaView>
@@ -91,7 +106,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     center: { justifyContent: 'flex-start' },
-    list: { paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
+    list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
   });
 
 export default CategoryDetailScreen;

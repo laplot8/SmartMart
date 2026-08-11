@@ -9,23 +9,18 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationApi, mapNotification, MappedNotification, ApiNotification } from '../features/notifications/api/notificationApi';
-import { formatPrice } from '../utils/format';
 import { logger } from '../utils/logger';
 import { useAuth } from './AuthContext';
 
-export interface OrderProductInfo {
-  name: string;
-  quantity: number;
-  subtotal: number;
+export interface NotificationAction {
+  label: string;
+  screen: string;
+  params?: Record<string, unknown>;
 }
 
 export interface OrderNotification {
   id: string;
-  orderType: 'Checkout' | 'Buy Now' | 'system';
   orderId?: string;
-  products: OrderProductInfo[];
-  totalQuantity: number;
-  totalBill: number;
   date: string;
   time: string;
   timestamp: number;
@@ -34,18 +29,22 @@ export interface OrderNotification {
   title?: string;
   message?: string;
   displayTime?: string;
-  requiresLogin?: boolean;
+  /** Short label shown next to the timestamp — e.g. "Order", "Refund", "Profile". */
+  category?: string;
+  /** Contextual CTA(s) shown in the detail sheet — e.g. "Track Order" + "View Order". */
+  actions?: NotificationAction[];
 }
 
 interface NotificationContextType {
   notifications: OrderNotification[];
   loading: boolean;
+  error: boolean;
   hasUnread: boolean;
   unreadCount: number;
   addNotification: (
     notification: Omit<
       OrderNotification,
-      'id' | 'timestamp' | 'read' | 'summary' | 'displayTime'
+      'id' | 'timestamp' | 'read' | 'summary' | 'displayTime' | 'date' | 'time'
     >,
   ) => void;
   deleteNotification: (id: string) => void;
@@ -54,6 +53,7 @@ interface NotificationContextType {
   markAllAsRead: () => void;
   initializeNotifications: (userId: string) => Promise<void>;
   reloadNotifications: () => Promise<void>;
+  clearGuestNotifications: () => Promise<void>;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(
@@ -100,46 +100,109 @@ const formatDisplayTime = (timestamp: number): string => {
   }
 };
 
-const buildSummary = (
-  products: OrderProductInfo[],
-  totalBill: number,
-  title?: string,
-  message?: string,
-): string => {
-  if (message) return message;
-  if (products.length === 0) return title || 'System notification';
-  if (products.length === 1) {
-    return `${products[0].name} — ${formatPrice(totalBill)}`;
-  }
-  const names = products.map(p => p.name);
-  const last = names.pop();
-  return `${names.join(', ')} and ${last} — ${formatPrice(totalBill)}`;
+const buildSummary = (title?: string, message?: string): string =>
+  message || title || 'System notification';
+
+// Order-lifecycle events worth "Track Order" + "View Order" CTAs. Cancelled
+// orders are deliberately excluded — nothing to track once cancelled.
+const TRACKABLE_ORDER_DATA_TYPES = new Set([
+  'order_placed',
+  'order_shipped',
+  'order_delivered',
+  'refund',
+]);
+
+// Short badge label shown next to the timestamp, by data.type first (more
+// specific) and falling back to the notification's top-level type.
+const DATA_TYPE_CATEGORY: Record<string, string> = {
+  order_placed: 'Order',
+  order_shipped: 'Shipped',
+  order_delivered: 'Delivered',
+  order_cancelled: 'Cancelled',
+  refund: 'Refund',
+  new_order: 'Order',
+  new_review: 'Review',
+  low_stock: 'Stock',
+  seller_status: 'Seller',
+  report_reply: 'Report',
+};
+const TOP_LEVEL_TYPE_CATEGORY: Record<string, string> = {
+  order: 'Order',
+  refund: 'Refund',
+  seller: 'Seller',
+  system: 'System',
+  promotion: 'Promotion',
+  shipping: 'Shipping',
+  withdrawal: 'Withdrawal',
+  report: 'Report',
 };
 
-const apiToOrderNotification = (n: MappedNotification): OrderNotification => ({
-  id: n.id,
-  orderType: 'system',
-  title: n.title,
-  message: n.body,
-  products: [],
-  totalQuantity: 0,
-  totalBill: 0,
-  date: n.date,
-  time: n.time,
-  timestamp: n.timestamp,
-  read: n.read,
-  displayTime: formatDisplayTime(n.timestamp),
-  summary: n.body,
-});
+const apiToOrderNotification = (n: MappedNotification): OrderNotification => {
+  const data = n.raw.data as
+    | { orderId?: string; type?: string; reportId?: string }
+    | undefined;
+  const orderId = typeof data?.orderId === 'string' ? data.orderId : undefined;
+  const reportId = typeof data?.reportId === 'string' ? data.reportId : undefined;
+  const canTrack = !!orderId && !!data?.type && TRACKABLE_ORDER_DATA_TYPES.has(data.type);
+  const canViewReport = !!reportId && data?.type === 'report_reply';
+  const category =
+    (data?.type && DATA_TYPE_CATEGORY[data.type]) ||
+    TOP_LEVEL_TYPE_CATEGORY[n.raw.type] ||
+    'Notification';
+
+  const actions: NotificationAction[] = [];
+  if (canTrack) {
+    actions.push(
+      { label: 'Track Order', screen: 'OrderTracking', params: { orderId } },
+      { label: 'View Order', screen: 'MyOrders', params: { orderId } },
+    );
+  }
+  if (canViewReport) {
+    actions.push({ label: 'View Report', screen: 'MyReports', params: { reportId } });
+  }
+
+  return {
+    id: n.id,
+    orderId,
+    title: n.title,
+    message: n.body,
+    date: n.date,
+    time: n.time,
+    timestamp: n.timestamp,
+    read: n.read,
+    displayTime: formatDisplayTime(n.timestamp),
+    summary: n.body,
+    category,
+    actions: actions.length ? actions : undefined,
+  };
+};
+
+// Merge API + locally-stored notifications into one deduped list.
+// Content wins from the API, but the *read* flag wins from the local copy:
+// the user's mark-as-read is authoritative and must not flip back to unread
+// while the backend markRead request is still in flight (or failed silently).
+const mergeNotifications = (
+  apiList: OrderNotification[],
+  localList: OrderNotification[],
+): OrderNotification[] => {
+  const mergedMap = new Map<string, OrderNotification>();
+  for (const n of apiList) mergedMap.set(n.id, n);
+  for (const n of localList) {
+    const existing = mergedMap.get(n.id);
+    mergedMap.set(n.id, existing ? { ...existing, read: n.read } : n);
+  }
+  return [...mergedMap.values()];
+};
 
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [notifications, setNotifications] = useState<OrderNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>('guest');
   const pendingRef = useRef<OrderNotification[]>([]);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   const loadNotifications = useCallback(async (userId: string) => {
     try {
@@ -151,14 +214,21 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const fetchApiNotifications = useCallback(async (): Promise<OrderNotification[]> => {
+  const fetchApiNotifications = useCallback(async (): Promise<{
+    data: OrderNotification[];
+    failed: boolean;
+  }> => {
     try {
-      const res = await notificationApi.list({ limit: 100 });
-      return res.data.notifications.map((n: ApiNotification) =>
-        apiToOrderNotification(mapNotification(n)),
-      );
-    } catch {
-      return [];
+      const res = await notificationApi.list({ limit: 20, target: 'user' });
+      return {
+        data: res.data.notifications.map((n: ApiNotification) =>
+          apiToOrderNotification(mapNotification(n)),
+        ),
+        failed: false,
+      };
+    } catch (e) {
+      logger.error('NotificationContext: fetchApiNotifications error', e);
+      return { data: [], failed: true };
     }
   }, []);
 
@@ -166,30 +236,25 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     async (userId: string) => {
       setLoading(true);
       setCurrentUserId(userId);
-      const [local, api] = await Promise.all([
+      const [local, apiResult] = await Promise.all([
         loadNotifications(userId),
-        isAuthenticated ? fetchApiNotifications() : Promise.resolve([]),
+        isAuthenticated
+          ? fetchApiNotifications()
+          : Promise.resolve({ data: [], failed: false }),
       ]);
+      setError(apiResult.failed);
       const pending = pendingRef.current;
       pendingRef.current = [];
-      const merged = [...pending, ...api, ...local];
-      const seen = new Set<string>();
-      const deduped = merged.filter(n => {
-        if (seen.has(n.id)) return false;
-        seen.add(n.id);
-        return true;
-      });
-      setNotifications(deduped);
+      const merged = mergeNotifications(apiResult.data, [...pending, ...local]);
+      setNotifications(merged);
       setLoading(false);
     },
     [loadNotifications, fetchApiNotifications, isAuthenticated],
   );
 
   useEffect(() => {
-    AsyncStorage.getItem('@current_user_id').then(userId => {
-      initializeNotifications(userId || 'guest');
-    });
-  }, [initializeNotifications]);
+    initializeNotifications(user?.id || 'guest');
+  }, [initializeNotifications, user?.id]);
 
   useEffect(() => {
     if (loading) return;
@@ -205,7 +270,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     (
       data: Omit<
         OrderNotification,
-        'id' | 'timestamp' | 'read' | 'summary' | 'displayTime'
+        'id' | 'timestamp' | 'read' | 'summary' | 'displayTime' | 'date' | 'time'
       >,
     ) => {
       const now = new Date();
@@ -219,12 +284,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         date: formatDate(now),
         time: formatTime(now),
         displayTime,
-        summary: buildSummary(
-          data.products,
-          data.totalBill,
-          data.title,
-          data.message,
-        ),
+        summary: buildSummary(data.title, data.message),
       };
       if (loading) {
         pendingRef.current.push(notification);
@@ -235,45 +295,60 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     [loading],
   );
 
+  // Guest notifications are purely local (never synced to the server), and a
+  // guest has no access token at all — calling these endpoints for them was
+  // always wrong, and the resulting 401 was surfacing a misleading "Session
+  // expired" toast for someone who was never logged in to begin with.
   const deleteNotification = useCallback(
     (id: string) => {
       setNotifications(prev => prev.filter(n => n.id !== id));
+      if (isAuthenticated) notificationApi.remove(id, 'user').catch(() => {});
     },
-    [],
+    [isAuthenticated],
   );
 
   const deleteAllNotifications = useCallback(() => {
     setNotifications([]);
-  }, []);
+    if (isAuthenticated) notificationApi.removeAll('user').catch(() => {});
+  }, [isAuthenticated]);
 
   const markAsRead = useCallback(
     (id: string) => {
       setNotifications(prev =>
         prev.map(n => (n.id === id ? { ...n, read: true } : n)),
       );
-      notificationApi.markRead(id).catch(() => {});
+      if (isAuthenticated) notificationApi.markRead(id, 'user').catch(() => {});
     },
-    [],
+    [isAuthenticated],
   );
 
   const markAllAsRead = useCallback(() => {
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-    notificationApi.markAllRead().catch(() => {});
-  }, []);
+    if (isAuthenticated) notificationApi.markAllRead('user').catch(() => {});
+  }, [isAuthenticated]);
+
+  // Called when a guest reaches the Login screen (however they got there) —
+  // wipes every notification collected during that guest browsing session,
+  // both the persisted bucket and, if still actively viewing as guest, the
+  // in-memory list too.
+  const clearGuestNotifications = useCallback(async () => {
+    await AsyncStorage.removeItem(getNotificationsKey('guest')).catch(e =>
+      logger.error('NotificationContext: clearGuestNotifications error', e),
+    );
+    if (currentUserId === 'guest') {
+      setNotifications([]);
+    }
+  }, [currentUserId]);
 
   const reloadNotifications = useCallback(async () => {
-    const [local, api] = await Promise.all([
+    const [local, apiResult] = await Promise.all([
       loadNotifications(currentUserId),
-      isAuthenticated ? fetchApiNotifications() : Promise.resolve([]),
+      isAuthenticated
+        ? fetchApiNotifications()
+        : Promise.resolve({ data: [], failed: false }),
     ]);
-    const merged = [...api, ...local];
-    const seen = new Set<string>();
-    const deduped = merged.filter(n => {
-      if (seen.has(n.id)) return false;
-      seen.add(n.id);
-      return true;
-    });
-    setNotifications(deduped);
+    setError(apiResult.failed);
+    setNotifications(mergeNotifications(apiResult.data, local));
   }, [currentUserId, loadNotifications, fetchApiNotifications, isAuthenticated]);
 
   const hasUnread = useMemo(
@@ -290,6 +365,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     () => ({
       notifications,
       loading,
+      error,
       hasUnread,
       unreadCount,
       addNotification,
@@ -299,10 +375,12 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       markAllAsRead,
       initializeNotifications,
       reloadNotifications,
+      clearGuestNotifications,
     }),
     [
       notifications,
       loading,
+      error,
       hasUnread,
       unreadCount,
       addNotification,
@@ -312,6 +390,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       markAllAsRead,
       initializeNotifications,
       reloadNotifications,
+      clearGuestNotifications,
     ],
   );
 

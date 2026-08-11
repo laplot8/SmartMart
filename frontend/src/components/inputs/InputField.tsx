@@ -105,10 +105,16 @@ interface InputFieldProps {
   returnKeyType?: any;
   blurOnSubmit?: boolean;
   editable?: boolean;
+  onSubmitEditing?: () => void;
+  multiline?: boolean;
+  numberOfLines?: number;
+  compact?: boolean;
+  /** Shows a red * next to the label to mark the field as required. */
+  required?: boolean;
 }
 
 
-const InputField = ({
+const InputField = React.forwardRef<TextInput, InputFieldProps>(({
   label,
   value,
   onChangeText,
@@ -126,7 +132,12 @@ const InputField = ({
   returnKeyType,
   blurOnSubmit,
   editable = true,
-}: InputFieldProps) => {
+  onSubmitEditing,
+  multiline = false,
+  numberOfLines,
+  compact = false,
+  required = false,
+}: InputFieldProps, ref) => {
   const { colors } = useTheme();
   const [show, setShow] = useState(false);
   const isSecure = secure && !show;
@@ -148,7 +159,17 @@ const InputField = ({
   return (
     <View style={styles.container}>
       {label ? (
-        <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+        <View style={styles.labelRow}>
+          <Text
+            numberOfLines={1}
+            style={[styles.label, compact && styles.labelCompact, { color: colors.text }]}
+          >
+            {label}
+          </Text>
+          {required ? (
+            <Text style={styles.requiredMark}> *</Text>
+          ) : null}
+        </View>
       ) : null}
       <View
         style={[
@@ -158,10 +179,17 @@ const InputField = ({
             borderColor: hasError ? SEMANTIC.danger : colors.border,
           },
           secure && styles.fieldWithIcon,
+          multiline && styles.fieldMultiline,
         ]}
       >
         <TextInput
-          style={[styles.input, { color: colors.text }]}
+          ref={ref}
+          style={[
+            styles.input,
+            compact && styles.inputCompact,
+            { color: colors.text },
+            multiline && styles.inputMultiline,
+          ]}
           value={value}
           onChangeText={handleChange}
           placeholder={placeholder}
@@ -176,6 +204,10 @@ const InputField = ({
           returnKeyType={returnKeyType}
           blurOnSubmit={blurOnSubmit}
           editable={editable}
+          onSubmitEditing={onSubmitEditing}
+          multiline={multiline}
+          numberOfLines={numberOfLines}
+          textAlignVertical={multiline ? 'top' : 'center'}
         />
         {secure ? (
           <TouchableOpacity
@@ -198,7 +230,9 @@ const InputField = ({
       ) : null}
     </View>
   );
-};
+});
+
+InputField.displayName = 'InputField';
 
 const styles = StyleSheet.create({
   container: {
@@ -210,6 +244,19 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHT.semibold,
     fontSize: FONT_SIZE.md,
   },
+  labelCompact: {
+    marginTop: SPACING.xs,
+    marginBottom: SPACING.xxs,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  requiredMark: {
+    fontSize: FONT_SIZE.md,
+    fontWeight: FONT_WEIGHT.bold,
+    color: SEMANTIC.danger,
+  },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -220,10 +267,20 @@ const styles = StyleSheet.create({
   fieldWithIcon: {
     paddingRight: SPACING.xs,
   },
+  fieldMultiline: {
+    alignItems: 'flex-start',
+  },
   input: {
     flex: 1,
     paddingVertical: SPACING.md,
     fontSize: FONT_SIZE.lg,
+  },
+  inputCompact: {
+    paddingVertical: SPACING.sm,
+  },
+  inputMultiline: {
+    minHeight: 56,
+    paddingTop: SPACING.sm,
   },
   toggle: {
     padding: SPACING.xs,

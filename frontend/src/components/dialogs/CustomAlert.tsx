@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, TouchableWithoutFeedback, StyleSheet } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { SEMANTIC, SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../app/theme/design';
@@ -128,6 +128,9 @@ export const AlertRoot = () => {
       onRequestClose={handleDismiss}
     >
       <View style={styles.overlay}>
+        <TouchableWithoutFeedback onPress={handleDismiss}>
+          <View style={StyleSheet.absoluteFill} />
+        </TouchableWithoutFeedback>
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View
             style={[styles.iconCircle, { backgroundColor: meta.color + '18' }]}

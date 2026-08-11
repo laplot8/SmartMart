@@ -12,11 +12,23 @@ import {
   RemoteMessage,
 } from '@react-native-firebase/messaging';
 import { Platform, PermissionsAndroid } from 'react-native';
+import notifee, {
+  AndroidImportance,
+  AuthorizationStatus as NotifeeAuthorizationStatus,
+  EventType,
+} from '@notifee/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationApi } from '../../features/notifications/api/notificationApi';
+import { authApi } from '../../features/auth/api/authApi';
 import { navigate } from '../../navigation/RootNavigation';
+import { showToast } from '../../utils/toast';
 
 const FCM_TOKEN_KEY = '@fcm_token';
+const ANDROID_CHANNEL_ID = 'smartmart_default';
+// Explicit in-app opt-out, independent of the OS permission — lets a user
+// who already granted OS permission still turn notifications off inside
+// SmartMart without us being able to (or trying to) revoke the OS grant.
+const NOTIFICATIONS_PREF_KEY = '@notifications_enabled';
 
 let messagingInstance: Messaging | null = null;
 
@@ -25,6 +37,86 @@ const getMessagingInstance = (): Messaging => {
     messagingInstance = getMessaging();
   }
   return messagingInstance;
+};
+
+export const ensureNotificationChannel = async (): Promise<void> => {
+  if (Platform.OS !== 'android') return;
+  try {
+    await notifee.createChannel({
+      id: ANDROID_CHANNEL_ID,
+      name: 'SmartMart Notifications',
+      importance: AndroidImportance.HIGH,
+    });
+  } catch (err) {
+    console.error('FCM: Failed to create notification channel', err);
+  }
+};
+
+export const displayLocalNotification = async (
+  title: string,
+  body: string,
+  data?: Record<string, string | undefined>,
+): Promise<void> => {
+  try {
+    const cleanData: Record<string, string> = {};
+    if (data) {
+      for (const [key, value] of Object.entries(data)) {
+        if (value !== undefined) cleanData[key] = value;
+      }
+    }
+    await notifee.displayNotification({
+      title,
+      body,
+      data: cleanData,
+      android: {
+        channelId: ANDROID_CHANNEL_ID,
+        pressAction: { id: 'default' },
+      },
+      ios: {
+        sound: 'default',
+      },
+    });
+  } catch (err) {
+    console.error('FCM: Failed to display local notification', err);
+  }
+};
+
+export const getNotificationPreference = async (): Promise<boolean> => {
+  try {
+    const stored = await AsyncStorage.getItem(NOTIFICATIONS_PREF_KEY);
+    // Absent key = never explicitly toggled = on by default.
+    return stored === null ? true : stored === 'true';
+  } catch {
+    return true;
+  }
+};
+
+export const setNotificationPreference = async (enabled: boolean): Promise<void> => {
+  try {
+    await AsyncStorage.setItem(NOTIFICATIONS_PREF_KEY, String(enabled));
+  } catch (err) {
+    console.error('FCM: Failed to save notification preference', err);
+  }
+};
+
+/** Read-only OS permission check — never shows a prompt. */
+export const checkNotificationPermission = async (): Promise<boolean> => {
+  try {
+    if (Platform.OS === 'android' && Platform.Version >= 33) {
+      const granted = await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+      );
+      if (!granted) return false;
+    }
+    const settings = await notifee.getNotificationSettings();
+    return (
+      settings.authorizationStatus === NotifeeAuthorizationStatus.AUTHORIZED ||
+      settings.authorizationStatus === NotifeeAuthorizationStatus.PROVISIONAL
+    );
+  } catch (err) {
+    console.error('FCM: Failed to check notification permission', err);
+    return false;
+  }
 };
 
 export const requestNotificationPermission = async (): Promise<boolean> => {
@@ -38,6 +130,9 @@ export const requestNotificationPermission = async (): Promise<boolean> => {
         return false;
       }
     }
+
+    await notifee.requestPermission();
+    await ensureNotificationChannel();
 
     const authStatus = await requestPermission(getMessagingInstance());
     const enabled =
@@ -92,9 +187,42 @@ export const unregisterDeviceFromBackend = async (): Promise<void> => {
 };
 
 export const initPushNotifications = async (): Promise<void> => {
+  const prefEnabled = await getNotificationPreference();
+  if (!prefEnabled) return; // user explicitly turned this off in-app before
+
   const permitted = await requestNotificationPermission();
   if (!permitted) return;
   await registerDeviceWithBackend();
+};
+
+/**
+ * Called when the user flips the in-app notifications toggle ON. Requests
+ * OS permission if it hasn't been decided yet (shows the native Allow/Deny
+ * prompt); if it's already granted, this just re-registers silently with
+ * no prompt — the OS never asks twice once a choice has been made.
+ * Returns whether notifications actually ended up enabled.
+ */
+export const enableNotifications = async (): Promise<boolean> => {
+  const permitted = await requestNotificationPermission();
+  if (!permitted) {
+    await setNotificationPreference(false);
+    return false;
+  }
+  await setNotificationPreference(true);
+  await registerDeviceWithBackend();
+  return true;
+};
+
+/**
+ * Called when the user flips the in-app notifications toggle OFF. We can't
+ * revoke the OS-level permission from code, so this stops delivery the only
+ * way an app can: unregister this device's token from the backend so the
+ * server never targets it, and remember the opt-out so a later app
+ * restart/login doesn't silently re-register it.
+ */
+export const disableNotifications = async (): Promise<void> => {
+  await setNotificationPreference(false);
+  await unregisterDeviceFromBackend();
 };
 
 export const onTokenRefreshHandler = (): (() => void) => {
@@ -118,6 +246,30 @@ const CUSTOMER_ORDER_NOTIFICATION_TYPES = new Set([
   'refund',
 ]);
 
+// The JWT issued at last login still carries `role: 'customer'` — the
+// approval notification is the one moment we know for certain the DB role
+// just changed, so this refreshes both the access token (fixes seller-only
+// API calls) and the cached profile (fixes role-gated UI) before navigating.
+// A React context's in-memory state won't pick this up until the app is
+// reopened, hence the explicit toast telling the user to do so.
+const handleSellerApplicationApproved = async (): Promise<void> => {
+  try {
+    const refreshToken = await AsyncStorage.getItem('@refresh_token');
+    if (refreshToken) {
+      const tokenRes = await authApi.refreshToken(refreshToken);
+      if (tokenRes.success) {
+        await AsyncStorage.setItem('@access_token', tokenRes.data.accessToken);
+      }
+    }
+    const profile = await authApi.getProfile();
+    await AsyncStorage.setItem('@user_data', JSON.stringify(profile));
+  } catch (err) {
+    console.error('FCM: Failed to refresh session after seller approval', err);
+  }
+  showToast.success("Congrats — you're approved as a seller! Reopen the app to access your Seller Dashboard.");
+  navigate('SellerTerms', undefined);
+};
+
 export const navigateForNotificationData = (
   data?: Record<string, string | undefined>,
 ): void => {
@@ -126,8 +278,22 @@ export const navigateForNotificationData = (
 
   if (orderId && type && CUSTOMER_ORDER_NOTIFICATION_TYPES.has(type)) {
     navigate('OrderTracking', { orderId });
+  } else if (type === 'new_order' && orderId) {
+    navigate('Seller', { screen: 'SellerOrderDetails', params: { orderId } });
   } else if (type === 'new_order') {
     navigate('Seller', undefined);
+  } else if (type === 'refund_request') {
+    navigate('Admin', { screen: 'RefundRequests' });
+  } else if (type === 'withdrawal_request') {
+    navigate('Admin', { screen: 'AdminWithdrawals' });
+  } else if (type === 'seller_application_approved') {
+    handleSellerApplicationApproved();
+  } else if (type === 'report_suspend_consideration' && data.sellerId) {
+    navigate('Admin', { screen: 'Users', params: { initialUserId: data.sellerId } });
+  } else if (type === 'report_threshold') {
+    navigate('Admin', { screen: 'AdminReports' });
+  } else if (type === 'seller_strike_warning' || type === 'new_report') {
+    navigate('Seller', { screen: 'SellerReports' });
   }
 };
 
@@ -162,4 +328,12 @@ export const setupNotificationOpenedHandler = (
   });
 
   return () => {};
+};
+
+export const setupNotifeeForegroundPressHandler = (): (() => void) => {
+  return notifee.onForegroundEvent(({ type, detail }) => {
+    if (type === EventType.PRESS) {
+      navigateForNotificationData(detail.notification?.data as Record<string, string | undefined>);
+    }
+  });
 };

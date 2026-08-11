@@ -20,8 +20,10 @@ export interface ProductResponseDto {
   description: string;
   brand: string;
   category: string;
+  retailPrice: number;
+  discountPercent: number;
   price: number;
-  compareAtPrice?: number;
+  unit: string;
   stock: number;
   images: string[];
   sellerId: string;

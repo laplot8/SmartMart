@@ -1,6 +1,12 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+
+// The app only uses Ionicons — the default fonts.gradle bundles all ~19
+// icon families (~3.8MB) unless told which ones to actually copy in.
+project.ext.vectoricons = [
+    iconFontNames: ['Ionicons.ttf']
+]
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"
 
 /**
@@ -58,7 +64,7 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -103,7 +109,21 @@ android {
             // see https://reactnative.dev/docs/signed-apk-android.
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+
+    // Debug builds (and thus the emulator) still get both ABIs via
+    // reactNativeArchitectures in gradle.properties. For release, split
+    // into one APK per ABI instead of shipping both native-lib sets in a
+    // single "fat" APK — install the arm64-v8a one on a real phone.
+    splits {
+        abi {
+            reset()
+            enable true
+            universalApk false
+            include "arm64-v8a", "x86_64"
         }
     }
 }

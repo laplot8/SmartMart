@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Modal, StyleSheet } from 'react-native';
+import { View, Text, Modal, TouchableWithoutFeedback, StyleSheet } from 'react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../app/theme/design';
 import Button from '../buttons/Button';
@@ -36,6 +36,9 @@ const ConfirmationDialog = ({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => onCancel?.()}>
       <View style={styles.overlay}>
+        <TouchableWithoutFeedback onPress={() => onCancel?.()}>
+          <View style={StyleSheet.absoluteFill} />
+        </TouchableWithoutFeedback>
         <View style={[styles.dialog, { backgroundColor: colors.card }, shadow(3)]}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>

@@ -3,6 +3,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../app';
 import { Product } from '../models/Product';
+import { User } from '../models/User';
 
 beforeAll(async () => {
   await mongoose.connection.dropDatabase();
@@ -17,11 +18,21 @@ describe('Image upload', () => {
     const registerRes = await request(app).post('/auth/register').send({
       email: 'uploader@test.com',
       password: 'Pass1234!',
-      role: 'seller',
       firstName: 'Upload',
       lastName: 'Seller',
     });
     expect(registerRes.body.success).toBe(true);
+
+    const uploaderUser = await User.findOne({ email: 'uploader@test.com' }).select('+otp');
+    await request(app)
+      .post('/auth/verify-email')
+      .send({ email: 'uploader@test.com', otp: uploaderUser?.otp })
+      .expect(200);
+
+    // Seller access now only comes via the application+approval flow — for
+    // this test (which is about image upload, not that flow), promote the
+    // account directly rather than exercising the whole approval process.
+    await User.updateOne({ email: 'uploader@test.com' }, { role: 'seller' });
 
     const loginRes = await request(app)
       .post('/auth/login')
@@ -34,9 +45,12 @@ describe('Image upload', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: 'Image Product',
-        price: 9.99,
+        description: 'An image test product',
+        costPrice: 5,
+        retailPrice: 9.99,
         stock: 5,
         category: 'Electronics',
+        brand: 'TestBrand',
       });
     expect(createRes.body.success).toBe(true);
     const productId = createRes.body.data.product._id;
@@ -55,10 +69,12 @@ describe('Image upload', () => {
     expect(uploadRes.body.success).toBe(true);
     expect(uploadRes.body.data.product.images).toBeInstanceOf(Array);
     expect(uploadRes.body.data.product.images.length).toBeGreaterThan(0);
-    expect(uploadRes.body.data.product.images[0]).toMatch(/^https?:\/\/.+/);
+    expect(uploadRes.body.data.product.images[0].url).toMatch(/^https?:\/\/.+/);
+    expect(uploadRes.body.data.product.images[0].publicId).toBeTruthy();
 
     const product = await Product.findById(productId);
     expect(product).not.toBeNull();
     expect(product!.images.length).toBeGreaterThan(0);
+    expect(product!.images[0].publicId).toBeTruthy();
   });
 });

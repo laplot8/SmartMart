@@ -1,15 +1,38 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, FlatList, TouchableOpacity, TextInput as RNTextInput, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, TextInput, Image, FlatList, TouchableOpacity, TextInput as RNTextInput, StyleSheet, ActivityIndicator } from 'react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
-import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import Button from '../../../components/buttons/Button';
 import { adminApi, AdminCategoryData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
+import { logger } from '../../../utils/logger';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../../../app/theme/design';
+
+interface PickedImage {
+  uri: string;
+  name: string;
+  type: string;
+}
+
+const pickImage = (onPicked: (image: PickedImage) => void) => {
+  launchImageLibrary({ mediaType: 'photo', quality: 0.8, maxWidth: 800, maxHeight: 800 }, (resp) => {
+    if (resp.didCancel) return;
+    const asset = resp.assets?.[0];
+    if (!asset?.uri) return;
+    onPicked({
+      uri: asset.uri,
+      name: asset.fileName ?? `category_${Date.now()}.jpg`,
+      type: asset.type ?? 'image/jpeg',
+    });
+  });
+};
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'Categories'>;
 
@@ -27,8 +50,16 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: '', slug: '', description: '' });
+  const [editImage, setEditImage] = useState<PickedImage | null>(null);
+  const [editExistingImage, setEditExistingImage] = useState<string | undefined>(undefined);
   const [showAdd, setShowAdd] = useState(false);
   const [addForm, setAddForm] = useState({ name: '', slug: '', description: '' });
+  const [addImage, setAddImage] = useState<PickedImage | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const addSlugRef = useRef<RNTextInput>(null);
+  const addDescriptionRef = useRef<RNTextInput>(null);
+  const editSlugRef = useRef<RNTextInput>(null);
+  const editDescriptionRef = useRef<RNTextInput>(null);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -45,25 +76,54 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
     fetchCategories();
   }, [fetchCategories]);
 
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchCategories();
+    }, [fetchCategories]),
+  );
+
   const handleAdd = async () => {
-    if (!addForm.name.trim() || !addForm.slug.trim()) return;
+    if (!addForm.name.trim() || !addForm.slug.trim() || submitting) return;
+    if (!addImage) {
+      showToast.error('Please add a category photo');
+      return;
+    }
+    setSubmitting(true);
     try {
-      await adminApi.createCategory({ name: addForm.name, slug: addForm.slug, description: addForm.description });
+      await adminApi.createCategory(
+        { name: addForm.name, slug: addForm.slug, description: addForm.description },
+        addImage,
+      );
       showToast.success('Category added');
       setAddForm({ name: '', slug: '', description: '' });
+      setAddImage(null);
       setShowAdd(false);
       fetchCategories();
-    } catch { showToast.error('Failed to add category'); }
+    } catch (e: any) {
+      logger.error('CategoriesScreen: createCategory error', e);
+      const message = e?.response?.data?.error?.message || 'Failed to add category';
+      showToast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSaveEdit = async () => {
-    if (!editForm.name.trim() || !editForm.slug.trim() || !editingId) return;
+    if (!editForm.name.trim() || !editForm.slug.trim() || !editingId || submitting) return;
+    setSubmitting(true);
     try {
-      await adminApi.updateCategory(editingId, editForm);
+      await adminApi.updateCategory(editingId, editForm, editImage ?? undefined);
       showToast.success('Category updated');
       setEditingId(null);
+      setEditImage(null);
       fetchCategories();
-    } catch { showToast.error('Failed to update category'); }
+    } catch (e: any) {
+      logger.error('CategoriesScreen: updateCategory error', e);
+      const message = e?.response?.data?.error?.message || 'Failed to update category';
+      showToast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -84,17 +144,34 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {isEditing ? (
           <View>
-            <RNTextInput value={editForm.name} onChangeText={t => setEditForm(prev => ({ ...prev, name: t }))} placeholder="Category name" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
-            <RNTextInput value={editForm.slug} onChangeText={t => setEditForm(prev => ({ ...prev, slug: t }))} placeholder="Slug" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
-            <RNTextInput value={editForm.description} onChangeText={t => setEditForm(prev => ({ ...prev, description: t }))} placeholder="Description" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+            <TouchableOpacity onPress={() => pickImage(setEditImage)} activeOpacity={0.7}>
+              {editImage ? (
+                <Image source={{ uri: editImage.uri }} style={styles.imagePreview} />
+              ) : editExistingImage ? (
+                <Image source={{ uri: editExistingImage }} style={styles.imagePreview} />
+              ) : (
+                <View style={[styles.imagePlaceholder, { borderColor: colors.border }]}>
+                  <Text style={{ color: colors.textSecondary }}>+ Add Photo</Text>
+                </View>
+              )}
+              <Text style={[styles.changePhotoText, { color: colors.primary }]}>Change Photo</Text>
+            </TouchableOpacity>
+            <RNTextInput value={editForm.name} onChangeText={t => setEditForm(prev => ({ ...prev, name: t }))} placeholder="Category name" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => editSlugRef.current?.focus()} />
+            <RNTextInput ref={editSlugRef} value={editForm.slug} onChangeText={t => setEditForm(prev => ({ ...prev, slug: t }))} placeholder="Slug" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => editDescriptionRef.current?.focus()} />
+            <RNTextInput ref={editDescriptionRef} value={editForm.description} onChangeText={t => setEditForm(prev => ({ ...prev, description: t }))} placeholder="Description" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="done" onSubmitEditing={handleSaveEdit} />
             <View style={styles.editActions}>
-              <Button title="Save" onPress={handleSaveEdit} variant="primary" />
-              <Button title="Cancel" onPress={() => setEditingId(null)} variant="secondary" />
+              <Button title="Save" onPress={handleSaveEdit} variant="primary" loading={submitting} disabled={submitting} />
+              <Button title="Cancel" onPress={() => { setEditingId(null); setEditImage(null); }} variant="secondary" disabled={submitting} />
             </View>
           </View>
         ) : (
           <View>
             <View style={styles.row}>
+              {item.image ? (
+                <Image source={{ uri: item.image }} style={styles.thumb} />
+              ) : (
+                <View style={[styles.thumb, styles.thumbPlaceholder, { backgroundColor: colors.surface }]} />
+              )}
               <View style={styles.rowFlex}>
                 <Text style={[styles.catName, { color: colors.text }]}>{item.name}</Text>
                 <Text style={[styles.catSlug, { color: colors.textSecondary }]}>{item.slug}</Text>
@@ -105,7 +182,7 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
               </View>
             </View>
             <View style={styles.cardActions}>
-              <TouchableOpacity onPress={() => { setEditingId(item._id); setEditForm({ name: item.name, slug: item.slug, description: item.description }); }} activeOpacity={0.5}>
+              <TouchableOpacity onPress={() => { setEditingId(item._id); setEditForm({ name: item.name, slug: item.slug, description: item.description }); setEditExistingImage(item.image); setEditImage(null); }} activeOpacity={0.5}>
                 <Text style={[styles.actionBtn, { color: colors.primary }]}>Edit</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => handleDelete(item._id)} activeOpacity={0.5}>
@@ -121,7 +198,12 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Categories" />
-      <ModalScrollView contentContainerStyle={styles.content}>
+      <KeyboardScreen
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <View style={[styles.topBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <TextInput placeholder="Search categories..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
           <Button title="+ Add" onPress={() => setShowAdd(!showAdd)} variant="primary" />
@@ -129,12 +211,21 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
 
         {showAdd && (
           <View style={[styles.addForm, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <RNTextInput value={addForm.name} onChangeText={t => setAddForm(prev => ({ ...prev, name: t }))} placeholder="Category name" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
-            <RNTextInput value={addForm.slug} onChangeText={t => setAddForm(prev => ({ ...prev, slug: t }))} placeholder="Slug (e.g. electronics)" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
-            <RNTextInput value={addForm.description} onChangeText={t => setAddForm(prev => ({ ...prev, description: t }))} placeholder="Description" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} />
+            <TouchableOpacity onPress={() => pickImage(setAddImage)} activeOpacity={0.7}>
+              {addImage ? (
+                <Image source={{ uri: addImage.uri }} style={styles.imagePreview} />
+              ) : (
+                <View style={[styles.imagePlaceholder, { borderColor: colors.border }]}>
+                  <Text style={{ color: colors.textSecondary }}>+ Add Photo (required)</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+            <RNTextInput value={addForm.name} onChangeText={t => setAddForm(prev => ({ ...prev, name: t }))} placeholder="Category name" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => addSlugRef.current?.focus()} />
+            <RNTextInput ref={addSlugRef} value={addForm.slug} onChangeText={t => setAddForm(prev => ({ ...prev, slug: t }))} placeholder="Slug (e.g. electronics)" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => addDescriptionRef.current?.focus()} />
+            <RNTextInput ref={addDescriptionRef} value={addForm.description} onChangeText={t => setAddForm(prev => ({ ...prev, description: t }))} placeholder="Description" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="done" onSubmitEditing={handleAdd} />
             <View style={styles.addActions}>
-              <Button title="Add Category" onPress={handleAdd} variant="primary" />
-              <Button title="Cancel" onPress={() => setShowAdd(false)} variant="secondary" />
+              <Button title="Add Category" onPress={handleAdd} variant="primary" loading={submitting} disabled={submitting} />
+              <Button title="Cancel" onPress={() => { setShowAdd(false); setAddImage(null); }} variant="secondary" disabled={submitting} />
             </View>
           </View>
         )}
@@ -144,7 +235,7 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
         ) : (
           <FlatList data={filtered} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={ItemSpacer} />
         )}
-      </ModalScrollView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 };
@@ -170,6 +261,20 @@ const createStyles = (colors: ThemeColors) =>
     addForm: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.md },
     addActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
     editActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+    imagePreview: { width: '100%', height: 120, borderRadius: RADIUS.md, marginBottom: SPACING.sm },
+    imagePlaceholder: {
+      width: '100%',
+      height: 120,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: SPACING.sm,
+    },
+    changePhotoText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold, textAlign: 'center', marginBottom: SPACING.sm },
+    thumb: { width: 44, height: 44, borderRadius: RADIUS.sm, marginRight: SPACING.sm },
+    thumbPlaceholder: {},
   });
 
 export default CategoriesScreen;

@@ -1,4 +1,5 @@
 import { api } from '../../../services/api/httpClient';
+import { ApiReport } from '../../reports/api/reportApi';
 
 export interface UploadedImage {
   url: string;
@@ -12,10 +13,13 @@ export interface SellerProductData {
   description: string;
   brand: string;
   category: string;
+  costPrice: number;
+  retailPrice: number;
+  discountPercent: number;
   price: number;
-  compareAtPrice?: number;
+  unit: string;
   stock: number;
-  images: string[];
+  images: UploadedImage[];
   sellerId: string;
   sku: string;
   status: string;
@@ -39,13 +43,15 @@ export interface SellerProductsResponse {
 
 export interface SellerProductInput {
   name: string;
-  price: number;
+  brand: string;
+  description: string;
+  costPrice: number;
+  retailPrice: number;
+  discountPercent?: number;
+  unit?: string;
   stock: number;
   category: string;
-  description?: string;
-  brand?: string;
-  images?: string[];
-  compareAtPrice?: number;
+  images?: UploadedImage[];
   isFeatured?: boolean;
   tags?: string[];
   status?: string;
@@ -121,6 +127,84 @@ export interface SellerEarningsResponse {
     };
     pagination: { page: number; limit: number; total: number; pages: number };
   };
+}
+
+export interface SellerWithdrawalItem {
+  _id: string;
+  sellerId: string;
+  amount: number;
+  status: 'pending' | 'approved' | 'rejected' | 'paid';
+  method?: string;
+  note?: string;
+  createdAt: string;
+  processedAt?: string;
+}
+
+export interface SellerWithdrawalsResponse {
+  success: boolean;
+  data: {
+    withdrawals: SellerWithdrawalItem[];
+    pagination: { page: number; limit: number; total: number; pages: number };
+  };
+}
+
+export interface SellerStatusData {
+  suspended: boolean;
+  reason: string | null;
+  startedAt: string | null;
+}
+
+export interface SellerDashboardData {
+  totalRevenue: number;
+  totalOrders: number;
+  activeOrders: number;
+  totalProducts: number;
+  totalCustomers: number;
+  revenueTrend: number;
+  ordersTrend: number;
+  customersTrend: number;
+  productsTrend: number;
+  recentOrders: Array<{
+    id: string;
+    orderNumber: string;
+    date: string;
+    customerName: string;
+    total: number;
+    status: string;
+  }>;
+}
+
+export interface SellerAnalyticsData {
+  revenue: number;
+  orders: number;
+  customers: number;
+  products: number;
+  monthlyRevenue: Array<{ month: string; revenue: number }>;
+  revenueChartLabel: string;
+  ordersChart: Array<{ month: string; orders: number }>;
+  ordersChartLabel: string;
+  topProducts: Array<{ name: string; sold: number; revenue: number }>;
+  statusCounts: Record<string, number>;
+}
+
+export interface ShopProfileData {
+  name: string;
+  description?: string;
+  location?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+}
+
+export interface SellerCustomerData {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  totalOrders: number;
+  totalSpent: number;
+  lastOrderDate: string;
+  joinDate: string;
 }
 
 const STATUS_MAP: Record<string, string> = {
@@ -202,6 +286,57 @@ export const sellerApi = {
     return response.data;
   },
 
+  createWithdrawal: async (data: {
+    amount: number;
+    method?: string;
+    note?: string;
+  }): Promise<{ success: boolean; data: { withdrawal: SellerWithdrawalItem } }> => {
+    const response = await api.post('/seller/withdrawals', data);
+    return response.data;
+  },
+
+  getWithdrawals: async (params?: {
+    page?: number;
+    limit?: number;
+  }): Promise<SellerWithdrawalsResponse> => {
+    const response = await api.get('/seller/withdrawals', { params });
+    return response.data;
+  },
+
+  getDashboard: async (): Promise<{ success: boolean; data: SellerDashboardData }> => {
+    const response = await api.get('/seller/dashboard');
+    return response.data;
+  },
+
+  getStatus: async (): Promise<{ success: boolean; data: SellerStatusData }> => {
+    const response = await api.get('/seller/status');
+    return response.data;
+  },
+
+  getAnalytics: async (
+    period: 'week' | 'month' | 'year',
+  ): Promise<{ success: boolean; data: SellerAnalyticsData }> => {
+    const response = await api.get('/seller/analytics', { params: { period } });
+    return response.data;
+  },
+
+  getCustomers: async (): Promise<{ success: boolean; data: { customers: SellerCustomerData[] } }> => {
+    const response = await api.get('/seller/customers');
+    return response.data;
+  },
+
+  getShopProfile: async (): Promise<{ success: boolean; data: { shopProfile: ShopProfileData } }> => {
+    const response = await api.get('/seller/profile');
+    return response.data;
+  },
+
+  updateShopProfile: async (
+    data: ShopProfileData,
+  ): Promise<{ success: boolean; data: { shopProfile: ShopProfileData } }> => {
+    const response = await api.put('/seller/profile', data);
+    return response.data;
+  },
+
   uploadProductImages: async (
     productId: string,
     formData: FormData,
@@ -218,6 +353,37 @@ export const sellerApi = {
         },
       },
     );
+    return response.data;
+  },
+
+  removeProductImage: async (
+    productId: string,
+    imageUrl: string,
+  ): Promise<{ success: boolean; data: { product: SellerProductData } }> => {
+    const response = await api.delete(`/seller/products/${productId}/images`, {
+      data: { imageUrl },
+    });
+    return response.data;
+  },
+
+  getMyReports: async (params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    category?: string;
+  }): Promise<{
+    success: boolean;
+    data: { reports: ApiReport[]; pagination: { page: number; limit: number; total: number; pages: number } };
+  }> => {
+    const response = await api.get('/seller/reports', { params });
+    return response.data;
+  },
+
+  replyToReport: async (
+    reportId: string,
+    text: string,
+  ): Promise<{ success: boolean; data: { report: ApiReport } }> => {
+    const response = await api.post(`/seller/reports/${reportId}/reply`, { text });
     return response.data;
   },
 };

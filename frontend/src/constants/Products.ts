@@ -1,54 +1,27 @@
 import { ImageSourcePropType } from 'react-native';
 
+// Shared fallback image (same asset used by utils/productImages.ts for API
+// products with no photo) — reused here instead of bundling one-off demo
+// images per mock product, since none of these images are ever rendered.
 const placeholder = require('../../assets/images/placeholder.png');
-const electronics = require('../../assets/images/electronics.png');
-const clothing = require('../../assets/images/clothing.png');
-const accessories = require('../../assets/images/accessories.png');
-const homeKitchen = require('../../assets/images/home-kitchen.png');
-const sports = require('../../assets/images/sports.png');
-const iphone16Pro = require('../../assets/images/iphone-16-pro.png');
-const samsungGalaxyS24Ultra = require('../../assets/images/samsung-galaxy-s24-ultra.png');
-const macbookAirM3 = require('../../assets/images/macbook-air-m3.png');
-const nikeAirMax90 = require('../../assets/images/nike-air-max-90.png');
-const levis501OriginalJeans = require('../../assets/images/levis-501-original-jeans.png');
-const adidasOriginalsHoodie = require('../../assets/images/adidas-originals-hoodie.png');
-const airpodsPro2ndGeneration = require('../../assets/images/airpods-pro-2nd-generation.png');
-const appleWatchUltra2 = require('../../assets/images/apple-watch-ultra-2.png');
-const rayBanClassicAviatorRb3025 = require('../../assets/images/ray-ban-classic-aviator-rb3025.png');
-const dysonV15Detect = require('../../assets/images/dyson-v15-detect.png');
-const nespressoVertuoNext = require('../../assets/images/nespresso-vertuo-next.png');
-const premiumYogaMat = require('../../assets/images/premium-yoga-mat.png');
-const tshirt = require('../../assets/images/tshirt.png');
-const laptop = require('../../assets/images/laptop.png');
-const shoes = require('../../assets/images/shoes.png');
-
-export interface Category {
-  id: string;
-  title: string;
-  image?: ImageSourcePropType;
-}
 
 export interface Product {
   id: string;
   name: string;
   price: string;
   priceNum: number;
+  retailPrice?: number;
+  discountPercent?: number;
+  unit?: string;
   image: ImageSourcePropType;
   images: ImageSourcePropType[];
   category: string;
   description: string;
   rating: number;
+  reviewCount?: number;
   stock: number;
   brand: string;
 }
-
-export const categories: Category[] = [
-  { id: '1', title: 'Electronics', image: electronics },
-  { id: '2', title: 'Clothing', image: clothing },
-  { id: '3', title: 'Accessories', image: accessories },
-  { id: '4', title: 'Home', image: homeKitchen },
-  { id: '5', title: 'Sports', image: sports },
-];
 
 export const products: Product[] = [
   {
@@ -56,8 +29,8 @@ export const products: Product[] = [
     name: 'iPhone 16 Pro',
     price: '$999',
     priceNum: 999,
-    image: iphone16Pro,
-    images: [iphone16Pro, iphone16Pro, iphone16Pro],
+    image: placeholder,
+    images: [placeholder],
     category: 'Electronics',
     description:
       'The iPhone 16 Pro features a stunning 6.3-inch Super Retina XDR display, A18 Pro chip for unmatched performance, a 48MP camera system with advanced computational photography, and all-day battery life. Built with titanium for exceptional durability and a premium feel.',
@@ -70,8 +43,8 @@ export const products: Product[] = [
     name: 'Samsung Galaxy S24 Ultra',
     price: '$849',
     priceNum: 849,
-    image: samsungGalaxyS24Ultra,
-    images: [samsungGalaxyS24Ultra, samsungGalaxyS24Ultra],
+    image: placeholder,
+    images: [placeholder],
     category: 'Electronics',
     description:
       'Samsung Galaxy S24 Ultra brings Galaxy AI to the forefront with Circle to Search, Live Translate, and Chat Assist. It features a 6.8-inch Dynamic AMOLED display, Snapdragon 8 Gen 3 processor, 200MP camera, and built-in S Pen for precision tasks.',
@@ -84,8 +57,8 @@ export const products: Product[] = [
     name: 'MacBook Air M3',
     price: '$1,199',
     priceNum: 1199,
-    image: macbookAirM3,
-    images: [macbookAirM3],
+    image: placeholder,
+    images: [placeholder],
     category: 'Electronics',
     description:
       'MacBook Air with M3 chip delivers exceptional performance in an impossibly thin design. Features a 13.6-inch Liquid Retina display, up to 18 hours of battery life, 8GB unified memory, and a fanless architecture for silent operation.',
@@ -98,8 +71,8 @@ export const products: Product[] = [
     name: 'Nike Air Max 90',
     price: '$130',
     priceNum: 130,
-    image: nikeAirMax90,
-    images: [nikeAirMax90, nikeAirMax90],
+    image: placeholder,
+    images: [placeholder],
     category: 'Clothing',
     description:
       'The Nike Air Max 90 stays true to its OG running roots with the iconic Waffle outsole, stitched overlays and classic TPU details. Available in a fresh colorway, it features visible Air cushioning for lasting comfort and a timeless look.',
@@ -112,8 +85,8 @@ export const products: Product[] = [
     name: "Levi's 501 Original Jeans",
     price: '$69',
     priceNum: 69,
-    image: levis501OriginalJeans,
-    images: [levis501OriginalJeans],
+    image: placeholder,
+    images: [placeholder],
     category: 'Clothing',
     description:
       'The original jean since 1873. The 501 Original Fit Jeans are the blueprint for all jeans to follow. Featuring a button fly, straight leg, and sits at the waist for a classic look that never goes out of style.',
@@ -126,12 +99,8 @@ export const products: Product[] = [
     name: 'Adidas Originals Hoodie',
     price: '$85',
     priceNum: 85,
-    image: adidasOriginalsHoodie,
-    images: [
-      adidasOriginalsHoodie,
-      adidasOriginalsHoodie,
-      adidasOriginalsHoodie,
-    ],
+    image: placeholder,
+    images: [placeholder],
     category: 'Clothing',
     description:
       'Stay cozy in this adidas Originals hoodie made from soft cotton-blend fleece. Features a kangaroo pocket, adjustable drawcord hood, and the iconic Trefoil logo on the chest for authentic street style.',
@@ -144,8 +113,8 @@ export const products: Product[] = [
     name: 'AirPods Pro 2nd Gen',
     price: '$249',
     priceNum: 249,
-    image: airpodsPro2ndGeneration,
-    images: [airpodsPro2ndGeneration, airpodsPro2ndGeneration],
+    image: placeholder,
+    images: [placeholder],
     category: 'Accessories',
     description:
       'AirPods Pro 2nd Generation feature the H2 chip for smarter noise cancellation, Adaptive Transparency, and Personalized Spatial Audio. Includes four pairs of silicone tips for a customizable fit and up to 6 hours of listening time.',
@@ -158,8 +127,8 @@ export const products: Product[] = [
     name: 'Apple Watch Ultra 2',
     price: '$799',
     priceNum: 799,
-    image: appleWatchUltra2,
-    images: [appleWatchUltra2],
+    image: placeholder,
+    images: [placeholder],
     category: 'Accessories',
     description:
       'Apple Watch Ultra 2 features the brightest Apple display ever, precision dual-frequency GPS, and up to 36 hours of battery life. Built for endurance athletes, outdoor adventurers, and water sports enthusiasts with a rugged titanium design.',
@@ -172,8 +141,8 @@ export const products: Product[] = [
     name: 'Ray-Ban Classic Aviator',
     price: '$159',
     priceNum: 159,
-    image: rayBanClassicAviatorRb3025,
-    images: [rayBanClassicAviatorRb3025, rayBanClassicAviatorRb3025],
+    image: placeholder,
+    images: [placeholder],
     category: 'Accessories',
     description:
       'The Ray-Ban Classic Aviator is the most iconic style in the history of sunglasses. Features a timeless gold frame, crystal green lenses, and a teardrop shape that has defined cool for decades. 100% UV protection.',
@@ -186,8 +155,8 @@ export const products: Product[] = [
     name: 'Dyson V15 Detect Vacuum',
     price: '$749',
     priceNum: 749,
-    image: dysonV15Detect,
-    images: [dysonV15Detect, dysonV15Detect, dysonV15Detect],
+    image: placeholder,
+    images: [placeholder],
     category: 'Home',
     description:
       'Dyson V15 Detect features a laser that reveals microscopic dust invisible to the naked eye. The piezo sensor counts and sizes particles 600 times per second, adapting suction power automatically. Up to 60 minutes of run time.',
@@ -200,8 +169,8 @@ export const products: Product[] = [
     name: 'Nespresso Vertuo Next',
     price: '$199',
     priceNum: 199,
-    image: nespressoVertuoNext,
-    images: [nespressoVertuoNext],
+    image: placeholder,
+    images: [placeholder],
     category: 'Home',
     description:
       'Nespresso Vertuo Next uses Centrifusion technology to brew 5 cup sizes from espresso to alto. Simply insert a capsule and press a button for perfect coffee every time. Features a compact design ideal for small kitchens.',
@@ -214,8 +183,8 @@ export const products: Product[] = [
     name: 'Premium Yoga Mat',
     price: '$35',
     priceNum: 35,
-    image: premiumYogaMat,
-    images: [premiumYogaMat, premiumYogaMat],
+    image: placeholder,
+    images: [placeholder],
     category: 'Sports',
     description:
       'This premium 6mm yoga mat provides excellent cushioning and joint support for all types of yoga and floor exercises. Made from eco-friendly TPE material, it features a non-slip textured surface on both sides and includes a carrying strap.',
@@ -228,8 +197,8 @@ export const products: Product[] = [
     name: 'T-shirt',
     price: '$49',
     priceNum: 49,
-    image: tshirt,
-    images: [tshirt],
+    image: placeholder,
+    images: [placeholder],
     category: 'Clothing',
     description:
       'A comfortable and stylish t-shirt made from high-quality fabric. Perfect for everyday wear or layering.',
@@ -242,8 +211,8 @@ export const products: Product[] = [
     name: 'Laptop',
     price: '$999',
     priceNum: 999,
-    image: laptop,
-    images: [laptop],
+    image: placeholder,
+    images: [placeholder],
     category: 'Electronics',
     description:
       'A powerful and versatile laptop perfect for work and play. Features a high-performance processor, ample storage, and a stunning display.',
@@ -256,8 +225,8 @@ export const products: Product[] = [
     name: 'Shoes',
     price: '$79',
     priceNum: 79,
-    image: shoes,
-    images: [shoes],
+    image: placeholder,
+    images: [placeholder],
     category: 'Clothing',
     description:
       'Stylish and comfortable shoes perfect for everyday wear. Features a durable sole and breathable upper material.',

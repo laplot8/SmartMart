@@ -16,18 +16,27 @@ export interface PrintReceiptData {
   date: string;
   time: string;
   customerName?: string;
+  paymentMethod?: string;
   items: PrintReceiptItem[];
   subtotal: number;
   discounts?: PrintReceiptDiscount[];
   grandTotal: number;
-  
+
   cancelled?: boolean;
-  
+
   cancelledDate?: string;
   cancelledTime?: string;
 }
 
 import { formatPrice } from './format';
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cod: 'Cash on Delivery',
+  card: 'Card Payment',
+};
+
+export const getPaymentMethodLabel = (method?: string): string =>
+  method ? PAYMENT_METHOD_LABELS[method] || method : '—';
 
 const escapeHtml = (s: string) =>
   s
@@ -199,6 +208,7 @@ export const buildReceiptHtml = (data: PrintReceiptData): string => {
             ? `<div><strong>Customer:</strong> ${escapeHtml(data.customerName)}</div>`
             : ''
         }
+        <div><strong>Payment Method:</strong> ${escapeHtml(getPaymentMethodLabel(data.paymentMethod))}</div>
       </div>
       <hr class="rule" />
       ${itemsHtml}
@@ -230,8 +240,14 @@ export const buildReceiptData = (input: {
   date: string;
   time: string;
   customerName?: string;
+  paymentMethod?: string;
   products: Array<{ name: string; quantity: number; subtotal: number }>;
   totalBill: number;
+  // Pre-discount subtotal + the discount line(s) that got it down to
+  // totalBill (grand total) — both optional so every existing caller that
+  // only ever dealt with undiscounted orders keeps working unchanged.
+  subtotal?: number;
+  discounts?: PrintReceiptDiscount[];
   storeName?: string;
   cancelled?: boolean;
   cancelledDate?: string;
@@ -252,9 +268,10 @@ export const buildReceiptData = (input: {
     date: input.date || '—',
     time: input.time || '—',
     customerName: input.customerName,
+    paymentMethod: input.paymentMethod,
     items,
-    subtotal: input.totalBill,
-    discounts: [],
+    subtotal: input.subtotal ?? input.totalBill,
+    discounts: input.discounts ?? [],
     grandTotal: input.totalBill,
     cancelled: input.cancelled,
     cancelledDate: input.cancelledDate,

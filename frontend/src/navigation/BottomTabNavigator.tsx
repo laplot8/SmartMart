@@ -10,7 +10,7 @@ import CartScreen from '../features/cart/screens/CartScreen';
 import ProfileScreen from '../features/customer/screens/ProfileScreen';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
-type RootTabParamList = {
+export type RootTabParamList = {
   HomeTab: undefined;
   SearchTab: undefined;
   CartTab: undefined;

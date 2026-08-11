@@ -44,6 +44,10 @@ export const findUserByEmailWithPassword = async (email: string): Promise<IUser 
   return User.findOne({ email: email.toLowerCase() }).select('+password').exec();
 };
 
+export const findUserByIdWithPassword = async (id: string): Promise<IUser | null> => {
+  return User.findById(id).select('+password').exec();
+};
+
 export const findUserByResetToken = async (token: string): Promise<IUser | null> => {
   return User.findOne({
     resetPasswordToken: token,

@@ -20,11 +20,27 @@ const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
   'Cancelled': { bg: '#FDECEA', text: '#EF4444' },
   'Returned': { bg: '#F3F4F6', text: '#6B7280' },
   'Refunded': { bg: '#FDECEA', text: '#DC2626' },
+  'Open': { bg: '#FFF8E1', text: '#D68910' },
+  'Resolved': { bg: '#DCFCE7', text: '#16A34A' },
+  'Active': { bg: '#DCFCE7', text: '#16A34A' },
+  'Inactive': { bg: '#F3F4F6', text: '#6B7280' },
+  'Suspended': { bg: '#FDECEA', text: '#EF4444' },
+  'Expired': { bg: '#F3F4F6', text: '#6B7280' },
+  'Paused': { bg: '#FFF8E1', text: '#D68910' },
+  'Pending': { bg: '#FFF8E1', text: '#D68910' },
+  'Approved': { bg: '#DCFCE7', text: '#16A34A' },
+  'Rejected': { bg: '#FDECEA', text: '#EF4444' },
+  'Paid': { bg: '#DCFCE7', text: '#16A34A' },
+  'Out of Stock': { bg: '#FFF7ED', text: '#F97316' },
 };
 
 const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
-  const { colors } = useTheme();
-  const colorsMap = STATUS_COLORS[status] ?? { bg: colors.surface, text: colors.textSecondary };
+  const { colors, isDark } = useTheme();
+  const palette = STATUS_COLORS[status];
+  // In dark mode the light pastel backgrounds read as bright, out-of-place
+  // patches, so use a low-opacity tint of the accent color instead.
+  const badgeBg = palette ? (isDark ? palette.text + '26' : palette.bg) : colors.surface;
+  const badgeText = palette ? palette.text : colors.textSecondary;
 
   const sizeStyles = {
     sm: { paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xxs, fontSize: FONT_SIZE.xs },
@@ -33,8 +49,11 @@ const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
   };
 
   return (
-    <View style={[styles.badge, { backgroundColor: colorsMap.bg }, sizeStyles[size]]}>
-      <Text style={[styles.text, { color: colorsMap.text }, sizeStyles[size]]}>
+    <View style={[styles.badge, { backgroundColor: badgeBg }, sizeStyles[size]]}>
+      <Text
+        style={[styles.text, { color: badgeText }, sizeStyles[size]]}
+        numberOfLines={1}
+      >
         {status}
       </Text>
     </View>
@@ -45,7 +64,12 @@ const styles = StyleSheet.create({
   badge: {
     borderRadius: RADIUS.pill,
     alignSelf: 'flex-start',
-    overflow: 'hidden',
+    // Badges routinely sit inside equal-width flex columns (table-style
+    // rows) next to shorter siblings like "Amount"/"Date". Without this,
+    // flexbox squeezes long labels ("Order Placed") down to the column's
+    // share of the row, and the Text wraps character-by-character into a
+    // tall, unreadable pill instead of staying on one line.
+    flexShrink: 0,
   },
   text: {
     fontWeight: FONT_WEIGHT.semibold,

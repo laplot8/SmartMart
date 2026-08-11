@@ -1,51 +1,38 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { StyleSheet, Text, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../../app/theme/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useAuth } from '../../../context/AuthContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import InputField from '../../../components/inputs/InputField';
 import Button from '../../../components/buttons/Button';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
-import { useNotifications, OrderProductInfo } from '../../../context/NotificationContext';
+import { useNotifications } from '../../../context/NotificationContext';
 import { SPACING, FONT_SIZE, FONT_LINE_HEIGHT } from '../../../app/theme/design';
-import { verifyPassword, hashPassword } from '../../../utils/password';
-import { logger } from '../../../utils/logger';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ChangePassword'>;
-
-const getCurrentUserId = async () => {
-  const id = await AsyncStorage.getItem('@current_user_id');
-  return id && id !== 'guest' ? id : 'guest';
-};
 
 const ChangePasswordScreen = ({}: Props) => {
   const { colors } = useTheme();
   const { t } = useLanguage();
   const styles = createStyles();
   const { addNotification } = useNotifications();
+  const { changePassword } = useAuth();
 
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const newPasswordRef = useRef<TextInput>(null);
+  const confirmNewPasswordRef = useRef<TextInput>(null);
 
   const notifyProfileChange = (title: string, message: string) =>
-    addNotification({
-      orderType: 'system',
-      title,
-      message,
-      products: [] as OrderProductInfo[],
-      totalQuantity: 0,
-      totalBill: 0,
-      date: '',
-      time: '',
-    });
+    addNotification({ title, message, category: 'Security' });
 
   const handleChangePassword = async () => {
     if (saving) return;
@@ -56,6 +43,14 @@ const ChangePasswordScreen = ({}: Props) => {
       e.confirmNewPassword = t('validation.confirmRequired');
     setErrors(e);
     if (Object.keys(e).length > 0) return;
+    if (newPassword === oldPassword) {
+      showAlert({
+        title: t('msg.error'),
+        message: t('msg.passwordSameAsOld'),
+        variant: 'error',
+      });
+      return;
+    }
     if (newPassword !== confirmNewPassword) {
       showAlert({
         title: t('msg.error'),
@@ -64,7 +59,7 @@ const ChangePasswordScreen = ({}: Props) => {
       });
       return;
     }
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       showAlert({
         title: t('msg.error'),
         message: t('msg.passwordShort'),
@@ -74,21 +69,7 @@ const ChangePasswordScreen = ({}: Props) => {
     }
     setSaving(true);
     try {
-      const id = await getCurrentUserId();
-      const allUsersJson = await AsyncStorage.getItem('@all_users');
-      const allUsers = allUsersJson ? JSON.parse(allUsersJson) : {};
-      if (allUsers[id]) {
-        if (!verifyPassword(oldPassword, allUsers[id].password)) {
-          showAlert({
-            title: t('msg.error'),
-            message: t('msg.oldIncorrect'),
-            variant: 'error',
-          });
-          return;
-        }
-        allUsers[id].password = hashPassword(newPassword);
-        await AsyncStorage.setItem('@all_users', JSON.stringify(allUsers));
-      }
+      await changePassword(oldPassword, newPassword);
       setOldPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
@@ -101,13 +82,8 @@ const ChangePasswordScreen = ({}: Props) => {
         message: t('msg.passwordChanged'),
         variant: 'success',
       });
-    } catch (err) {
-      logger.error('ChangePasswordScreen: changePassword error', err);
-      showAlert({
-        title: t('msg.error'),
-        message: t('msg.passwordFail'),
-        variant: 'error',
-      });
+    } catch {
+      // error toast already shown by AuthContext
     } finally {
       setSaving(false);
     }
@@ -137,8 +113,13 @@ const ChangePasswordScreen = ({}: Props) => {
           placeholder={t('changePassword.oldPassword')}
           secure
           error={errors.oldPassword}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => newPasswordRef.current?.focus()}
+          required
         />
         <InputField
+          ref={newPasswordRef}
           label={t('changePassword.newPassword')}
           type="password"
           value={newPassword}
@@ -150,8 +131,13 @@ const ChangePasswordScreen = ({}: Props) => {
           placeholder={t('changePassword.newPassword')}
           secure
           error={errors.newPassword}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => confirmNewPasswordRef.current?.focus()}
+          required
         />
         <InputField
+          ref={confirmNewPasswordRef}
           label={t('changePassword.confirmPassword')}
           type="password"
           value={confirmNewPassword}
@@ -163,6 +149,9 @@ const ChangePasswordScreen = ({}: Props) => {
           placeholder={t('changePassword.confirmPassword')}
           secure
           error={errors.confirmNewPassword}
+          returnKeyType="done"
+          onSubmitEditing={handleChangePassword}
+          required
         />
 
         <Button

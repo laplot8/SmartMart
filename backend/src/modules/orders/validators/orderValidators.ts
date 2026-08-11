@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 const addressSchema = z.object({
+  fullName: z.string().min(1, 'Full name is required').max(150),
+  phone: z.string().min(1, 'Phone number is required').max(30),
   line1: z.string().min(1, 'Address line1 is required').max(255),
   line2: z.string().max(255).optional(),
   city: z.string().min(1, 'City is required').max(100),
@@ -18,8 +20,23 @@ export const createOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1, 'At least one item is required'),
   shippingAddress: addressSchema,
   paymentMethod: z.string().min(1, 'Payment method is required').max(50),
+  couponCode: z.string().max(30).optional(),
+});
+
+export const validateCouponSchema = z.object({
+  code: z.string().min(1, 'Coupon code is required').max(30),
+  subtotal: z.number().positive('A valid order subtotal is required'),
 });
 
 export const requestRefundSchema = z.object({
-  reason: z.string().max(1000).optional(),
+  category: z.enum([
+    'damaged',
+    'wrong_item',
+    'not_as_described',
+    'missing_parts',
+    'quality',
+    'late_delivery',
+    'other',
+  ]),
+  reason: z.string().min(1).max(1000),
 });

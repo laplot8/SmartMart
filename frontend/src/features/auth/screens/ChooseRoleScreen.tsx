@@ -70,7 +70,7 @@ const ChooseRoleScreen = ({ navigation }: Props) => {
               Seller
             </Text>
             <Text style={[styles.roleDesc, { color: colors.textSecondary }]}>
-              List products, manage inventory, and grow your business
+              Apply to sell — list products, manage inventory, and grow your business (subject to a quick review)
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />

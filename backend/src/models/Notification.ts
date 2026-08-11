@@ -1,7 +1,7 @@
 import mongoose, { Schema, Model } from 'mongoose';
 import { IBaseDocument } from './baseModel';
 
-export type NotificationType = 'order' | 'refund' | 'seller' | 'system' | 'promotion' | 'shipping';
+export type NotificationType = 'order' | 'refund' | 'seller' | 'system' | 'promotion' | 'shipping' | 'withdrawal' | 'suspension' | 'report';
 export type NotificationTarget = 'user' | 'seller' | 'admin';
 export type NotificationStatus = 'unread' | 'read' | 'archived';
 
@@ -27,7 +27,7 @@ const NotificationSchema = new Schema<INotification, INotificationModel>(
     body: { type: String, required: true, trim: true },
     type: {
       type: String,
-      enum: ['order', 'refund', 'seller', 'system', 'promotion', 'shipping'],
+      enum: ['order', 'refund', 'seller', 'system', 'promotion', 'shipping', 'withdrawal', 'suspension', 'report'],
       required: true,
     },
     target: {

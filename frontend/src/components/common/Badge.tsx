@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../app/theme/design';
 
 export type BadgeVariant = 'default' | 'success' | 'danger' | 'warning' | 'info' | 'outline';
@@ -12,13 +13,14 @@ interface BadgeProps {
   dot?: boolean;
 }
 
-const VARIANT_MAP: Record<BadgeVariant, { bg: string; text: string; border: string }> = {
-  default: { bg: '#F3F4F6', text: '#374151', border: '#D1D5DB' },
+// Light-mode pastel bg + solid accent text, per semantic variant. Dark mode
+// reuses the same accent text color with a low-opacity tint for the bg
+// instead of the pastel (see getVariantColors below).
+const SEMANTIC_VARIANT_MAP: Partial<Record<BadgeVariant, { bg: string; text: string; border: string }>> = {
   success: { bg: '#DCFCE7', text: '#16A34A', border: '#BBF7D0' },
   danger: { bg: '#FDECEA', text: '#DC2626', border: '#FECACA' },
   warning: { bg: '#FFF8E1', text: '#D68910', border: '#FFF3C4' },
   info: { bg: '#EAF1FE', text: '#2563EB', border: '#BFDBFE' },
-  outline: { bg: 'transparent', text: '#6B7280', border: '#D1D5DB' },
 };
 
 const SIZE_MAP: Record<BadgeSize, { paddingH: number; paddingV: number; fontSize: number; dotSize: number }> = {
@@ -28,7 +30,13 @@ const SIZE_MAP: Record<BadgeSize, { paddingH: number; paddingV: number; fontSize
 };
 
 const Badge = ({ label, variant = 'default', size = 'md', dot = false }: BadgeProps) => {
-  const v = VARIANT_MAP[variant] ?? VARIANT_MAP.default;
+  const { colors, isDark } = useTheme();
+  const semantic = SEMANTIC_VARIANT_MAP[variant];
+  const v = semantic
+    ? { bg: isDark ? semantic.text + '26' : semantic.bg, text: semantic.text, border: isDark ? semantic.text + '55' : semantic.border }
+    : variant === 'outline'
+      ? { bg: 'transparent', text: colors.textSecondary, border: colors.border }
+      : { bg: colors.surface, text: colors.textSecondary, border: colors.border };
   const s = SIZE_MAP[size];
 
   return (

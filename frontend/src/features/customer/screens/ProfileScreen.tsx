@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,9 +6,7 @@ import {
   StyleSheet,
   ScrollView,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -22,92 +20,24 @@ import {
   FONT_WEIGHT,
   shadow,
 } from '../../../app/theme/design';
-import { loadProfilePhoto } from '../../../utils/profilePhoto';
-import { showAlert } from '../../../components/dialogs/CustomAlert';
 import ProfileHeader from '../../../components/cards/ProfileHeader';
 import ProfileSection from '../../../components/cards/ProfileSection';
 import Button from '../../../components/buttons/Button';
-import { logger } from '../../../utils/logger';
 
 const ProfileScreen = ({ navigation }: any) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const { setCurrentUser, user: authUser } = useAuth();
+  const { user: authUser, isAuthenticated, ready, refreshProfile } = useAuth();
   const { t } = useLanguage();
-  const [userData, setUserData] = useState<any>(null);
-  const [isGuest, setIsGuest] = useState(true);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [initializing, setInitializing] = useState(true);
-  const [logoutLoading, setLogoutLoading] = useState(false);
 
-  const checkLoginStatus = useCallback(async () => {
-    try {
-      const currentUserId = await AsyncStorage.getItem('@current_user_id');
-      if (currentUserId && currentUserId !== 'guest') {
-        const allUsersJson = await AsyncStorage.getItem('@all_users');
-        if (allUsersJson) {
-          const allUsers = JSON.parse(allUsersJson);
-          const user = allUsers[currentUserId];
-          if (user) {
-            setUserData(user);
-            setIsGuest(false);
-            loadProfilePhoto(currentUserId).then(setPhoto);
-            return;
-          }
-        }
-      }
-      const user = await AsyncStorage.getItem('user');
-      if (user) {
-        const parsed = JSON.parse(user);
-        setUserData(parsed);
-        setIsGuest(false);
-        loadProfilePhoto(parsed.id || 'guest').then(setPhoto);
-      } else {
-        setIsGuest(true);
-        setUserData(null);
-      }
-    } catch (error) {
-      logger.log('Error fetching user', error);
-    } finally {
-      setInitializing(false);
-    }
-  }, []);
+  const isGuest = !isAuthenticated || !authUser;
+  const userData = authUser
+    ? { name: `${authUser.firstName} ${authUser.lastName}`.trim(), email: authUser.email }
+    : null;
 
-  useFocusEffect(
-    useCallback(() => {
-      checkLoginStatus();
-    }, [checkLoginStatus]),
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(() => refreshProfile(), [refreshProfile]),
   );
-
-  const { refreshing, onRefresh } = useRefresh(checkLoginStatus);
-
-  const handleLogout = async () => {
-    if (logoutLoading) return;
-    setLogoutLoading(true);
-    try {
-      await AsyncStorage.removeItem('user');
-      await setCurrentUser(null);
-      setIsGuest(true);
-      setUserData(null);
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Login' }],
-      });
-    } finally {
-      setLogoutLoading(false);
-    }
-  };
-
-  const confirmLogout = () => {
-    showAlert({
-      title: 'Logout',
-      message: 'Are you sure you want to log out of your account?',
-      actions: [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Logout', style: 'destructive', onPress: handleLogout },
-      ],
-    });
-  };
 
   const goToLogin = () =>
     navigation.navigate('Login', { from: 'Profile' });
@@ -135,7 +65,7 @@ const ProfileScreen = ({ navigation }: any) => {
     },
   ];
 
-  if (initializing) {
+  if (!ready) {
     return (
       <View
         style={[
@@ -155,7 +85,7 @@ const ProfileScreen = ({ navigation }: any) => {
         isGuest={isGuest}
         name={userData?.name}
         email={userData?.email}
-        photo={photo}
+        photo={authUser?.avatar ?? null}
         onEditPress={() => navigation.navigate('EditProfile')}
       />
 
@@ -239,31 +169,38 @@ const ProfileScreen = ({ navigation }: any) => {
           </>
         ) : (
           <>
-            {(authUser?.role === 'seller' || authUser?.role === 'admin') && (
-              <ProfileSection
-                title="Dashboard"
-                items={[
-                  ...(authUser?.role === 'seller'
-                    ? [
-                        {
-                          icon: 'storefront-outline',
-                          label: 'Seller Dashboard',
-                          onPress: () => navigation.navigate('Seller'),
-                        },
-                      ]
-                    : []),
-                  ...(authUser?.role === 'admin'
-                    ? [
-                        {
-                          icon: 'shield-checkmark-outline',
-                          label: 'Admin Dashboard',
-                          onPress: () => navigation.navigate('Admin'),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            )}
+            <ProfileSection
+              title="Dashboard"
+              items={[
+                ...(authUser?.role === 'seller'
+                  ? [
+                      {
+                        icon: 'storefront-outline',
+                        label: 'Seller Dashboard',
+                        onPress: () => navigation.navigate('Seller'),
+                      },
+                    ]
+                  : []),
+                ...(authUser?.role === 'admin'
+                  ? [
+                      {
+                        icon: 'shield-checkmark-outline',
+                        label: 'Admin Dashboard',
+                        onPress: () => navigation.navigate('Admin'),
+                      },
+                    ]
+                  : []),
+                ...(authUser?.role === 'customer'
+                  ? [
+                      {
+                        icon: 'storefront-outline',
+                        label: 'Become a Seller',
+                        onPress: () => navigation.navigate('SellerApplication'),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
 
             <ProfileSection
               title={t('profile.account')}
@@ -272,6 +209,21 @@ const ProfileScreen = ({ navigation }: any) => {
                   icon: 'cube-outline',
                   label: t('profile.myOrders'),
                   onPress: () => navigation.navigate('MyOrders'),
+                },
+                {
+                  icon: 'flag-outline',
+                  label: t('profile.myReports'),
+                  onPress: () => navigation.navigate('MyReports'),
+                },
+                {
+                  icon: 'star-outline',
+                  label: t('profile.myReviews'),
+                  onPress: () => navigation.navigate('MyReviews'),
+                },
+                {
+                  icon: 'heart-outline',
+                  label: t('profile.wishlist'),
+                  onPress: () => navigation.navigate('Wishlist'),
                 },
                 {
                   icon: 'location-outline',
@@ -313,14 +265,7 @@ const ProfileScreen = ({ navigation }: any) => {
               ]}
             />
 
-            <Button
-              title={t('profile.logout')}
-              variant="danger-outline"
-              onPress={confirmLogout}
-              loading={logoutLoading}
-              disabled={logoutLoading}
-              style={styles.logoutBtn}
-            />
+            <View style={styles.bottomSpacer} />
           </>
         )}
       </ScrollView>
@@ -342,7 +287,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     profileBody: {
-      flex: 1,
+      flexGrow: 1,
       paddingHorizontal: SPACING.screen,
       paddingTop: SPACING.xxs,
     },
@@ -405,18 +350,8 @@ const createStyles = (colors: ThemeColors) =>
     guestCta: {
       marginTop: SPACING.xs,
     },
-    logoutBtn: {
-      width: '100%',
-      paddingVertical: SPACING.lg,
-      borderRadius: RADIUS.md,
-      alignItems: 'center',
-      borderWidth: 1.5,
-      marginTop: SPACING.xl,
-      marginBottom: SPACING.xl,
-    },
-    logoutText: {
-      fontSize: FONT_SIZE.lg,
-      fontWeight: FONT_WEIGHT.bold,
+    bottomSpacer: {
+      height: SPACING.xl,
     },
   });
 

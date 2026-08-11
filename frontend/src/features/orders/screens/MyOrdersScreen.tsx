@@ -1,9 +1,10 @@
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
@@ -50,13 +51,43 @@ interface Order {
   status: string;
   date: string;
   time: string;
+  paymentMethod?: string;
   cancelledDate?: string;
   cancelledTime?: string;
+  // Pre-discount subtotal + the coupon that was applied, if any — absent
+  // for guest/local orders (coupons require a real account) and for any
+  // order placed before these fields existed.
+  subtotal?: number;
+  discount?: number;
+  couponCode?: string;
 }
+
+// Single source of truth for turning an Order into receipt data — used by
+// both the on-screen preview and the share/print/save actions below, so a
+// field either shows up in both or neither instead of the two silently
+// drifting apart (e.g. a coupon discount that was fixed in one call site
+// but not the other).
+const receiptDataFor = (order: Order) =>
+  buildReceiptData({
+    orderId: order.id,
+    date: order.date,
+    time: order.time,
+    paymentMethod: order.paymentMethod,
+    products: order.products,
+    totalBill: order.totalBill,
+    subtotal: order.subtotal,
+    discounts:
+      order.discount && order.discount > 0
+        ? [{ label: order.couponCode ? `Coupon ${order.couponCode}` : 'Discount', amount: order.discount }]
+        : undefined,
+    cancelled: order.status === 'Cancelled',
+    cancelledDate: order.cancelledDate,
+    cancelledTime: order.cancelledTime,
+  });
 
 type Filter = 'all' | 'active' | 'completed' | 'cancelled';
 
-const MyOrdersScreen = ({}: NativeStackScreenProps<
+const MyOrdersScreen = ({ navigation, route }: NativeStackScreenProps<
   RootStackParamList,
   'MyOrders'
 >) => {
@@ -65,12 +96,13 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
   const { isAuthenticated, currentUserId } = useAuth();
   const styles = createStyles(colors);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [receivedLoading, setReceivedLoading] = useState(false);
   const receiptRef = useRef<ReceiptCaptureHandle>(null);
+  const openedFromParamRef = useRef(false);
 
   const isCancellable = (status: string) =>
     status === 'Order Placed' ||
@@ -92,6 +124,10 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
             status: displayStatus(m.status),
             date: m.date,
             time: m.time,
+            paymentMethod: m.raw.paymentMethod,
+            subtotal: m.raw.subtotal,
+            discount: m.raw.discount,
+            couponCode: m.raw.couponCode,
           };
         });
         setOrders(mapped);
@@ -113,6 +149,19 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
       loadOrders();
     }, [loadOrders]),
   );
+
+  // Deep-linked from a notification's "View Order" action — open that
+  // order's detail sheet once its data has loaded, then stop watching so
+  // closing the sheet doesn't immediately reopen it.
+  useEffect(() => {
+    const targetId = route.params?.orderId;
+    if (!targetId || openedFromParamRef.current) return;
+    const match = orders.find(o => o.id === targetId);
+    if (match) {
+      setSelectedOrder(match);
+      openedFromParamRef.current = true;
+    }
+  }, [orders, route.params?.orderId]);
 
   const { refreshing, onRefresh } = useRefresh(loadOrders);
 
@@ -190,52 +239,56 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
           onPress: async () => {
             setCancelLoading(true);
             try {
+              if (isAuthenticated && currentUserId && currentUserId !== 'guest') {
+                await orderApi.cancel(order.id);
+                await loadOrders();
+                const refreshed = orders.find(o => o.id === order.id);
+                setSelectedOrder(refreshed ? { ...refreshed, status: 'Cancelled' } : null);
+                showToast.success('Order cancelled. Stock has been updated.');
+                return;
+              }
+
               const userId = currentUserId || 'guest';
               const now = new Date();
-            const cancelDate = now.toLocaleDateString('en-US', {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            });
-            const cancelTime = now.toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              hour12: true,
-            });
+              const cancelDate = now.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              });
+              const cancelTime = now.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true,
+              });
 
-            const updatedOrders = orders.map(o =>
-              o.id === order.id
-                ? {
-                    ...o,
-                    status: 'Cancelled',
-                    cancelledDate: cancelDate,
-                    cancelledTime: cancelTime,
-                  }
-                : o,
-            );
-            await AsyncStorage.setItem(
-              `@orders_${userId}`,
-              JSON.stringify(updatedOrders),
-            );
-            setOrders(updatedOrders);
+              const updatedOrders = orders.map(o =>
+                o.id === order.id
+                  ? {
+                      ...o,
+                      status: 'Cancelled',
+                      cancelledDate: cancelDate,
+                      cancelledTime: cancelTime,
+                    }
+                  : o,
+              );
+              await AsyncStorage.setItem(
+                `@orders_${userId}`,
+                JSON.stringify(updatedOrders),
+              );
+              setOrders(updatedOrders);
 
-            const updated = updatedOrders.find(o => o.id === order.id);
-            if (updated) setSelectedOrder(updated);
+              const updated = updatedOrders.find(o => o.id === order.id);
+              if (updated) setSelectedOrder(updated);
 
-            await restoreStockForOrder(order.products);
+              await restoreStockForOrder(order.products);
 
-            addNotification({
-              orderType: 'system',
-              title: `Order #${order.id.slice(-6)} Cancelled`,
-              message: `Your order placed on ${order.date} at ${order.time} has been CANCELLED on ${cancelDate} at ${cancelTime}. No payment was charged and the items have been returned to stock.`,
-              products: order.products,
-              totalQuantity: order.totalQuantity,
-              totalBill: order.totalBill,
-              date: '',
-              time: '',
-            });
+              addNotification({
+                title: `Order #${order.id.slice(-6)} Cancelled`,
+                message: `Your order placed on ${order.date} at ${order.time} has been CANCELLED on ${cancelDate} at ${cancelTime}. No payment was charged and the items have been returned to stock.`,
+                category: 'Cancelled',
+              });
 
-            showToast.success('Order cancelled. Stock has been updated.');
+              showToast.success('Order cancelled. Stock has been updated.');
             } finally {
               setCancelLoading(false);
             }
@@ -274,22 +327,34 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
     if (receivedLoading) return;
     setReceivedLoading(true);
     try {
+      if (isAuthenticated && currentUserId && currentUserId !== 'guest') {
+        await orderApi.markReceived(order.id);
+        await loadOrders();
+        setSelectedOrder(prev => (prev && prev.id === order.id ? { ...prev, status: 'Received' } : prev));
+        showAlert({
+          title: 'Thank You!',
+          message: 'We are glad you received your order.',
+          variant: 'success',
+        });
+        return;
+      }
+
       const userId = currentUserId || 'guest';
-    const updatedOrders = orders.map(o =>
-      o.id === order.id ? { ...o, status: 'Received' } : o,
-    );
-    await AsyncStorage.setItem(
-      `@orders_${userId}`,
-      JSON.stringify(updatedOrders),
-    );
-    setOrders(updatedOrders);
-    const updated = updatedOrders.find(o => o.id === order.id);
-    if (updated) setSelectedOrder(updated);
-    showAlert({
-      title: 'Thank You!',
-      message: 'We are glad you received your order.',
-      variant: 'success',
-    });
+      const updatedOrders = orders.map(o =>
+        o.id === order.id ? { ...o, status: 'Received' } : o,
+      );
+      await AsyncStorage.setItem(
+        `@orders_${userId}`,
+        JSON.stringify(updatedOrders),
+      );
+      setOrders(updatedOrders);
+      const updated = updatedOrders.find(o => o.id === order.id);
+      if (updated) setSelectedOrder(updated);
+      showAlert({
+        title: 'Thank You!',
+        message: 'We are glad you received your order.',
+        variant: 'success',
+      });
     } finally {
       setReceivedLoading(false);
     }
@@ -371,7 +436,11 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
         </Text>
       </View>
 
-      {orders.length === 0 ? (
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : orders.length === 0 ? (
         <EmptyState icon="receipt-outline" title="No orders yet" />
       ) : filteredOrders.length === 0 ? (
         <EmptyState title="No orders in this filter" />
@@ -397,11 +466,13 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
         onClose={() => setSelectedOrder(null)}
         title="Order Details"
         right={
-          <TouchableOpacity
-            onPress={() => selectedOrder && handleDeleteOrder(selectedOrder.id)}
-          >
-            <Ionicons name="trash-outline" size={24} color={SEMANTIC.danger} />
-          </TouchableOpacity>
+          !isAuthenticated || !currentUserId || currentUserId === 'guest' ? (
+            <TouchableOpacity
+              onPress={() => selectedOrder && handleDeleteOrder(selectedOrder.id)}
+            >
+              <Ionicons name="trash-outline" size={24} color={SEMANTIC.danger} />
+            </TouchableOpacity>
+          ) : undefined
         }
       >
         {selectedOrder && (
@@ -429,32 +500,29 @@ const MyOrdersScreen = ({}: NativeStackScreenProps<
 
             <ReceiptCapture
               ref={receiptRef}
-              data={buildReceiptData({
-                orderId: selectedOrder.id,
-                date: selectedOrder.date,
-                time: selectedOrder.time,
-                products: selectedOrder.products,
-                totalBill: selectedOrder.totalBill,
-                cancelled: selectedOrder.status === 'Cancelled',
-                cancelledDate: selectedOrder.cancelledDate,
-                cancelledTime: selectedOrder.cancelledTime,
-              })}
+              data={receiptDataFor(selectedOrder)}
             />
 
             <ReceiptActions
               label="Receipt"
               captureRef={receiptRef}
-              data={buildReceiptData({
-                orderId: selectedOrder.id,
-                date: selectedOrder.date,
-                time: selectedOrder.time,
-                products: selectedOrder.products,
-                totalBill: selectedOrder.totalBill,
-                cancelled: selectedOrder.status === 'Cancelled',
-                cancelledDate: selectedOrder.cancelledDate,
-                cancelledTime: selectedOrder.cancelledTime,
-              })}
+              data={receiptDataFor(selectedOrder)}
             />
+
+            {selectedOrder.status !== 'Cancelled' && (
+              <Button
+                title="Track Order"
+                variant="outline"
+                leftIcon={
+                  <Ionicons name="location-outline" size={20} color={colors.primary} />
+                }
+                onPress={() => {
+                  setSelectedOrder(null);
+                  navigation.navigate('OrderTracking', { orderId: selectedOrder.id });
+                }}
+                style={styles.trackButtonSpacing}
+              />
+            )}
 
             {isCancellable(selectedOrder.status) && (
               <Button
@@ -518,6 +586,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     list: {
     flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   listContent: {
     paddingHorizontal: SPACING.screen,
@@ -609,6 +682,9 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: SPACING.xs,
       textAlign: 'center',
       fontWeight: FONT_WEIGHT.semibold as any,
+    },
+    trackButtonSpacing: {
+      marginBottom: SPACING.md,
     },
   });
 

@@ -1,11 +1,18 @@
 import { Router } from 'express';
 import { authLimiter } from '../../../middlewares/rateLimiter';
 import { validate } from '../../../middlewares/validate';
+import { authenticate } from '../../../middlewares/authenticate';
+import upload from '../../../config/multer';
 import {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  changePasswordSchema,
+  updateProfileSchema,
+  addressSchema,
+  updateAddressSchema,
+  sellerApplicationSchema,
 } from '../validators/authValidators';
 import {
   register,
@@ -17,6 +24,19 @@ import {
   sendResetOtp,
   resetWithOtp,
   resetPassword,
+  changePassword,
+  submitSellerApplication,
+  getSellerApplicationStatus,
+  deleteAccount,
+  getProfile,
+  updateProfile,
+  uploadAvatar,
+  logout,
+  getAddresses,
+  addAddress,
+  updateAddress,
+  deleteAddress,
+  setDefaultAddress,
 } from '../controllers/authController';
 
 const router = Router();
@@ -30,5 +50,18 @@ router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), for
 router.post('/send-reset-otp', authLimiter, sendResetOtp);
 router.post('/reset-with-otp', validate(resetPasswordSchema), resetWithOtp);
 router.post('/reset-password', resetPassword);
+router.post('/change-password', authenticate, validate(changePasswordSchema), changePassword);
+router.post('/logout', authenticate, logout);
+router.post('/seller-application', authenticate, validate(sellerApplicationSchema), submitSellerApplication);
+router.get('/seller-application', authenticate, getSellerApplicationStatus);
+router.delete('/account', authenticate, deleteAccount);
+router.get('/profile', authenticate, getProfile);
+router.put('/profile', authenticate, validate(updateProfileSchema), updateProfile);
+router.post('/avatar', authenticate, upload.single('avatar'), uploadAvatar);
+router.get('/addresses', authenticate, getAddresses);
+router.post('/addresses', authenticate, validate(addressSchema), addAddress);
+router.put('/addresses/:addressId', authenticate, validate(updateAddressSchema), updateAddress);
+router.delete('/addresses/:addressId', authenticate, deleteAddress);
+router.patch('/addresses/:addressId/default', authenticate, setDefaultAddress);
 
 export default router;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../../app/theme/design';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -23,9 +23,13 @@ const ErrorState = ({
   action,
 }: ErrorStateProps) => {
   const { colors } = useTheme();
+  // Same reasoning as EmptyState: this is almost always rendered inside a
+  // ScrollView/FlatList (content-sized, not screen-sized), so `flex: 1`
+  // has no real height to center within on its own.
+  const { height } = useWindowDimensions();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { minHeight: height * 0.6 }]}>
       <Ionicons name={icon} size={48} color={SEMANTIC.danger} />
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>

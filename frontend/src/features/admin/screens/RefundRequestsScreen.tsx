@@ -6,7 +6,11 @@ import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import StatusBadge from '../../../components/common/StatusBadge';
+import EmptyState from '../../../components/common/EmptyState';
+import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
 import { adminApi, AdminRefundData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
@@ -15,12 +19,15 @@ import { formatPrice } from '../../../utils/format';
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'RefundRequests'>;
 
-const STATUS_BADGE_MAP: Record<string, string> = { pending: 'Processing', approved: 'Delivered', rejected: 'Cancelled' };
+const STATUS_BADGE_MAP: Record<string, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
 
-const ItemSpacer = () => <View style={itemSpacerStyles.spacer} />;
+const RowSeparator = () => {
+  const { colors } = useTheme();
+  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
+};
 
-const itemSpacerStyles = StyleSheet.create({
-  spacer: { height: SPACING.sm },
+const rowSeparatorStyles = StyleSheet.create({
+  separator: { height: 1, marginVertical: SPACING.xxs },
 });
 
 const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
@@ -29,6 +36,8 @@ const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
   const [refunds, setRefunds] = useState<AdminRefundData[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [selected, setSelected] = useState<AdminRefundData | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const fetchRefunds = useCallback(async () => {
     try {
@@ -45,53 +54,83 @@ const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
     fetchRefunds();
   }, [fetchRefunds]);
 
-  const handleApprove = async (id: string) => {
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchRefunds();
+    }, [fetchRefunds]),
+  );
+
+  // Keep the open modal's data in sync with the freshly-refetched list
+  // (e.g. right after approve/reject) instead of showing stale content.
+  useEffect(() => {
+    if (!selected) return;
+    const updated = refunds.find((r) => r._id === selected._id);
+    if (updated) setSelected(updated);
+  }, [refunds, selected]);
+
+  const closeModal = () => setSelected(null);
+
+  const handleApprove = async () => {
+    if (!selected) return;
+    setBusy(true);
     try {
-      await adminApi.updateRefundRequest(id, 'approve');
+      await adminApi.updateRefundRequest(selected._id, 'approve');
       showToast.success('Refund approved');
+      closeModal();
       fetchRefunds();
-    } catch { showToast.error('Failed to approve refund'); }
+    } catch {
+      showToast.error('Failed to approve refund');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleReject = async (id: string) => {
+  const handleReject = async () => {
+    if (!selected) return;
+    setBusy(true);
     try {
-      await adminApi.updateRefundRequest(id, 'reject');
+      await adminApi.updateRefundRequest(selected._id, 'reject');
       showToast.success('Refund rejected');
+      closeModal();
       fetchRefunds();
-    } catch { showToast.error('Failed to reject refund'); }
+    } catch {
+      showToast.error('Failed to reject refund');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const renderItem = ({ item }: { item: AdminRefundData }) => (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={styles.cardHeader}>
-        <View>
-          <Text style={[styles.refundId, { color: colors.text }]}>Refund {item._id.slice(-4)}</Text>
-          <Text style={[styles.customerName, { color: colors.text }]}>{item.customerName}</Text>
-        </View>
-        <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} />
+  const renderRow = ({ item }: { item: AdminRefundData }) => (
+    <TouchableOpacity
+      style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={() => setSelected(item)}
+      activeOpacity={0.7}
+    >
+      <View style={styles.rowLeft}>
+        <Text style={[styles.refundId, { color: colors.text }]} numberOfLines={1}>Refund {item._id.slice(-4)}</Text>
+        <Text style={[styles.customerName, { color: colors.textSecondary }]} numberOfLines={1}>{item.customerName}</Text>
+        <Text style={[styles.categoryText, { color: colors.textSecondary }]} numberOfLines={1}>{item.categoryLabel}</Text>
       </View>
-      <View style={styles.cardBody}>
-        <Text style={[styles.detail, { color: colors.textSecondary }]}>Order: {item.orderId}</Text>
-        <Text style={[styles.detail, { color: colors.textSecondary }]}>Reason: {item.reason}</Text>
-        <Text style={[styles.amount, { color: colors.primary }]}>Amount: {formatPrice(item.amount)}</Text>
+      <View style={styles.rowRight}>
+        <Text style={[styles.amount, { color: colors.primary }]}>{formatPrice(item.amount)}</Text>
+        <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} size="sm" />
       </View>
-      {item.status === 'pending' && (
-        <View style={styles.actions}>
-          <Button title="Approve" onPress={() => handleApprove(item._id)} variant="primary" />
-          <Button title="Reject" onPress={() => handleReject(item._id)} variant="secondary" />
-        </View>
-      )}
-    </View>
+    </TouchableOpacity>
   );
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Refund Requests" />
-      <ModalScrollView contentContainerStyle={styles.content}>
+      <ModalScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <View style={styles.filterRow}>
           {(['all', 'pending', 'approved', 'rejected'] as const).map(f => (
             <TouchableOpacity key={f} onPress={() => setFilter(f)} activeOpacity={0.5}>
-              <Text style={[styles.filterBtn, { color: filter === f ? colors.primary : colors.textSecondary }, filter === f && { fontWeight: FONT_WEIGHT.bold }]}>
+              <Text style={[styles.filterBtn, { color: filter === f ? colors.primary : colors.textSecondary, borderColor: colors.border }, filter === f && { fontWeight: FONT_WEIGHT.bold, borderColor: colors.primary }]}>
                 {f.charAt(0).toUpperCase() + f.slice(1)}
               </Text>
             </TouchableOpacity>
@@ -100,10 +139,45 @@ const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
 
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        ) : refunds.length === 0 ? (
+          <EmptyState icon="cash-outline" title="No refund requests" />
         ) : (
-          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={ItemSpacer} />
+          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
         )}
       </ModalScrollView>
+
+      <ModalSheet visible={!!selected} onClose={closeModal} title="Refund Details">
+        {selected && (
+          <ModalScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.modalTopRow}>
+              <Text style={[styles.modalRefundId, { color: colors.text }]}>Refund {selected._id.slice(-4)}</Text>
+              <StatusBadge status={STATUS_BADGE_MAP[selected.status] ?? selected.status} />
+            </View>
+            <Text style={[styles.modalDetail, { color: colors.textSecondary }]}>{selected.customerName}</Text>
+            <Text style={[styles.modalDetail, { color: colors.textSecondary }]}>Order: {selected.orderId}</Text>
+            <Text style={[styles.modalDetail, { color: colors.textSecondary }]}>
+              Requested {new Date(selected.createdAt).toLocaleDateString()}
+            </Text>
+            <Text style={[styles.modalAmount, { color: colors.primary }]}>{formatPrice(selected.amount)}</Text>
+
+            <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Category</Text>
+              <Text style={[styles.infoValue, { color: colors.text }]}>{selected.categoryLabel}</Text>
+            </View>
+            <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Additional Details</Text>
+              <Text style={[styles.infoValue, { color: colors.text }]}>{selected.reason}</Text>
+            </View>
+
+            {selected.status === 'pending' && (
+              <View style={styles.modalActions}>
+                <Button title="Approve" onPress={handleApprove} variant="primary" loading={busy} disabled={busy} style={styles.modalActionBtn} />
+                <Button title="Reject" onPress={handleReject} variant="secondary" disabled={busy} style={styles.modalActionBtn} />
+              </View>
+            )}
+          </ModalScrollView>
+        )}
+      </ModalSheet>
     </SafeAreaView>
   );
 };
@@ -113,15 +187,25 @@ const createStyles = (colors: ThemeColors) =>
     container: { flex: 1 },
     content: { padding: SPACING.screen },
     filterRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
-    filterBtn: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-    card: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.sm, ...shadow(1) },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.sm },
+    filterBtn: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill, backgroundColor: colors.card, borderWidth: 1 },
+    row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.xs, gap: SPACING.sm, ...shadow(1) },
+    rowLeft: { flex: 1 },
+    rowRight: { alignItems: 'flex-end', gap: SPACING.xs },
     refundId: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
     customerName: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs },
-    cardBody: { marginBottom: SPACING.sm },
-    detail: { fontSize: FONT_SIZE.md, marginBottom: SPACING.xs },
+    categoryText: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     amount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
-    actions: { flexDirection: 'row', gap: SPACING.sm },
+    separator: { height: 1, marginVertical: SPACING.xxs },
+    modalContent: { padding: SPACING.screen, paddingTop: 0 },
+    modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    modalRefundId: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },
+    modalDetail: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs },
+    modalAmount: { fontSize: FONT_SIZE['2xl'], fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.sm },
+    infoCard: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.md, marginTop: SPACING.md },
+    infoLabel: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold, textTransform: 'uppercase', letterSpacing: 0.5 },
+    infoValue: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs, lineHeight: 20 },
+    modalActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xl },
+    modalActionBtn: { flex: 1 },
   });
 
 export default RefundRequestsScreen;

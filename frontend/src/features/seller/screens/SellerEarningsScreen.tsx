@@ -6,14 +6,17 @@ import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
+import Button from '../../../components/buttons/Button';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { sellerApi, SellerEarningItem } from '../../../features/seller/api/sellerApi';
 import { formatPrice } from '../../../utils/format';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerEarnings'>;
 
-const SellerEarningsScreen = ({ navigation: _navigation }: Props) => {
+const SellerEarningsScreen = ({ navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [filter, setFilter] = useState<'all' | 'paid' | 'pending' | 'withdrawn'>('all');
@@ -37,10 +40,22 @@ const SellerEarningsScreen = ({ navigation: _navigation }: Props) => {
     fetchEarnings();
   }, [fetchEarnings]);
 
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchEarnings();
+    }, [fetchEarnings]),
+  );
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Earnings" />
-      <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ModalScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <View style={styles.statsRow}>
           <View style={[styles.miniStatCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.miniStatLabel, { color: colors.textSecondary }]}>Total Paid</Text>
@@ -54,6 +69,20 @@ const SellerEarningsScreen = ({ navigation: _navigation }: Props) => {
             <Text style={[styles.miniStatLabel, { color: colors.textSecondary }]}>Withdrawn</Text>
             <Text style={[styles.miniStatValue, { color: colors.primary }]}>{formatPrice(summary.totalWithdrawn)}</Text>
           </View>
+        </View>
+
+        <View style={styles.withdrawRow}>
+          <View>
+            <Text style={[styles.availableLabel, { color: colors.textSecondary }]}>Available Balance</Text>
+            <Text style={[styles.availableValue, { color: colors.text }]}>{formatPrice(summary.availableBalance)}</Text>
+          </View>
+          <Button
+            title="Withdraw"
+            onPress={() => navigation.navigate('Withdraw')}
+            disabled={summary.availableBalance <= 0}
+            style={styles.withdrawBtn}
+            fullWidth={false}
+          />
         </View>
 
         <FlatList
@@ -100,6 +129,10 @@ const createStyles = (_colors: ThemeColors) =>
     miniStatCard: { flex: 1, borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.md, alignItems: 'center' },
     miniStatLabel: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.medium },
     miniStatValue: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.xs },
+    withdrawRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
+    availableLabel: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.medium },
+    availableValue: { fontSize: FONT_SIZE['2xl'], fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.xxs },
+    withdrawBtn: { paddingHorizontal: SPACING.xl },
     filterRow: { gap: SPACING.sm, paddingBottom: SPACING.sm },
     filterChip: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill, borderWidth: 1 },
     filterChipText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },

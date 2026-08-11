@@ -34,3 +34,23 @@ export const getProductReviews = async (
     next(error);
   }
 };
+
+export const getMyReviews = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await reviewService.getMyReviews(
+      req.user.userId,
+      req.query as unknown as { page?: string; limit?: string },
+    );
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};

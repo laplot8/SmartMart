@@ -173,11 +173,10 @@ describe('AuthContext', () => {
   });
 
   describe('register', () => {
-    it('successfully registers, stores auth data and sets user', async () => {
+    it('successfully registers but does not establish a session (OTP verification required first)', async () => {
       const user = makeUser({ id: 'user456', email: 'new@example.com', firstName: 'Jane', lastName: 'Smith', isEmailVerified: false });
       const authResponse = makeAuthResponse(user);
       mockAuthApi.register.mockResolvedValue(authResponse);
-      mockStoreAuthData.mockResolvedValue(undefined);
 
       await setup();
 
@@ -200,9 +199,12 @@ describe('AuthContext', () => {
         phone: '1234567890',
         role: 'customer',
       });
-      expect(mockStoreAuthData).toHaveBeenCalledWith(authResponse);
-      expect(auth!.user).toEqual(user);
-      expect(auth!.isAuthenticated).toBe(true);
+      // A killed/reopened app must not resume as logged-in before the OTP
+      // is ever verified, so register() deliberately never stores auth data
+      // or sets the user — that only happens via verifyEmail().
+      expect(mockStoreAuthData).not.toHaveBeenCalled();
+      expect(auth!.user).toBeNull();
+      expect(auth!.isAuthenticated).toBe(false);
     });
 
     it('throws and does not set user when registration fails', async () => {

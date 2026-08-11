@@ -1,14 +1,19 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useState, useMemo, useCallback } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
+import EmptyState from '../../../components/common/EmptyState';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
-import { DUMMY_CUSTOMERS } from '../../../utils/sellerData';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
+import { sellerApi, SellerCustomerData } from '../../../features/seller/api/sellerApi';
 import { formatPrice } from '../../../utils/format';
+import { logger } from '../../../utils/logger';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerCustomers'>;
@@ -17,45 +22,93 @@ const SellerCustomersScreen = ({}: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [search, setSearch] = useState('');
+  const [customers, setCustomers] = useState<SellerCustomerData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchCustomers = useCallback(async () => {
+    try {
+      const res = await sellerApi.getCustomers();
+      setCustomers(res.data.customers);
+    } catch (e) {
+      logger.error('SellerCustomersScreen: fetchCustomers error', e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchCustomers();
+    }, [fetchCustomers]),
+  );
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchCustomers();
+    }, [fetchCustomers]),
+  );
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return DUMMY_CUSTOMERS;
+    if (!search.trim()) return customers;
     const q = search.toLowerCase();
-    return DUMMY_CUSTOMERS.filter(c => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
-  }, [search]);
+    return customers.filter(c => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
+  }, [search, customers]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="Customers" />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Customers" />
-      <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ModalScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <View style={[styles.searchInput, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
           <TextInput style={[styles.searchText, { color: colors.text }]} placeholder="Search customers..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} />
           {search ? <TouchableOpacity onPress={() => setSearch('')}><Ionicons name="close-circle" size={18} color={colors.textSecondary} /></TouchableOpacity> : null}
         </View>
 
-        <Text style={[styles.countText, { color: colors.textSecondary }]}>{filtered.length} customer{filtered.length !== 1 ? 's' : ''}</Text>
+        {customers.length === 0 ? (
+          <EmptyState icon="people-outline" title="No customers yet" subtitle="Customers who buy your products will appear here." />
+        ) : (
+          <>
+            <Text style={[styles.countText, { color: colors.textSecondary }]}>{filtered.length} customer{filtered.length !== 1 ? 's' : ''}</Text>
 
-        {filtered.map((customer) => (
-          <View key={customer.id} style={[styles.customerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.avatar, { backgroundColor: colors.primary + '20' }]}>
-              <Text style={[styles.avatarText, { color: colors.primary }]}>{customer.name.charAt(0)}</Text>
-            </View>
-            <View style={styles.customerInfo}>
-              <Text style={[styles.customerName, { color: colors.text }]}>{customer.name}</Text>
-              <Text style={[styles.customerEmail, { color: colors.textSecondary }]}>{customer.email}</Text>
-              <Text style={[styles.customerPhone, { color: colors.textSecondary }]}>{customer.phone}</Text>
-            </View>
-            <View style={styles.customerStats}>
-              <Text style={[styles.statValue, { color: colors.text }]}>{customer.totalOrders}</Text>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>orders</Text>
-            </View>
-            <View style={styles.customerStats}>
-              <Text style={[styles.statValue, { color: colors.primary }]}>{formatPrice(customer.totalSpent)}</Text>
-              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>spent</Text>
-            </View>
-          </View>
-        ))}
+            {filtered.map((customer) => (
+              <View key={customer.id} style={[styles.customerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={[styles.avatar, { backgroundColor: colors.primary + '20' }]}>
+                  <Text style={[styles.avatarText, { color: colors.primary }]}>{customer.name.charAt(0)}</Text>
+                </View>
+                <View style={styles.customerInfo}>
+                  <Text style={[styles.customerName, { color: colors.text }]}>{customer.name}</Text>
+                  <Text style={[styles.customerEmail, { color: colors.textSecondary }]}>{customer.email}</Text>
+                  {customer.phone ? (
+                    <Text style={[styles.customerPhone, { color: colors.textSecondary }]}>{customer.phone}</Text>
+                  ) : null}
+                </View>
+                <View style={styles.customerStats}>
+                  <Text style={[styles.statValue, { color: colors.text }]}>{customer.totalOrders}</Text>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>orders</Text>
+                </View>
+                <View style={styles.customerStats}>
+                  <Text style={[styles.statValue, { color: colors.primary }]}>{formatPrice(customer.totalSpent)}</Text>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>spent</Text>
+                </View>
+              </View>
+            ))}
+          </>
+        )}
 
         <View style={styles.bottomSpacing} />
       </ModalScrollView>

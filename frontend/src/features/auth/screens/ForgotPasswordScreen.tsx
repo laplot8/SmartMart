@@ -10,6 +10,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
+import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import InputField from '../../../components/inputs/InputField';
 import Button from '../../../components/buttons/Button';
 import { showToast } from '../../../utils/toast';
@@ -51,7 +52,7 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Forgot Password" />
-      <View style={styles.content}>
+      <KeyboardScreen contentContainerStyle={styles.content}>
         <View style={styles.iconContainer}>
           <Ionicons name="lock-closed-outline" size={56} color={colors.primary} />
         </View>
@@ -68,6 +69,9 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
           value={email}
           onChangeText={setEmail}
           placeholder="Enter your email"
+          returnKeyType="done"
+          onSubmitEditing={handleSend}
+          required
         />
 
         <Button
@@ -77,7 +81,7 @@ const ForgotPasswordScreen = ({ navigation }: Props) => {
           disabled={loading}
           style={{ marginTop: SPACING.lg }}
         />
-      </View>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 };
@@ -88,7 +92,7 @@ const createStyles = (_colors: ThemeColors) =>
       flex: 1,
     },
     content: {
-      flex: 1,
+      flexGrow: 1,
       paddingHorizontal: SPACING.screen,
       paddingTop: SPACING.xl,
     },

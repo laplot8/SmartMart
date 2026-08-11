@@ -4,6 +4,8 @@ import { Product, IProduct } from '../../../models/Product';
 import { Order, IOrder } from '../../../models/Order';
 import { Category, ICategory } from '../../../models/Category';
 import { Coupon, ICoupon } from '../../../models/Coupon';
+import { Withdrawal, IWithdrawal } from '../../../models/Withdrawal';
+import { Banner, IBanner } from '../../../models/Banner';
 
 export const findUsers = async (filter: FilterQuery<IUser>, skip: number, limitNum: number) => {
   return User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean();
@@ -21,16 +23,8 @@ export const updateUserById = async (id: string, data: Partial<IUser>) => {
   return User.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
-export const deleteUserById = async (id: string) => {
-  return User.findByIdAndDelete(id).exec();
-};
-
 export const findUserByIdRaw = async (id: string) => {
   return User.findById(id).exec();
-};
-
-export const deleteUserDoc = async (user: { deleteOne: () => Promise<unknown> }): Promise<void> => {
-  await user.deleteOne();
 };
 
 export const findProducts = async (
@@ -72,10 +66,6 @@ export const countOrders = async (filter: FilterQuery<IOrder>): Promise<number> 
   return Order.countDocuments(filter);
 };
 
-export const updateOrderById = async (id: string, data: Partial<IOrder>) => {
-  return Order.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
-};
-
 export const findOrderByIdRaw = async (id: string) => {
   return Order.findById(id).exec();
 };
@@ -102,6 +92,10 @@ export const createCategory = async (data: Partial<ICategory>) => {
 
 export const findCategoryBySlug = async (slug: string) => {
   return Category.findOne({ slug }).lean();
+};
+
+export const findCategoryById = async (id: string) => {
+  return Category.findById(id).lean();
 };
 
 export const updateCategoryById = async (id: string, data: Partial<ICategory>) => {
@@ -134,6 +128,115 @@ export const updateCouponById = async (id: string, data: Partial<ICoupon>) => {
 
 export const deleteCouponById = async (id: string) => {
   return Coupon.findByIdAndDelete(id).exec();
+};
+
+export const findBanners = async () => {
+  return Banner.find({}).sort({ createdAt: -1 }).lean();
+};
+
+export const createBanner = async (data: Partial<IBanner>) => {
+  return Banner.create(data);
+};
+
+export const findBannerById = async (id: string) => {
+  return Banner.findById(id).exec();
+};
+
+export const deleteBannerById = async (id: string) => {
+  return Banner.findByIdAndDelete(id).exec();
+};
+
+export const sumRevenueAndCount = async (
+  from?: Date,
+  to?: Date,
+): Promise<{ revenue: number; count: number }> => {
+  const match: FilterQuery<IOrder> = { status: { $ne: 'cancelled' } };
+  if (from || to) {
+    match.createdAt = {};
+    if (from) (match.createdAt as Record<string, Date>).$gte = from;
+    if (to) (match.createdAt as Record<string, Date>).$lt = to;
+  }
+  const result = await Order.aggregate([
+    { $match: match },
+    { $group: { _id: null, revenue: { $sum: '$total' }, count: { $sum: 1 } } },
+  ]);
+  return result[0]
+    ? { revenue: result[0].revenue, count: result[0].count }
+    : { revenue: 0, count: 0 };
+};
+
+export const countPendingRefunds = async (): Promise<number> => {
+  return Order.countDocuments({ refundStatus: 'requested' });
+};
+
+export const getDailyRevenue = async (days: number) => {
+  const from = new Date();
+  from.setDate(from.getDate() - (days - 1));
+  from.setHours(0, 0, 0, 0);
+
+  return Order.aggregate([
+    { $match: { status: { $ne: 'cancelled' }, createdAt: { $gte: from } } },
+    {
+      $group: {
+        _id: {
+          year: { $year: '$createdAt' },
+          month: { $month: '$createdAt' },
+          day: { $dayOfMonth: '$createdAt' },
+        },
+        revenue: { $sum: '$total' },
+        firstDate: { $min: '$createdAt' },
+      },
+    },
+    { $sort: { '_id.year': 1, '_id.month': 1, '_id.day': 1 } },
+  ]);
+};
+
+export const getCategoryRevenue = async () => {
+  return Order.aggregate([
+    { $match: { status: { $ne: 'cancelled' } } },
+    { $unwind: '$items' },
+    {
+      $lookup: {
+        from: 'products',
+        localField: 'items.productId',
+        foreignField: '_id',
+        as: 'product',
+      },
+    },
+    { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+    {
+      $group: {
+        _id: { $ifNull: ['$product.category', 'Other'] },
+        revenue: { $sum: '$items.total' },
+      },
+    },
+    { $sort: { revenue: -1 } },
+  ]);
+};
+
+export const findWithdrawals = async (
+  filter: FilterQuery<IWithdrawal>,
+  skip: number,
+  limitNum: number,
+) => {
+  return Withdrawal.find(filter)
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limitNum)
+    .populate('sellerId', 'firstName lastName email')
+    .lean();
+};
+
+export const countWithdrawals = async (filter: FilterQuery<IWithdrawal>): Promise<number> => {
+  return Withdrawal.countDocuments(filter);
+};
+
+export const findWithdrawalByIdRaw = async (id: string) => {
+  return Withdrawal.findById(id).exec();
+};
+
+export const saveWithdrawal = async (withdrawal: { save: () => Promise<unknown> }) => {
+  return withdrawal.save();
 };
 
 export const aggregateProductCounts = async (sellerIds: Types.ObjectId[]) => {

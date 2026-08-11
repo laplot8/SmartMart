@@ -5,10 +5,13 @@ import Toast from 'react-native-toast-message';
 import { ThemeProvider } from './theme/ThemeContext';
 import { StatusBarProvider } from '../context/StatusBarContext';
 import { LanguageProvider } from '../context/LanguageContext';
+import { ConnectivityProvider } from '../context/ConnectivityContext';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
+import { WishlistProvider } from '../context/WishlistContext';
 import { NotificationProvider, useNotifications } from '../context/NotificationContext';
 import AppNavigator from '../navigation/AppNavigator';
+import ConnectivityBanner from '../components/common/ConnectivityBanner';
 import { toastConfig } from '../utils/toastConfig';
 import { AlertRoot } from '../components/dialogs/CustomAlert';
 import { showToast } from '../utils/toast';
@@ -16,7 +19,9 @@ import {
   onTokenRefreshHandler,
   setupForegroundHandler,
   setupNotificationOpenedHandler,
+  setupNotifeeForegroundPressHandler,
   navigateForNotificationData,
+  displayLocalNotification,
 } from '../services/notification/firebaseMessaging';
 
 const PushNotificationListener: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -27,6 +32,7 @@ const PushNotificationListener: React.FC<{ children: React.ReactNode }> = ({ chi
       const title = message.notification?.title ?? 'New notification';
       const body = message.notification?.body ?? '';
       showToast.info(body, title);
+      displayLocalNotification(title, body, message.data as Record<string, string | undefined>);
       reloadNotifications();
     });
 
@@ -34,11 +40,14 @@ const PushNotificationListener: React.FC<{ children: React.ReactNode }> = ({ chi
       navigateForNotificationData(remoteMessage.data as Record<string, string | undefined>);
     });
 
+    const unsubNotifeePress = setupNotifeeForegroundPressHandler();
+
     const unsubTokenRefresh = onTokenRefreshHandler();
 
     return () => {
       unsubForeground();
       unsubOpened();
+      unsubNotifeePress();
       unsubTokenRefresh();
     };
   }, [reloadNotifications]);
@@ -67,17 +76,22 @@ const App = () => {
       <StatusBarProvider>
         <ThemeProvider>
           <LanguageProvider>
-            <AuthProvider>
-              <CartProvider>
-                <NotificationProvider>
-                  <PushNotificationListener>
-                    <AppNavigator />
-                    <Toast config={toastConfig} />
-                    <AlertRoot />
-                  </PushNotificationListener>
-                </NotificationProvider>
-              </CartProvider>
-            </AuthProvider>
+            <ConnectivityProvider>
+              <AuthProvider>
+                <CartProvider>
+                  <WishlistProvider>
+                    <NotificationProvider>
+                      <PushNotificationListener>
+                        <AppNavigator />
+                        <Toast config={toastConfig} />
+                        <AlertRoot />
+                        <ConnectivityBanner />
+                      </PushNotificationListener>
+                    </NotificationProvider>
+                  </WishlistProvider>
+                </CartProvider>
+              </AuthProvider>
+            </ConnectivityProvider>
           </LanguageProvider>
         </ThemeProvider>
       </StatusBarProvider>

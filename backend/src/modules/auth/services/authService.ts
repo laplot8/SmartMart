@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { Types } from 'mongoose';
 import { AppError } from '../../../errors';
 import { OTP_EXPIRY_SECONDS } from '../../../config/auth';
 import {
@@ -13,31 +14,63 @@ import {
   sendResetPasswordEmail,
 } from '../../../auth';
 import * as authRepository from '../repositories/authRepository';
-import { IUser } from '../../../models/User';
+import cloudinary from '../../../config/cloudinary';
+import { softDeleteUser } from '../../../utils/accountDeletion';
+import { liftSuspension, buildSuspensionMessage } from '../../../utils/suspensionService';
+import {
+  notifySellerApplicationReceived,
+  notifyAdminNewSellerApplication,
+} from '../../../services/notificationService';
+import { IUser, IAddress } from '../../../models/User';
 import type {
   RegisterRequestDto,
   LoginRequestDto,
   AuthResponseDto,
+  RegisterResponseDto,
+  AuthUserDto,
   TokenResponseDto,
   MessageResponseDto,
+  UserProfileDto,
+  UpdateProfileRequestDto,
+  AddressDto,
+  AddressInputDto,
 } from '../dto/authDto';
 
-const ALLOWED_REGISTER_ROLES = ['customer', 'seller'] as const;
+// Seller access is granted only through the reviewed application flow
+// (submitSellerApplication → admin approval) — registration itself can only
+// ever create a customer account, even if the client sends role: 'seller'.
+const ALLOWED_REGISTER_ROLES = ['customer'] as const;
+
+const toProfileDto = (user: IUser): UserProfileDto => ({
+  id: String(user._id),
+  email: user.email,
+  firstName: user.firstName,
+  lastName: user.lastName,
+  role: user.role,
+  status: user.status,
+  phone: user.phone,
+  avatar: user.avatar,
+  isEmailVerified: user.isEmailVerified,
+  createdAt: user.createdAt.toISOString(),
+  updatedAt: user.updatedAt.toISOString(),
+});
+
+const toAuthUser = (user: IUser): AuthUserDto => ({
+  id: String(user._id),
+  email: user.email,
+  firstName: user.firstName,
+  lastName: user.lastName,
+  role: user.role,
+  status: user.status,
+});
 
 const buildAuthResponse = (user: IUser): AuthResponseDto => ({
-  user: {
-    id: String(user._id),
-    email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    role: user.role,
-    status: user.status,
-  },
+  user: toAuthUser(user),
   accessToken: generateAccessToken(user),
   refreshToken: generateRefreshToken(user),
 });
 
-export const register = async (dto: RegisterRequestDto): Promise<AuthResponseDto> => {
+export const register = async (dto: RegisterRequestDto): Promise<RegisterResponseDto> => {
   const { email, password, firstName, lastName, phone, role } = dto;
 
   if (!email || !password || !firstName || !lastName) {
@@ -72,7 +105,7 @@ export const register = async (dto: RegisterRequestDto): Promise<AuthResponseDto
 
   sendOtpEmail(user.email, otp).catch((err) => console.error('Failed to send OTP email:', err));
 
-  return buildAuthResponse(user);
+  return { user: toAuthUser(user) };
 };
 
 export const login = async (dto: LoginRequestDto): Promise<AuthResponseDto> => {
@@ -91,9 +124,28 @@ export const login = async (dto: LoginRequestDto): Promise<AuthResponseDto> => {
     throw new AppError('Account is suspended', 403);
   }
 
+  if (user.isDeleted) {
+    throw new AppError('This account is no longer available', 403);
+  }
+
   const isPasswordValid = await comparePassword(password, user.password);
   if (!isPasswordValid) {
     throw new AppError('Invalid credentials', 401);
+  }
+
+  if (!user.isEmailVerified) {
+    throw new AppError('Please verify your email before logging in', 403);
+  }
+
+  // Eager check so a seller who logs back in right after their suspension
+  // ends sees their listings restored immediately, rather than waiting for
+  // the next hourly cron sweep.
+  if (user.suspension?.active && new Date(user.suspension.endsAt) <= new Date()) {
+    await liftSuspension(user);
+  }
+
+  if (user.suspension?.active) {
+    throw new AppError(buildSuspensionMessage(user.suspension), 403, 'ACCOUNT_SUSPENDED');
   }
 
   user.lastLoginAt = new Date();
@@ -112,6 +164,17 @@ export const refreshTokens = async (refreshToken: string): Promise<TokenResponse
 
   if (!user) {
     throw new AppError('Invalid refresh token', 401);
+  }
+
+  // Mirrors login's checks — a suspended/deleted account must not be able
+  // to mint a fresh, validly-signed access token just by hitting refresh;
+  // otherwise this would be a backdoor around the suspension/deletion
+  // gates enforced at login and on every authenticated request.
+  if (user.isDeleted) {
+    throw new AppError('This account is no longer available.', 403, 'ACCOUNT_DELETED');
+  }
+  if (user.suspension?.active && new Date(user.suspension.endsAt) > new Date()) {
+    throw new AppError(buildSuspensionMessage(user.suspension), 403, 'ACCOUNT_SUSPENDED');
   }
 
   const newAccessToken = generateAccessToken(user);
@@ -143,7 +206,7 @@ export const sendOtp = async (email: string): Promise<MessageResponseDto> => {
   return { message: 'OTP sent to your email' };
 };
 
-export const verifyEmail = async (email: string, otp: string): Promise<MessageResponseDto> => {
+export const verifyEmail = async (email: string, otp: string): Promise<AuthResponseDto> => {
   if (!email || !otp) {
     throw new AppError('Email and OTP are required', 400);
   }
@@ -168,9 +231,10 @@ export const verifyEmail = async (email: string, otp: string): Promise<MessageRe
   user.isEmailVerified = true;
   user.otp = undefined;
   user.otpExpiresAt = undefined;
+  user.lastLoginAt = new Date();
   await authRepository.saveUser(user);
 
-  return { message: 'Email verified successfully' };
+  return buildAuthResponse(user);
 };
 
 export const forgotPassword = async (email: string): Promise<MessageResponseDto> => {
@@ -249,6 +313,261 @@ export const resetWithOtp = async (
   await authRepository.saveUser(user);
 
   return { message: 'Password reset successfully' };
+};
+
+export const getProfile = async (userId: string): Promise<UserProfileDto> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) {
+    throw new AppError('User not found', 404);
+  }
+
+  return toProfileDto(user);
+};
+
+export const updateProfile = async (
+  userId: string,
+  dto: UpdateProfileRequestDto,
+): Promise<UserProfileDto> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) {
+    throw new AppError('User not found', 404);
+  }
+
+  if (dto.firstName !== undefined) user.firstName = dto.firstName;
+  if (dto.lastName !== undefined) user.lastName = dto.lastName;
+  if (dto.phone !== undefined) user.phone = dto.phone;
+  if (dto.avatar !== undefined) user.avatar = dto.avatar;
+
+  await authRepository.saveUser(user);
+
+  return toProfileDto(user);
+};
+
+export const uploadAvatar = async (
+  userId: string,
+  file: { buffer: Buffer; mimetype: string },
+): Promise<UserProfileDto> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) {
+    throw new AppError('User not found', 404);
+  }
+
+  const base64 = file.buffer.toString('base64');
+  const dataUri = `data:${file.mimetype};base64,${base64}`;
+  const result = await cloudinary.uploader.upload(dataUri, {
+    resource_type: 'image',
+    folder: 'smartmart/avatars',
+  });
+
+  user.avatar = result.secure_url;
+  await authRepository.saveUser(user);
+
+  return toProfileDto(user);
+};
+
+const addressSubdocs = (user: IUser) =>
+  user.addresses as unknown as Types.DocumentArray<IAddress & { _id: Types.ObjectId }>;
+
+const toAddressDto = (addr: IAddress & { _id: unknown }): AddressDto => ({
+  id: String(addr._id),
+  label: addr.label,
+  fullName: addr.fullName,
+  phone: addr.phone,
+  line1: addr.line1,
+  line2: addr.line2,
+  city: addr.city,
+  state: addr.state,
+  postalCode: addr.postalCode,
+  country: addr.country,
+  isDefault: addr.isDefault,
+});
+
+export const getAddresses = async (userId: string): Promise<AddressDto[]> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+  return user.addresses.map((a) => toAddressDto(a as IAddress & { _id: unknown }));
+};
+
+export const addAddress = async (
+  userId: string,
+  dto: AddressInputDto,
+): Promise<AddressDto[]> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+
+  const makeDefault = dto.isDefault || user.addresses.length === 0;
+  if (makeDefault) {
+    user.addresses.forEach((a) => {
+      a.isDefault = false;
+    });
+  }
+
+  user.addresses.push({
+    label: dto.label,
+    fullName: dto.fullName,
+    phone: dto.phone,
+    line1: dto.line1,
+    line2: dto.line2,
+    city: dto.city,
+    state: dto.state,
+    postalCode: dto.postalCode,
+    country: dto.country,
+    isDefault: makeDefault,
+  } as IAddress);
+
+  await authRepository.saveUser(user);
+  return user.addresses.map((a) => toAddressDto(a as IAddress & { _id: unknown }));
+};
+
+export const updateAddress = async (
+  userId: string,
+  addressId: string,
+  dto: Partial<AddressInputDto>,
+): Promise<AddressDto[]> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+
+  const address = addressSubdocs(user).id(addressId);
+  if (!address) throw new AppError('Address not found', 404);
+
+  if (dto.label !== undefined) address.label = dto.label;
+  if (dto.fullName !== undefined) address.fullName = dto.fullName;
+  if (dto.phone !== undefined) address.phone = dto.phone;
+  if (dto.line1 !== undefined) address.line1 = dto.line1;
+  if (dto.line2 !== undefined) address.line2 = dto.line2;
+  if (dto.city !== undefined) address.city = dto.city;
+  if (dto.state !== undefined) address.state = dto.state;
+  if (dto.postalCode !== undefined) address.postalCode = dto.postalCode;
+  if (dto.country !== undefined) address.country = dto.country;
+  if (dto.isDefault) {
+    user.addresses.forEach((a) => {
+      a.isDefault = String((a as IAddress & { _id: unknown })._id) === addressId;
+    });
+  }
+
+  await authRepository.saveUser(user);
+  return user.addresses.map((a) => toAddressDto(a as IAddress & { _id: unknown }));
+};
+
+export const deleteAddress = async (userId: string, addressId: string): Promise<AddressDto[]> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+
+  const address = addressSubdocs(user).id(addressId);
+  if (!address) throw new AppError('Address not found', 404);
+  const wasDefault = address.isDefault;
+  address.deleteOne();
+
+  if (wasDefault && user.addresses.length > 0) {
+    user.addresses[0].isDefault = true;
+  }
+
+  await authRepository.saveUser(user);
+  return user.addresses.map((a) => toAddressDto(a as IAddress & { _id: unknown }));
+};
+
+export const setDefaultAddress = async (
+  userId: string,
+  addressId: string,
+): Promise<AddressDto[]> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+
+  const address = addressSubdocs(user).id(addressId);
+  if (!address) throw new AppError('Address not found', 404);
+
+  user.addresses.forEach((a) => {
+    a.isDefault = String((a as IAddress & { _id: unknown })._id) === addressId;
+  });
+
+  await authRepository.saveUser(user);
+  return user.addresses.map((a) => toAddressDto(a as IAddress & { _id: unknown }));
+};
+
+export const submitSellerApplication = async (
+  userId: string,
+  body: {
+    shopName?: string;
+    phone?: string;
+    description?: string;
+    location?: string;
+    sellsFromHome?: boolean;
+  },
+): Promise<void> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+  if (user.role !== 'customer') {
+    throw new AppError('Only customer accounts can apply to become a seller', 400);
+  }
+  if (user.sellerApplication?.status === 'pending') {
+    throw new AppError('You already have a pending seller application', 400);
+  }
+
+  const { shopName, phone, description, location, sellsFromHome } = body;
+  if (!shopName?.trim() || !phone?.trim()) {
+    throw new AppError('Shop name and phone are required', 400);
+  }
+  if (!sellsFromHome && !location?.trim()) {
+    throw new AppError('Location is required unless you sell from home', 400);
+  }
+
+  user.sellerApplication = {
+    status: 'pending',
+    shopName: shopName.trim(),
+    phone: phone.trim(),
+    description: description?.trim(),
+    location: sellsFromHome ? undefined : location?.trim(),
+    sellsFromHome: !!sellsFromHome,
+    submittedAt: new Date(),
+  };
+  await authRepository.saveUser(user);
+
+  await Promise.all([
+    notifySellerApplicationReceived(user),
+    notifyAdminNewSellerApplication(user),
+  ]);
+};
+
+export const getSellerApplicationStatus = async (
+  userId: string,
+): Promise<{ role: string; application: IUser['sellerApplication'] | null }> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+  return { role: user.role, application: user.sellerApplication ?? null };
+};
+
+export const deleteOwnAccount = async (userId: string): Promise<void> => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) throw new AppError('User not found', 404);
+  if (user.isDeleted) throw new AppError('Account already scheduled for deletion', 400);
+
+  await softDeleteUser(user, 'self');
+};
+
+export const changePassword = async (
+  userId: string,
+  oldPassword: string,
+  newPassword: string,
+): Promise<MessageResponseDto> => {
+  const user = await authRepository.findUserByIdWithPassword(userId);
+  if (!user || !user.password) {
+    throw new AppError('User not found', 404);
+  }
+
+  const isOldPasswordValid = await comparePassword(oldPassword, user.password);
+  if (!isOldPasswordValid) {
+    throw new AppError('Current password is incorrect', 400);
+  }
+
+  const isSameAsOld = await comparePassword(newPassword, user.password);
+  if (isSameAsOld) {
+    throw new AppError('New password must be different from your current password', 400);
+  }
+
+  user.password = await hashPassword(newPassword);
+  await authRepository.saveUser(user);
+
+  return { message: 'Password changed successfully' };
 };
 
 export const resetPassword = async (

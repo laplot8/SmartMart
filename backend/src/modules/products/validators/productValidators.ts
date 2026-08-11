@@ -1,12 +1,15 @@
 import { z } from 'zod';
+import { PRODUCT_UNITS } from '../../../models/Product';
 
 export const createProductSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200).trim(),
-  description: z.string().max(5000).optional().default(''),
-  brand: z.string().max(100).optional().default(''),
+  description: z.string().min(1, 'Description is required').max(5000).trim(),
+  brand: z.string().min(1, 'Brand/company name is required').max(100),
   category: z.string().min(1, 'Category is required'),
-  price: z.number().min(0, 'Price must be non-negative'),
-  compareAtPrice: z.number().min(0).optional(),
+  costPrice: z.number().min(0, 'Cost price must be non-negative'),
+  retailPrice: z.number().min(0, 'Retail price must be non-negative'),
+  discountPercent: z.number().min(0, 'Discount cannot be negative').max(100, 'Discount cannot exceed 100%').optional().default(0),
+  unit: z.enum(PRODUCT_UNITS).optional().default('pcs'),
   stock: z.number().int().min(0).optional().default(0),
   images: z.array(z.string()).optional().default([]),
   isFeatured: z.boolean().optional().default(false),
@@ -16,11 +19,13 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = z.object({
   name: z.string().min(1).max(200).trim().optional(),
-  description: z.string().max(5000).optional(),
-  brand: z.string().max(100).optional(),
+  description: z.string().min(1, 'Description is required').max(5000).trim().optional(),
+  brand: z.string().min(1, 'Brand/company name is required').max(100).optional(),
   category: z.string().min(1).optional(),
-  price: z.number().min(0).optional(),
-  compareAtPrice: z.number().min(0).optional(),
+  costPrice: z.number().min(0, 'Cost price must be non-negative').optional(),
+  retailPrice: z.number().min(0, 'Retail price must be non-negative').optional(),
+  discountPercent: z.number().min(0, 'Discount cannot be negative').max(100, 'Discount cannot exceed 100%').optional(),
+  unit: z.enum(PRODUCT_UNITS).optional(),
   stock: z.number().int().min(0).optional(),
   images: z.array(z.string()).optional(),
   isFeatured: z.boolean().optional(),

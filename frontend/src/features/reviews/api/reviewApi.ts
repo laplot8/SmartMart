@@ -1,8 +1,17 @@
 import { api } from '../../../services/api/httpClient';
 
+export interface ApiReviewProduct {
+  _id: string;
+  name: string;
+  slug: string;
+  images?: Array<{ url: string; publicId: string }>;
+  price?: number;
+  status?: string;
+}
+
 export interface ApiReview {
   _id: string;
-  productId: string;
+  productId: string | ApiReviewProduct | null;
   userId: string | { firstName?: string; lastName?: string; avatar?: string };
   sellerId: string;
   orderId?: string;
@@ -10,7 +19,6 @@ export interface ApiReview {
   title?: string;
   comment: string;
   images: string[];
-  status: 'pending' | 'approved' | 'rejected';
   helpfulCount: number;
   createdAt: string;
   updatedAt: string;
@@ -19,6 +27,7 @@ export interface ApiReview {
 export interface MappedReview {
   id: string;
   userName: string;
+  userAvatar?: string;
   rating: number;
   title?: string;
   comment: string;
@@ -30,6 +39,19 @@ export interface ReviewsResponse {
   success: boolean;
   data: {
     reviews: ApiReview[];
+    pagination: { page: number; limit: number; total: number; pages: number };
+  };
+}
+
+export interface ReviewsStats {
+  total: number;
+}
+
+export interface MyReviewsResponse {
+  success: boolean;
+  data: {
+    reviews: ApiReview[];
+    stats: ReviewsStats;
     pagination: { page: number; limit: number; total: number; pages: number };
   };
 }
@@ -52,11 +74,12 @@ export const mapReview = (r: ApiReview): MappedReview => {
   return {
     id: r._id,
     userName: name,
+    userAvatar: user.avatar || undefined,
     rating: r.rating,
     title: r.title,
     comment: r.comment,
     date: r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '',
-    verified: r.status === 'approved',
+    verified: true,
   };
 };
 
@@ -70,6 +93,13 @@ export const reviewApi = {
 
   create: async (input: CreateReviewInput): Promise<{ success: boolean; data: { review: ApiReview } }> => {
     const response = await api.post<{ success: boolean; data: { review: ApiReview } }>('/reviews', input);
+    return response.data;
+  },
+
+  mine: async (page = 1, limit = 20): Promise<MyReviewsResponse> => {
+    const response = await api.get<MyReviewsResponse>('/reviews/mine', {
+      params: { page, limit },
+    });
     return response.data;
   },
 };

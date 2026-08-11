@@ -19,6 +19,27 @@ export const createOrder = async (
   }
 };
 
+export const validateCoupon = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await orderService.validateCouponForCheckout(
+      req.user.userId,
+      req.body.code,
+      req.body.subtotal,
+    );
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getOrders = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -53,6 +74,40 @@ export const getOrderById = async (
   }
 };
 
+export const cancelOrder = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await orderService.cancelOrder(req.user.userId, req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const markOrderReceived = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await orderService.markOrderReceived(req.user.userId, req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const requestRefund = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -66,6 +121,7 @@ export const requestRefund = async (
     const result = await orderService.requestRefund(
       req.user.userId,
       req.params.id,
+      req.body.category,
       req.body.reason,
     );
     res.json({ success: true, data: result });

@@ -28,6 +28,32 @@ export const getUserById = async (
   }
 };
 
+export const getChurnedCustomers = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getChurnedCustomers(req.query);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const sendChurnCouponOffer = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.sendChurnCouponOffer(req.body);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateUser = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -49,6 +75,71 @@ export const deleteUser = async (
   try {
     await adminService.deleteUser(req.params.id);
     res.json({ success: true, message: 'User deleted' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const suspendUser = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.suspendUser(req.params.id, req.body);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const liftUserSuspension = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.liftUserSuspension(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const suspendSellerDashboard = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.suspendSellerDashboard(req.params.id, req.body);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const liftSellerDashboardSuspension = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.liftSellerDashboardSuspension(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getPendingDeletions = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getPendingDeletions(req.query);
+    res.json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
@@ -145,19 +236,6 @@ export const getAdminOrders = async (
   }
 };
 
-export const updateAdminOrder = async (
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  try {
-    const result = await adminService.updateAdminOrder(req.params.id, req.body);
-    res.json({ success: true, data: result });
-  } catch (error) {
-    next(error);
-  }
-};
-
 export const getCategories = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -177,7 +255,12 @@ export const createCategory = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const result = await adminService.createCategory(req.body);
+    const file = req.file as Express.Multer.File | undefined;
+    if (!file) {
+      res.status(400).json({ success: false, error: { message: 'Category image is required' } });
+      return;
+    }
+    const result = await adminService.createCategory(req.body, file);
     res.status(201).json({ success: true, data: result });
   } catch (error) {
     next(error);
@@ -190,7 +273,8 @@ export const updateCategory = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const result = await adminService.updateCategory(req.params.id, req.body);
+    const file = req.file as Express.Multer.File | undefined;
+    const result = await adminService.updateCategory(req.params.id, req.body, file);
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);
@@ -262,6 +346,64 @@ export const deleteCoupon = async (
   }
 };
 
+export const getBanners = async (
+  _req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getBanners();
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createBanner = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const file = req.file as Express.Multer.File | undefined;
+    if (!file) {
+      res.status(400).json({ success: false, error: { message: 'No image file provided' } });
+      return;
+    }
+    const result = await adminService.createBanner(file);
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteBanner = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    await adminService.deleteBanner(req.params.id);
+    res.json({ success: true, message: 'Banner deleted' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const sendBroadcastNotification = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { title, body, type, audience } = req.body;
+    await adminService.sendBroadcastNotification(title, body, type, audience);
+    res.json({ success: true, message: 'Notification sent' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getRefundRequests = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -282,6 +424,162 @@ export const updateRefundRequest = async (
 ): Promise<void> => {
   try {
     const result = await adminService.updateRefundRequest(req.params.id, req.body);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getDashboard = async (
+  _req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getDashboard();
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAnalytics = async (
+  _req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getAnalytics();
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getWithdrawalRequests = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getWithdrawalRequests(req.query);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateWithdrawalRequest = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.updateWithdrawalRequest(req.params.id, req.body);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getReports = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getReports(req.query);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const replyToReportAsAdmin = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.replyToReportAsAdmin(req.params.id, req.body.text);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resolveReport = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.resolveReport(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSellerApplications = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getSellerApplications(req.query);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const approveSellerApplication = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.approveSellerApplication(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const rejectSellerApplication = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.rejectSellerApplication(req.params.id, req.body?.reason);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getReportCategorySummary = async (
+  _req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getReportCategorySummary();
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const sendSellerStrike = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.sendSellerStrike(req.params.sellerId);
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

@@ -41,7 +41,6 @@ const THEME_STORAGE_KEY = '@app_theme_mode';
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const systemScheme = useColorScheme();
   const [mode, setMode] = useState<ThemeMode>('system');
-  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -50,8 +49,6 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
         if (saved) setMode(saved as ThemeMode);
       } catch (e) {
         if (__DEV__) console.log('Theme load error:', e);
-      } finally {
-        setIsReady(true);
       }
     })();
   }, []);
@@ -86,8 +83,6 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     }),
     [colors, isDark, mode, setThemeMode, toggleTheme],
   );
-
-  if (!isReady) return null;
 
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

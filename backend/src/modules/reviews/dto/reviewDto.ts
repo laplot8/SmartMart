@@ -16,7 +16,6 @@ export interface ReviewResponseDto {
   title?: string;
   comment: string;
   images: string[];
-  status: string;
   helpfulCount: number;
   createdAt: string;
   updatedAt: string;

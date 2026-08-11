@@ -6,10 +6,13 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -22,8 +25,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { formatPrice } from '../../../utils/format';
 import { Product } from '../../../constants/Products';
 import { showToast } from '../../../utils/toast';
-import AnimatedScreenWrapper, { StaggeredItem } from '../../../components/animations/AnimatedScreenWrapper';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ModalSheet from '../../../components/layouts/ModalSheet';
+import { addressApi, ApiAddress } from '../../addresses/api/addressApi';
+import { orderApi, CouponPreview } from '../../orders/api/orderApi';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '../../../utils/logger';
 import {
@@ -31,6 +36,7 @@ import {
   RADIUS,
   FONT_SIZE,
   FONT_WEIGHT,
+  SEMANTIC,
   shadow,
 } from '../../../app/theme/design';
 
@@ -68,12 +74,20 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { items: cartItemsFromContext, clearCart, placeOrder } = useCart();
-  const { addNotification } = useNotifications() as any;
-  const { currentUserId } = useAuth();
+  const { addNotification } = useNotifications();
+  const { currentUserId, isAuthenticated } = useAuth();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
+  const [addresses, setAddresses] = useState<ApiAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [loadingAddresses, setLoadingAddresses] = useState(false);
+  const [showAddressPicker, setShowAddressPicker] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponPreview | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [placedOrder, setPlacedOrder] = useState<{
     id: string;
     date: string;
@@ -88,6 +102,34 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
       }
     };
   }, []);
+
+  const isRealAccount = isAuthenticated && !!currentUserId && currentUserId !== 'guest';
+
+  const loadAddresses = useCallback(async () => {
+    if (!isRealAccount) return;
+    setLoadingAddresses(true);
+    try {
+      const res = await addressApi.list();
+      const list = res.data.addresses;
+      setAddresses(list);
+      setSelectedAddressId(prev => {
+        if (prev && list.some(a => a.id === prev)) return prev;
+        return list.find(a => a.isDefault)?.id || list[0]?.id || null;
+      });
+    } catch (e) {
+      logger.error('CheckoutScreen: loadAddresses error', e);
+    } finally {
+      setLoadingAddresses(false);
+    }
+  }, [isRealAccount]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAddresses();
+    }, [loadAddresses]),
+  );
+
+  const selectedAddress = addresses.find(a => a.id === selectedAddressId) || null;
 
   const params = route.params;
 
@@ -114,6 +156,41 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
     0,
   );
   const totalBill = checkoutItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const discount = appliedCoupon?.discount ?? 0;
+  const grandTotal = Math.max(0, totalBill - discount);
+
+  // A coupon applied against one subtotal (e.g. the buy-now item) is no
+  // longer meaningful if the checkout target changes under it — clear it
+  // rather than silently keep charging a stale discount.
+  useEffect(() => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+  }, [params?.mode]);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim();
+    if (!code) return;
+    setCouponLoading(true);
+    setCouponError(null);
+    try {
+      const res = await orderApi.validateCoupon(code, totalBill);
+      setAppliedCoupon(res.data);
+      showToast.success(`Coupon applied: ${res.data.code}`);
+    } catch (e: any) {
+      logger.error('CheckoutScreen: validateCoupon error', e);
+      const message = e?.response?.data?.error?.message || 'Invalid coupon code';
+      setCouponError(message);
+      setAppliedCoupon(null);
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponError(null);
+  };
 
   const checkGuestAndProceed = () => {
     const userId = currentUserId;
@@ -146,11 +223,27 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
   };
 
   const handlePlaceOrder = async () => {
+    if (isRealAccount && !selectedAddress) {
+      showAlert({
+        title: 'Shipping Address Required',
+        message: 'Please add a shipping address before placing your order.',
+        variant: 'warning',
+        actions: [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Add Address',
+            onPress: () => navigation.navigate('ShippingAddress'),
+          },
+        ],
+      });
+      return;
+    }
+
     const paymentLabel =
       paymentMethod === 'cod' ? 'Cash on Delivery' : 'Simulated Card Payment';
     showAlert({
       title: 'Confirm Order',
-      message: `Place order for ${formatPrice(totalBill)} via ${paymentLabel}?`,
+      message: `Place order for ${formatPrice(grandTotal)} via ${paymentLabel}?`,
       variant: 'warning',
       actions: [
         { text: 'Cancel', style: 'cancel' },
@@ -177,25 +270,42 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
 
     timerRef.current = setTimeout(async () => {
       try {
-        const orderType = params?.mode === 'buynow' ? 'Buy Now' : 'Checkout';
+        const shippingAddress = selectedAddress
+          ? {
+              fullName: selectedAddress.fullName,
+              phone: selectedAddress.phone,
+              line1: selectedAddress.line1,
+              line2: selectedAddress.line2,
+              city: selectedAddress.city,
+              state: selectedAddress.state,
+              postalCode: selectedAddress.postalCode,
+              country: selectedAddress.country,
+            }
+          : undefined;
         const orderId = await placeOrder(
           checkoutItems.map(ci => ({ product: ci.product, quantity: ci.quantity })),
-          totalBill,
+          grandTotal,
+          shippingAddress,
+          paymentMethod,
+          appliedCoupon?.code,
         );
 
-        addNotification({
-          orderType,
-          orderId: orderId,
-          products: checkoutItems.map(item => ({
-            name: item.product.name,
-            quantity: item.quantity,
-            subtotal: item.subtotal,
-          })),
-          totalQuantity,
-          totalBill,
-          date: '',
-          time: '',
-        });
+        // Authenticated orders are backed by a real DB order, so the backend's
+        // own notifyOrderPlaced already creates the "Order Confirmed"
+        // notification (with a working Track Order action). Guest orders are
+        // local-only (see CartContext.placeOrder) and never reach the
+        // backend, so this is the only place that can tell the guest their
+        // order was placed.
+        if (!isAuthenticated || currentUserId === 'guest') {
+          addNotification({
+            title: 'Order Placed',
+            message: `Order #${orderId.slice(-6)} was placed successfully.`,
+            category: params?.mode === 'buynow' ? 'Buy Now' : 'Checkout',
+            // No "Track Order" here — this order is local-only (never
+            // reaches the backend), so the tracking API would 404 for it.
+            actions: [{ label: 'View Order', screen: 'MyOrders', params: { orderId } }],
+          });
+        }
 
         clearCart();
 
@@ -232,10 +342,18 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
           customerName,
         });
         setOrderPlaced(true);
-      } catch (e) {
+      } catch (e: any) {
         logger.error('CheckoutScreen: placeOrder error', e);
         setIsProcessing(false);
-        showToast.error('Failed to place order. Please try again.');
+        const message = e?.response?.data?.error?.message;
+        // A coupon that stopped being valid between "Apply" and this final,
+        // authoritative re-check (e.g. someone else just used the last
+        // redemption) needs to come off the order before retrying, or the
+        // exact same request would just fail again.
+        if (message && /coupon/i.test(message)) {
+          setAppliedCoupon(null);
+        }
+        showToast.error(message || 'Failed to place order. Please try again.');
       }
     }, 1200);
   };
@@ -245,8 +363,7 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
   };
 
   const renderItem = useCallback(
-    ({ item, index }: { item: CheckoutItem; index: number }) => (
-      <StaggeredItem index={index}>
+    ({ item }: { item: CheckoutItem; index: number }) => (
       <View style={[styles.orderItem, { backgroundColor: colors.surface }]}>
       <Image
         source={item.product.image}
@@ -268,7 +385,6 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
         </Text>
       </View>
     </View>
-      </StaggeredItem>
     ),
     [colors, styles],
   );
@@ -280,6 +396,7 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
         date={placedOrder.date}
         time={placedOrder.time}
         customerName={placedOrder.customerName}
+        paymentMethod={paymentMethod}
         items={checkoutItems.map(item => ({
           name: item.product.name,
           quantity: item.quantity,
@@ -287,7 +404,8 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
           lineTotal: item.subtotal,
         }))}
         subtotal={totalBill}
-        grandTotal={totalBill}
+        discounts={appliedCoupon ? [{ label: `Coupon ${appliedCoupon.code}`, amount: discount }] : []}
+        grandTotal={grandTotal}
         message={
           params?.mode === 'buynow'
             ? `Your purchase of ${checkoutItems[0]?.product.name} has been completed. Payment method: ${paymentMethod === 'cod' ? 'Cash on Delivery' : 'Simulated Card Payment'}.`
@@ -304,7 +422,6 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Checkout" />
-      <AnimatedScreenWrapper delay={100} duration={400}>
       <ModalScrollView showsVerticalScrollIndicator={false} style={styles.body}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Order Summary
@@ -340,6 +457,16 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
                 {formatPrice(totalBill)}
             </Text>
           </View>
+          {appliedCoupon && (
+            <View style={styles.totalRow}>
+              <Text style={[styles.totalLabel, { color: SEMANTIC.success }]}>
+                Discount ({appliedCoupon.code})
+              </Text>
+              <Text style={[styles.totalValue, { color: SEMANTIC.success }]}>
+                −{formatPrice(discount)}
+              </Text>
+            </View>
+          )}
           <View
             style={[styles.totalDivider, { backgroundColor: colors.border }]}
           />
@@ -348,10 +475,109 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
               Grand Total
               </Text>
               <Text style={[styles.totalValueBold, { color: colors.primary }]}>
-                {formatPrice(totalBill)}
+                {formatPrice(grandTotal)}
             </Text>
           </View>
         </View>
+
+        {isRealAccount && (
+          <>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Coupon Code
+            </Text>
+            {appliedCoupon ? (
+              <View style={[styles.couponAppliedCard, { backgroundColor: colors.surface, borderColor: SEMANTIC.success }]}>
+                <View style={styles.couponAppliedIconBox}>
+                  <Ionicons name="pricetag" size={18} color={SEMANTIC.success} />
+                </View>
+                <View style={styles.couponAppliedInfo}>
+                  <Text style={[styles.couponAppliedCode, { color: colors.text }]}>{appliedCoupon.code}</Text>
+                  <Text style={[styles.couponAppliedDetail, { color: colors.textSecondary }]}>
+                    {appliedCoupon.discountType === 'percentage'
+                      ? `${appliedCoupon.discountValue}% off — you save ${formatPrice(discount)}`
+                      : `${formatPrice(appliedCoupon.discountValue)} off — you save ${formatPrice(discount)}`}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={handleRemoveCoupon} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Ionicons name="close-circle" size={22} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.couponRow}>
+                <View style={[styles.couponInputBox, { backgroundColor: colors.card, borderColor: couponError ? SEMANTIC.danger : colors.border }]}>
+                  <Ionicons name="pricetag-outline" size={18} color={colors.textSecondary} />
+                  <TextInput
+                    style={[styles.couponInput, { color: colors.text }]}
+                    placeholder="Enter coupon code"
+                    placeholderTextColor={colors.textSecondary}
+                    value={couponInput}
+                    onChangeText={(t) => {
+                      setCouponInput(t.toUpperCase());
+                      if (couponError) setCouponError(null);
+                    }}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    onSubmitEditing={handleApplyCoupon}
+                  />
+                </View>
+                <Button
+                  title="Apply"
+                  onPress={handleApplyCoupon}
+                  loading={couponLoading}
+                  disabled={couponLoading || !couponInput.trim()}
+                  variant="secondary"
+                  fullWidth={false}
+                  style={styles.couponApplyBtn}
+                />
+              </View>
+            )}
+            {couponError ? (
+              <Text style={[styles.couponErrorText, { color: SEMANTIC.danger }]}>{couponError}</Text>
+            ) : null}
+          </>
+        )}
+
+        {isRealAccount && (
+          <>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Shipping Address
+            </Text>
+            {loadingAddresses ? (
+              <ActivityIndicator color={colors.primary} style={{ marginVertical: SPACING.md }} />
+            ) : selectedAddress ? (
+              <TouchableOpacity
+                style={[styles.addressCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={() => setShowAddressPicker(true)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.addressCardIcon}>
+                  <Ionicons name="location" size={20} color={colors.primary} />
+                </View>
+                <View style={styles.addressCardInfo}>
+                  <Text style={[styles.addressCardLabel, { color: colors.text }]}>
+                    {selectedAddress.label} · {selectedAddress.fullName}
+                  </Text>
+                  <Text style={[styles.addressCardLine, { color: colors.textSecondary }]} numberOfLines={2}>
+                    {selectedAddress.line1}{selectedAddress.line2 ? `, ${selectedAddress.line2}` : ''}, {selectedAddress.city}, {selectedAddress.state} {selectedAddress.postalCode}
+                  </Text>
+                </View>
+                <Text style={[styles.addressChangeText, { color: colors.primary }]}>Change</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.addAddressCard, { borderColor: colors.primary }]}
+                onPress={() => navigation.navigate('ShippingAddress')}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+                <Text style={[styles.addAddressText, { color: colors.primary }]}>
+                  Add a shipping address
+                </Text>
+              </TouchableOpacity>
+            )}
+          </>
+        )}
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Payment Method
@@ -412,7 +638,6 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
           );
         })}
       </ModalScrollView>
-      </AnimatedScreenWrapper>
 
       <View style={styles.footer}>
         <Button
@@ -420,14 +645,64 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
             isProcessing
               ? 'Processing...'
               : paymentMethod === 'card'
-              ? `Pay ${formatPrice(totalBill)} — Simulated`
-              : `Place Order — ${formatPrice(totalBill)}`
+              ? `Pay ${formatPrice(grandTotal)} — Simulated`
+              : `Place Order — ${formatPrice(grandTotal)}`
           }
           loading={isProcessing}
           disabled={isProcessing}
           onPress={checkGuestAndProceed}
         />
       </View>
+
+      <ModalSheet
+        visible={showAddressPicker}
+        onClose={() => setShowAddressPicker(false)}
+        title="Select Shipping Address"
+      >
+        <View style={styles.addressPickerBody}>
+          {addresses.map(addr => {
+            const selected = addr.id === selectedAddressId;
+            return (
+              <TouchableOpacity
+                key={addr.id}
+                style={[
+                  styles.addressOption,
+                  { borderColor: selected ? colors.primary : colors.border },
+                ]}
+                onPress={() => {
+                  setSelectedAddressId(addr.id);
+                  setShowAddressPicker(false);
+                }}
+                activeOpacity={0.7}
+              >
+                <View style={styles.addressOptionInfo}>
+                  <Text style={[styles.addressCardLabel, { color: colors.text }]}>
+                    {addr.label} · {addr.fullName}
+                  </Text>
+                  <Text style={[styles.addressCardLine, { color: colors.textSecondary }]} numberOfLines={2}>
+                    {addr.line1}{addr.line2 ? `, ${addr.line2}` : ''}, {addr.city}, {addr.state} {addr.postalCode}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={22}
+                  color={selected ? colors.primary : colors.border}
+                />
+              </TouchableOpacity>
+            );
+          })}
+          <Button
+            title="Add New Address"
+            variant="outline"
+            leftIcon={<Ionicons name="add" size={18} color={colors.primary} />}
+            onPress={() => {
+              setShowAddressPicker(false);
+              navigation.navigate('ShippingAddress');
+            }}
+            style={styles.addAddressButton}
+          />
+        </View>
+      </ModalSheet>
     </SafeAreaView>
   );
 };
@@ -441,6 +716,123 @@ const createStyles = (colors: ThemeColors) =>
     body: {
       flex: 1,
       paddingHorizontal: SPACING.screen,
+    },
+    addressCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      padding: SPACING.md,
+      marginBottom: SPACING.lg,
+      ...shadow(1),
+    },
+    addressCardIcon: {
+      marginRight: SPACING.md,
+    },
+    addressCardInfo: {
+      flex: 1,
+      marginRight: SPACING.sm,
+    },
+    addressCardLabel: {
+      fontSize: FONT_SIZE.md,
+      fontWeight: FONT_WEIGHT.semibold,
+      marginBottom: SPACING.xxs,
+    },
+    addressCardLine: {
+      fontSize: FONT_SIZE.sm,
+    },
+    addressChangeText: {
+      fontSize: FONT_SIZE.sm,
+      fontWeight: FONT_WEIGHT.semibold,
+    },
+    addAddressCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: RADIUS.md,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      padding: SPACING.lg,
+      marginBottom: SPACING.lg,
+      gap: SPACING.sm,
+    },
+    addAddressText: {
+      fontSize: FONT_SIZE.md,
+      fontWeight: FONT_WEIGHT.semibold,
+    },
+    couponRow: {
+      flexDirection: 'row',
+      gap: SPACING.sm,
+      marginBottom: SPACING.lg,
+    },
+    couponInputBox: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      paddingHorizontal: SPACING.md,
+    },
+    couponInput: {
+      flex: 1,
+      fontSize: FONT_SIZE.md,
+      paddingVertical: SPACING.md,
+    },
+    couponApplyBtn: {
+      paddingHorizontal: SPACING.lg,
+    },
+    couponErrorText: {
+      fontSize: FONT_SIZE.sm,
+      marginTop: -SPACING.sm,
+      marginBottom: SPACING.lg,
+    },
+    couponAppliedCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: RADIUS.md,
+      borderWidth: 1.5,
+      padding: SPACING.md,
+      marginBottom: SPACING.lg,
+      gap: SPACING.md,
+    },
+    couponAppliedIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: RADIUS.pill,
+      backgroundColor: SEMANTIC.successBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    couponAppliedInfo: {
+      flex: 1,
+    },
+    couponAppliedCode: {
+      fontSize: FONT_SIZE.md,
+      fontWeight: FONT_WEIGHT.bold,
+    },
+    couponAppliedDetail: {
+      fontSize: FONT_SIZE.sm,
+      marginTop: SPACING.xxs,
+    },
+    addressPickerBody: {
+      padding: SPACING.lg,
+    },
+    addressOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderRadius: RADIUS.md,
+      borderWidth: 1.5,
+      padding: SPACING.md,
+      marginBottom: SPACING.sm,
+    },
+    addressOptionInfo: {
+      flex: 1,
+      marginRight: SPACING.sm,
+    },
+    addAddressButton: {
+      marginTop: SPACING.sm,
     },
     sectionTitle: {
       fontSize: FONT_SIZE['2xl'],

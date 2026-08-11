@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { Request } from 'express';
 import * as authService from '../services/authService';
+import { AuthenticatedRequest } from '../../../middlewares/authenticate';
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -49,7 +50,7 @@ export const verifyEmail = async (
 ): Promise<void> => {
   try {
     const result = await authService.verifyEmail(req.body.email, req.body.otp);
-    res.json({ success: true, ...result });
+    res.json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
@@ -94,6 +95,212 @@ export const resetWithOtp = async (
   }
 };
 
+export const logout = async (
+  _req: AuthenticatedRequest,
+  res: Response,
+  _next: NextFunction,
+): Promise<void> => {
+  res.json({ success: true, message: 'Logged out successfully' });
+};
+
+export const getProfile = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await authService.getProfile(req.user.userId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateProfile = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await authService.updateProfile(req.user.userId, req.body);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const uploadAvatar = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const file = req.file as Express.Multer.File | undefined;
+    if (!file) {
+      res.status(400).json({ success: false, error: { message: 'No image file provided' } });
+      return;
+    }
+    const result = await authService.uploadAvatar(req.user.userId, file);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAddresses = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const addresses = await authService.getAddresses(req.user.userId);
+    res.json({ success: true, data: { addresses } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const addAddress = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const addresses = await authService.addAddress(req.user.userId, req.body);
+    res.status(201).json({ success: true, data: { addresses } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateAddress = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const addresses = await authService.updateAddress(req.user.userId, req.params.addressId, req.body);
+    res.json({ success: true, data: { addresses } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteAddress = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const addresses = await authService.deleteAddress(req.user.userId, req.params.addressId);
+    res.json({ success: true, data: { addresses } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const setDefaultAddress = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const addresses = await authService.setDefaultAddress(req.user.userId, req.params.addressId);
+    res.json({ success: true, data: { addresses } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const submitSellerApplication = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    await authService.submitSellerApplication(req.user.userId, req.body);
+    res.status(201).json({
+      success: true,
+      message: "Your application has been received. We'll review it within 24-48 hours.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSellerApplicationStatus = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await authService.getSellerApplicationStatus(req.user.userId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteAccount = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    await authService.deleteOwnAccount(req.user.userId);
+    res.json({
+      success: true,
+      message: 'Your account is scheduled for deletion. Contact support within 2 days to recover it.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const resetPassword = async (
   req: Request,
   res: Response,
@@ -101,6 +308,27 @@ export const resetPassword = async (
 ): Promise<void> => {
   try {
     const result = await authService.resetPassword(req.body.token, req.body.newPassword);
+    res.json({ success: true, ...result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changePassword = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await authService.changePassword(
+      req.user.userId,
+      req.body.oldPassword,
+      req.body.newPassword,
+    );
     res.json({ success: true, ...result });
   } catch (error) {
     next(error);

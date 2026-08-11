@@ -1,4 +1,33 @@
 import { api } from '../../../services/api/httpClient';
+import { ApiReportMessage, ReportCategory } from '../../reports/api/reportApi';
+
+export interface AdminReportData {
+  _id: string;
+  reporterId: string | { _id: string; firstName: string; lastName: string };
+  productId: string | { _id: string; name: string; slug: string };
+  sellerId: string | { _id: string; firstName: string; lastName: string; email: string };
+  category: ReportCategory;
+  reason: string;
+  status: 'open' | 'resolved';
+  messages: ApiReportMessage[];
+  sellerOpenReportCount: number;
+  createdAt: string;
+}
+
+export interface AdminSellerApplicationData {
+  _id: string;
+  name: string;
+  email: string;
+  application: {
+    status: 'pending' | 'approved' | 'rejected';
+    shopName: string;
+    phone: string;
+    description?: string;
+    location?: string;
+    sellsFromHome: boolean;
+    submittedAt: string;
+  };
+}
 
 export interface AdminUserData {
   _id: string;
@@ -9,9 +38,29 @@ export interface AdminUserData {
   status: string;
   joinDate: string;
   lastLogin: string;
+  isActive: boolean;
   totalOrders: number;
   totalSpent: number;
   isEmailVerified: boolean;
+  suspension: { endsAt: string; reason?: string } | null;
+}
+
+export interface ChurnCustomerData {
+  _id: string;
+  name: string;
+  email: string;
+  lastActiveAt: string;
+  daysInactive: number;
+}
+
+export interface PendingDeletionData {
+  _id: string;
+  name: string;
+  email: string;
+  role: string;
+  deletedAt: string;
+  purgeAt: string;
+  deletionInitiator: 'admin' | 'self';
 }
 
 export interface AdminSellerData {
@@ -20,11 +69,13 @@ export interface AdminSellerData {
   email: string;
   phone: string;
   shopName: string;
+  shopLocation: string | null;
   status: 'approved' | 'pending' | 'rejected';
   joinDate: string;
   totalProducts: number;
   totalRevenue: number;
   totalOrders: number;
+  dashboardSuspension: { reason: string | null; startedAt: string } | null;
 }
 
 export interface AdminProductData {
@@ -35,7 +86,7 @@ export interface AdminProductData {
   price: number;
   stock: number;
   status: string;
-  images: string[];
+  images: { url: string; publicId: string }[];
   sold: number;
   revenue: number;
   createdAt: string;
@@ -50,6 +101,8 @@ export interface AdminOrderData {
   subtotal: number;
   tax: number;
   shipping: number;
+  discount?: number;
+  couponCode?: string;
   total: number;
   status: string;
   paymentStatus: string;
@@ -74,26 +127,77 @@ export interface AdminCategoryData {
 export interface AdminCouponData {
   _id: string;
   code: string;
-  discountType: string;
+  discountType: 'percentage' | 'fixed';
   discountValue: number;
   minPurchase: number;
   maxDiscount?: number;
   usageLimit: number;
   usedCount: number;
+  perUserLimit: number;
   startDate: string;
   endDate: string;
-  status: string;
+  status: 'active' | 'expired' | 'paused';
   appliesTo: string;
+  eligibleUserIds?: string[];
+}
+
+export interface CreateCouponData {
+  code: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  minPurchase?: number;
+  maxDiscount?: number;
+  usageLimit?: number;
+  perUserLimit?: number;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface AdminRefundData {
   _id: string;
   orderId: string;
   customerName: string;
+  category: string | null;
+  categoryLabel: string;
   reason: string;
   amount: number;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: string;
+}
+
+export interface AdminWithdrawalData {
+  _id: string;
+  sellerName: string;
+  sellerEmail: string;
+  amount: number;
+  status: 'pending' | 'approved' | 'rejected' | 'paid';
+  method?: string;
+  note?: string;
+  createdAt: string;
+  processedAt?: string;
+}
+
+export interface AdminDashboardData {
+  totalRevenue: number;
+  totalOrders: number;
+  totalUsers: number;
+  totalSellers: number;
+  totalProducts: number;
+  pendingRefunds: number;
+  revenueTrend: number;
+  ordersTrend: number;
+  usersTrend: number;
+  sellersTrend: number;
+  productsTrend: number;
+}
+
+export interface AdminAnalyticsData {
+  totalRevenue: number;
+  totalOrders: number;
+  totalUsers: number;
+  avgOrderValue: number;
+  dailyRevenue: Array<{ date: string; revenue: number }>;
+  categoryRevenue: Array<{ category: string; revenue: number }>;
 }
 
 export const adminApi = {
@@ -103,12 +207,54 @@ export const adminApi = {
     const response = await api.get('/admin/users', { params });
     return response.data;
   },
+  getUserById: async (id: string): Promise<{ success: boolean; data: { user: AdminUserData } }> => {
+    const response = await api.get(`/admin/users/${id}`);
+    return response.data;
+  },
   updateUser: async (id: string, data: { role?: string; status?: string; firstName?: string; lastName?: string }) => {
     const response = await api.put(`/admin/users/${id}`, data);
     return response.data;
   },
   deleteUser: async (id: string) => {
     const response = await api.delete(`/admin/users/${id}`);
+    return response.data;
+  },
+  suspendUser: async (id: string, data: { durationDays: number; reason?: string }) => {
+    const response = await api.post(`/admin/users/${id}/suspend`, data);
+    return response.data;
+  },
+  liftUserSuspension: async (id: string) => {
+    const response = await api.post(`/admin/users/${id}/lift-suspension`);
+    return response.data;
+  },
+
+  getChurnedCustomers: async (minDays: number): Promise<{
+    success: boolean;
+    data: { customers: ChurnCustomerData[] };
+  }> => {
+    const response = await api.get('/admin/customer-churn', { params: { minDays } });
+    return response.data;
+  },
+  sendChurnCouponOffer: async (data: {
+    userIds: string[];
+    discountType: 'percentage' | 'fixed';
+    discountValue: number;
+    minPurchase?: number;
+    validDays?: number;
+    message?: string;
+  }): Promise<{
+    success: boolean;
+    data: {
+      coupon: { _id: string; code: string; discountType: string; discountValue: number; usageLimit: number; endDate: string };
+      sent: number;
+    };
+  }> => {
+    const response = await api.post('/admin/customer-churn/send-offer', data);
+    return response.data;
+  },
+
+  getPendingDeletions: async (params?: { page?: number; limit?: number }) => {
+    const response = await api.get('/admin/pending-deletions', { params });
     return response.data;
   },
 
@@ -122,6 +268,30 @@ export const adminApi = {
   },
   deleteSeller: async (id: string) => {
     const response = await api.delete(`/admin/sellers/${id}`);
+    return response.data;
+  },
+  suspendSellerDashboard: async (id: string, data: { reason?: string; reportId?: string }) => {
+    const response = await api.post(`/admin/sellers/${id}/suspend-dashboard`, data);
+    return response.data;
+  },
+  liftSellerDashboardSuspension: async (id: string) => {
+    const response = await api.post(`/admin/sellers/${id}/lift-dashboard-suspension`);
+    return response.data;
+  },
+
+  getSellerApplications: async (params?: { page?: number; limit?: number }): Promise<{
+    success: boolean;
+    data: { applications: AdminSellerApplicationData[]; pagination: { page: number; limit: number; total: number; pages: number } };
+  }> => {
+    const response = await api.get('/admin/seller-applications', { params });
+    return response.data;
+  },
+  approveSellerApplication: async (id: string) => {
+    const response = await api.post(`/admin/seller-applications/${id}/approve`);
+    return response.data;
+  },
+  rejectSellerApplication: async (id: string, reason?: string) => {
+    const response = await api.post(`/admin/seller-applications/${id}/reject`, { reason });
     return response.data;
   },
 
@@ -138,12 +308,10 @@ export const adminApi = {
     return response.data;
   },
 
+  // View-only by design: order fulfillment status is the seller's call, not
+  // admin's — there is no updateOrder here on purpose.
   getOrders: async (params?: { page?: number; limit?: number; search?: string; status?: string; paymentStatus?: string }) => {
     const response = await api.get('/admin/orders', { params });
-    return response.data;
-  },
-  updateOrder: async (id: string, data: any) => {
-    const response = await api.put(`/admin/orders/${id}`, data);
     return response.data;
   },
 
@@ -151,12 +319,33 @@ export const adminApi = {
     const response = await api.get('/admin/categories', { params });
     return response.data;
   },
-  createCategory: async (data: { name: string; slug: string; description?: string; isActive?: boolean; sortOrder?: number }) => {
-    const response = await api.post('/admin/categories', data);
+  createCategory: async (
+    data: { name: string; slug: string; description?: string; isActive?: boolean; sortOrder?: number },
+    image: { uri: string; name: string; type: string },
+  ) => {
+    const formData = new FormData();
+    formData.append('name', data.name);
+    formData.append('slug', data.slug);
+    if (data.description !== undefined) formData.append('description', data.description);
+    if (data.isActive !== undefined) formData.append('isActive', String(data.isActive));
+    if (data.sortOrder !== undefined) formData.append('sortOrder', String(data.sortOrder));
+    formData.append('image', image as any);
+    const response = await api.post('/admin/categories', formData);
     return response.data;
   },
-  updateCategory: async (id: string, data: any) => {
-    const response = await api.put(`/admin/categories/${id}`, data);
+  updateCategory: async (
+    id: string,
+    data: { name?: string; slug?: string; description?: string; isActive?: boolean; sortOrder?: number },
+    image?: { uri: string; name: string; type: string },
+  ) => {
+    const formData = new FormData();
+    if (data.name !== undefined) formData.append('name', data.name);
+    if (data.slug !== undefined) formData.append('slug', data.slug);
+    if (data.description !== undefined) formData.append('description', data.description);
+    if (data.isActive !== undefined) formData.append('isActive', String(data.isActive));
+    if (data.sortOrder !== undefined) formData.append('sortOrder', String(data.sortOrder));
+    if (image) formData.append('image', image as any);
+    const response = await api.put(`/admin/categories/${id}`, formData);
     return response.data;
   },
   deleteCategory: async (id: string) => {
@@ -168,16 +357,41 @@ export const adminApi = {
     const response = await api.get('/admin/coupons', { params });
     return response.data;
   },
-  createCoupon: async (data: any) => {
+  createCoupon: async (data: CreateCouponData) => {
     const response = await api.post('/admin/coupons', data);
     return response.data;
   },
-  updateCoupon: async (id: string, data: any) => {
+  updateCoupon: async (id: string, data: Partial<AdminCouponData>) => {
     const response = await api.put(`/admin/coupons/${id}`, data);
     return response.data;
   },
   deleteCoupon: async (id: string) => {
     const response = await api.delete(`/admin/coupons/${id}`);
+    return response.data;
+  },
+
+  getBanners: async (): Promise<{ success: boolean; data: { banners: { _id: string; imageUrl: string; createdAt: string }[] } }> => {
+    const response = await api.get('/admin/banners');
+    return response.data;
+  },
+  createBanner: async (image: { uri: string; name: string; type: string }) => {
+    const formData = new FormData();
+    formData.append('image', image as any);
+    const response = await api.post('/admin/banners', formData);
+    return response.data;
+  },
+  deleteBanner: async (id: string) => {
+    const response = await api.delete(`/admin/banners/${id}`);
+    return response.data;
+  },
+
+  sendBroadcastNotification: async (data: {
+    title: string;
+    body: string;
+    type: 'promotion' | 'system';
+    audience: 'all' | 'customer' | 'seller';
+  }) => {
+    const response = await api.post('/admin/notifications/broadcast', data);
     return response.data;
   },
 
@@ -187,6 +401,53 @@ export const adminApi = {
   },
   updateRefundRequest: async (id: string, action: 'approve' | 'reject') => {
     const response = await api.put(`/admin/refund-requests/${id}`, { action });
+    return response.data;
+  },
+  getDashboard: async (): Promise<{ success: boolean; data: AdminDashboardData }> => {
+    const response = await api.get('/admin/dashboard');
+    return response.data;
+  },
+  getAnalytics: async (): Promise<{ success: boolean; data: AdminAnalyticsData }> => {
+    const response = await api.get('/admin/analytics');
+    return response.data;
+  },
+
+  getWithdrawalRequests: async (params?: { page?: number; limit?: number; status?: string }): Promise<{
+    success: boolean;
+    data: { withdrawals: AdminWithdrawalData[]; pagination: { page: number; limit: number; total: number; pages: number } };
+  }> => {
+    const response = await api.get('/admin/withdrawals', { params });
+    return response.data;
+  },
+  updateWithdrawalRequest: async (id: string, action: 'approve' | 'reject' | 'mark-paid') => {
+    const response = await api.put(`/admin/withdrawals/${id}`, { action });
+    return response.data;
+  },
+
+  getReports: async (params?: { page?: number; limit?: number; status?: string; category?: string }): Promise<{
+    success: boolean;
+    data: { reports: AdminReportData[]; pagination: { page: number; limit: number; total: number; pages: number } };
+  }> => {
+    const response = await api.get('/admin/reports', { params });
+    return response.data;
+  },
+  replyToReport: async (id: string, text: string) => {
+    const response = await api.post(`/admin/reports/${id}/reply`, { text });
+    return response.data;
+  },
+  resolveReport: async (id: string) => {
+    const response = await api.put(`/admin/reports/${id}/resolve`);
+    return response.data;
+  },
+  getReportCategorySummary: async (): Promise<{
+    success: boolean;
+    data: { categories: { category: ReportCategory; openCount: number }[] };
+  }> => {
+    const response = await api.get('/admin/reports/category-summary');
+    return response.data;
+  },
+  sendSellerStrike: async (sellerId: string) => {
+    const response = await api.post(`/admin/reports/seller/${sellerId}/strike`);
     return response.data;
   },
 };

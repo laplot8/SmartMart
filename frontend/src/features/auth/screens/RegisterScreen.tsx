@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   BackHandler,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../../../utils/toast';
@@ -58,6 +59,10 @@ const RegisterScreen = ({ route, navigation }: Props) => {
     confirmPassword?: string;
   }>({});
   const [registerLoading, setRegisterLoading] = useState(false);
+  const lastNameRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const confirmPasswordRef = useRef<TextInput>(null);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -129,7 +134,12 @@ const RegisterScreen = ({ route, navigation }: Props) => {
 
       navigation.reset({
         index: 0,
-        routes: [{ name: 'OTPVerification', params: { email, from: 'register' } }],
+        routes: [
+          {
+            name: 'OTPVerification',
+            params: { email, from: 'register', intendedRole: from === 'seller' ? 'seller' : 'customer' },
+          },
+        ],
       });
     } catch (error) {
     } finally {
@@ -165,9 +175,14 @@ const RegisterScreen = ({ route, navigation }: Props) => {
           }}
           placeholder="First Name"
           error={errors.firstName}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => lastNameRef.current?.focus()}
+          required
         />
 
         <InputField
+          ref={lastNameRef}
           label="Last Name"
           type="name"
           value={lastName}
@@ -177,9 +192,14 @@ const RegisterScreen = ({ route, navigation }: Props) => {
           }}
           placeholder="Last Name"
           error={errors.lastName}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => emailRef.current?.focus()}
+          required
         />
 
         <InputField
+          ref={emailRef}
           label="Email"
           type="email"
           value={email}
@@ -189,9 +209,14 @@ const RegisterScreen = ({ route, navigation }: Props) => {
           }}
           placeholder="Email Address"
           error={errors.email}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          required
         />
 
         <InputField
+          ref={passwordRef}
           label="Password"
           type="password"
           value={password}
@@ -203,6 +228,10 @@ const RegisterScreen = ({ route, navigation }: Props) => {
           placeholder="Password"
           secure
           error={errors.password}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+          required
         />
         {password.length > 0 && (
           <Text style={[styles.strengthText, { color: strength.color }]}>
@@ -211,6 +240,7 @@ const RegisterScreen = ({ route, navigation }: Props) => {
         )}
 
         <InputField
+          ref={confirmPasswordRef}
           label="Confirm Password"
           type="password"
           value={confirmPassword}
@@ -222,6 +252,9 @@ const RegisterScreen = ({ route, navigation }: Props) => {
           placeholder="Confirm Password"
           secure
           error={errors.confirmPassword}
+          returnKeyType="done"
+          onSubmitEditing={handleRegister}
+          required
         />
 
         <TouchableOpacity

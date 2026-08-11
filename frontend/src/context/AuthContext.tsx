@@ -5,11 +5,69 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
 } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { authApi, storeAuthData, loadStoredAuth, clearAuth, User } from '../features/auth/api/authApi';
+import {
+  authApi,
+  storeAuthData,
+  loadStoredAuth,
+  clearAuth,
+  User,
+  SellerApplicationInput,
+} from '../features/auth/api/authApi';
 import { showToast } from '../utils/toast';
+import { showAlert } from '../components/dialogs/CustomAlert';
 import { initPushNotifications, unregisterDeviceFromBackend } from '../services/notification/firebaseMessaging';
+import { setForceLogoutHandler, ForceLogoutPayload } from '../services/api/httpClient';
+import { resetToLogin, resetToMain } from '../navigation/RootNavigation';
+import { addressApi, AddressInput } from '../features/addresses/api/addressApi';
+import { logger } from '../utils/logger';
+
+const GUEST_ADDRESSES_KEY = '@addresses_guest_v2';
+const GUEST_RECENT_SEARCHES_KEY = '@recent_searches_guest';
+
+// Whatever a guest set up locally (saved addresses, recent searches)
+// shouldn't vanish the moment they log in or create an account — fold it
+// into the now-real account, then clear the local guest copy so it isn't
+// merged again on a future login. Cart and wishlist merge themselves inside
+// their own contexts, which already react to this same auth transition.
+const mergeGuestDataIntoAccount = async (userId: string): Promise<void> => {
+  try {
+    const addressesJson = await AsyncStorage.getItem(GUEST_ADDRESSES_KEY);
+    const guestAddresses: Array<AddressInput & { id?: string }> = addressesJson
+      ? JSON.parse(addressesJson)
+      : [];
+    if (guestAddresses.length > 0) {
+      for (const { id: _id, ...input } of guestAddresses) {
+        try {
+          await addressApi.add(input);
+        } catch (e) {
+          logger.error('AuthContext: mergeGuestDataIntoAccount address error', e);
+        }
+      }
+      await AsyncStorage.removeItem(GUEST_ADDRESSES_KEY);
+    }
+  } catch (e) {
+    logger.error('AuthContext: mergeGuestDataIntoAccount addresses error', e);
+  }
+
+  try {
+    const guestRecentJson = await AsyncStorage.getItem(GUEST_RECENT_SEARCHES_KEY);
+    const guestRecent: string[] = guestRecentJson ? JSON.parse(guestRecentJson) : [];
+    if (guestRecent.length > 0) {
+      const realKey = `@recent_searches_${userId}`;
+      const realJson = await AsyncStorage.getItem(realKey);
+      const realRecent: string[] = realJson ? JSON.parse(realJson) : [];
+      const merged = [...guestRecent, ...realRecent.filter((r) => !guestRecent.includes(r))];
+      await AsyncStorage.setItem(realKey, JSON.stringify(merged));
+      await AsyncStorage.removeItem(GUEST_RECENT_SEARCHES_KEY);
+    }
+  } catch (e) {
+    logger.error('AuthContext: mergeGuestDataIntoAccount recent searches error', e);
+  }
+};
 
 interface AuthContextType {
   user: User | null;
@@ -24,14 +82,19 @@ interface AuthContextType {
     phone?: string;
     role?: 'customer' | 'seller';
   }) => Promise<void>;
-  verifyEmail: (email: string, otp: string) => Promise<void>;
+  verifyEmail: (email: string, otp: string) => Promise<User | null>;
   forgotPassword: (email: string) => Promise<void>;
   sendOtp: (email: string) => Promise<void>;
   sendResetOtp: (email: string) => Promise<void>;
   resetWithOtp: (email: string, otp: string, newPassword: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
+  changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   updateUser: (userData: Partial<User>) => Promise<void>;
+  updateAvatar: (image: { uri: string; name: string; type: string }) => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  submitSellerApplication: (data: SellerApplicationInput) => Promise<void>;
   refreshAccessToken: () => Promise<string | null>;
   currentUserId: string | null;
   ready: boolean;
@@ -59,13 +122,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           initPushNotifications();
         }
       } catch (error) {
-        console.error('Failed to initialize auth:', error);
+        logger.error('AuthContext: initializeAuth error', error);
       } finally {
         setIsLoading(false);
       }
     };
 
     initializeAuth();
+  }, []);
+
+  useEffect(() => {
+    const handleForceLogout = ({ code, message }: ForceLogoutPayload) => {
+      setUser(null);
+      showAlert({
+        title: code === 'ACCOUNT_SUSPENDED' ? 'Account Suspended' : 'Account Unavailable',
+        message,
+        variant: 'warning',
+        actions: [{ text: 'OK', onPress: () => resetToLogin() }],
+        onRequestClose: () => resetToLogin(),
+      });
+    };
+    setForceLogoutHandler(handleForceLogout);
+    return () => setForceLogoutHandler(null);
   }, []);
 
   const setCurrentUser = useCallback(async (userId: string | null) => {
@@ -89,13 +167,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setUser(response.data.user);
         showToast.success('Welcome back!');
         initPushNotifications();
+        mergeGuestDataIntoAccount(response.data.user.id).catch((e) =>
+          logger.error('AuthContext: login mergeGuestDataIntoAccount error', e),
+        );
         return response.data.user;
       } else {
         throw new Error('Login failed');
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Login failed';
-      showToast.error(message);
+      const errorCode = error.response?.data?.error?.code;
+      const message = error.response?.data?.error?.message || error.message || 'Login failed';
+      if (errorCode === 'ACCOUNT_SUSPENDED' || errorCode === 'ACCOUNT_DELETED') {
+        showAlert({
+          title: errorCode === 'ACCOUNT_SUSPENDED' ? 'Account Suspended' : 'Account Unavailable',
+          message,
+          variant: 'warning',
+        });
+      } else {
+        showToast.error(message);
+      }
       throw error;
     } finally {
       setIsLoading(false);
@@ -115,14 +205,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         const response = await authApi.register(data);
         if (response.success) {
-          await storeAuthData(response);
-          setUser(response.data.user);
-          showToast.success('Account created successfully!');
+          // No session is established here on purpose — the account isn't
+          // usable until the OTP is verified, otherwise a killed/reopened
+          // app would resume as logged-in before verification ever happens.
+          showToast.success('Account created! Please verify your email.');
         } else {
           throw new Error('Registration failed');
         }
       } catch (error: any) {
-        const message = error.response?.data?.message || error.message || 'Registration failed';
+        const message = error.response?.data?.error?.message || error.message || 'Registration failed';
         showToast.error(message);
         throw error;
       } finally {
@@ -136,19 +227,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const response = await authApi.verifyEmail({ email, otp });
       if (response.success) {
+        await storeAuthData(response);
+        setUser(response.data.user);
         showToast.success('Email verified successfully!');
-        if (user) {
-          setUser({ ...user, isEmailVerified: true });
-        }
+        mergeGuestDataIntoAccount(response.data.user.id).catch((e) =>
+          logger.error('AuthContext: verifyEmail mergeGuestDataIntoAccount error', e),
+        );
+        return response.data.user;
       } else {
         throw new Error('Verification failed');
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Verification failed';
+      const message = error.response?.data?.error?.message || error.message || 'Verification failed';
       showToast.error(message);
       throw error;
     }
-  }, [user]);
+  }, []);
 
   const sendOtp = useCallback(async (email: string) => {
     try {
@@ -159,7 +253,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error('Failed to send OTP');
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Failed to send OTP';
+      const message = error.response?.data?.error?.message || error.message || 'Failed to send OTP';
       showToast.error(message);
       throw error;
     }
@@ -174,7 +268,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error('Failed to send reset code');
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Failed to send reset code';
+      const message = error.response?.data?.error?.message || error.message || 'Failed to send reset code';
       showToast.error(message);
       throw error;
     }
@@ -189,7 +283,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error('Password reset failed');
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Password reset failed';
+      const message = error.response?.data?.error?.message || error.message || 'Password reset failed';
       showToast.error(message);
       throw error;
     }
@@ -204,7 +298,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error('Failed to send reset code');
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Failed to send reset code';
+      const message = error.response?.data?.error?.message || error.message || 'Failed to send reset code';
       showToast.error(message);
       throw error;
     }
@@ -219,7 +313,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         throw new Error('Password reset failed');
       }
     } catch (error: any) {
-      const message = error.response?.data?.message || error.message || 'Password reset failed';
+      const message = error.response?.data?.error?.message || error.message || 'Password reset failed';
+      showToast.error(message);
+      throw error;
+    }
+  }, []);
+
+  const changePassword = useCallback(async (oldPassword: string, newPassword: string) => {
+    try {
+      const response = await authApi.changePassword(oldPassword, newPassword);
+      if (response.success) {
+        showToast.success('Password changed successfully!');
+      } else {
+        throw new Error('Password change failed');
+      }
+    } catch (error: any) {
+      const message = error.response?.data?.error?.message || error.message || 'Failed to change password';
       showToast.error(message);
       throw error;
     }
@@ -229,17 +338,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await unregisterDeviceFromBackend();
     } catch (error) {
-      console.error('Failed to unregister device:', error);
+      logger.error('AuthContext: logout unregisterDevice error', error);
     }
     try {
       await authApi.logout();
     } catch (error) {
-      console.error('Logout API error:', error);
+      logger.error('AuthContext: logout API error', error);
     } finally {
       await clearAuth();
       setUser(null);
       showToast.success('Logged out successfully');
     }
+  }, []);
+
+  const submitSellerApplication = useCallback(async (data: SellerApplicationInput) => {
+    try {
+      await authApi.submitSellerApplication(data);
+      showToast.success("Application received — we'll review it within 24-48 hours.");
+    } catch (error: any) {
+      const message =
+        error.response?.data?.error?.message || error.message || 'Failed to submit application';
+      showToast.error(message);
+      throw error;
+    }
+  }, []);
+
+  const deleteAccount = useCallback(async () => {
+    try {
+      await authApi.deleteAccount();
+    } catch (error: any) {
+      const message = error.response?.data?.error?.message || error.message || 'Failed to delete account';
+      showToast.error(message);
+      throw error;
+    }
+    try {
+      await unregisterDeviceFromBackend();
+    } catch (error) {
+      logger.error('AuthContext: deleteAccount unregisterDevice error', error);
+    }
+    await clearAuth();
+    setUser(null);
   }, []);
 
   const updateUser = useCallback(async (userData: Partial<User>) => {
@@ -249,10 +387,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       await AsyncStorage.setItem('@user_data', JSON.stringify(updatedUser));
       setUser(updatedUser);
     } catch (error) {
-      console.error('Failed to update user:', error);
+      logger.error('AuthContext: updateUser error', error);
       throw error;
     }
   }, [user]);
+
+  const updateAvatar = useCallback(async (image: { uri: string; name: string; type: string }) => {
+    if (!user) return;
+    const updatedUser = await authApi.uploadAvatar(image);
+    await AsyncStorage.setItem('@user_data', JSON.stringify(updatedUser));
+    setUser(updatedUser);
+  }, [user]);
+
+  const refreshProfile = useCallback(async (): Promise<void> => {
+    if (!user) return;
+    try {
+      const freshUser = await authApi.getProfile();
+      const previousRole = user.role;
+      await AsyncStorage.setItem('@user_data', JSON.stringify(freshUser));
+      setUser(freshUser);
+
+      // The access token only ever carries the role it was ISSUED with, so
+      // an admin changing this user's role mid-session (e.g. demoting an
+      // admin to a seller) would otherwise leave them looking at a stale
+      // Admin/Seller UI until their token happens to refresh. Every reload
+      // anywhere in the app re-syncs against the DB via this function (see
+      // useRefresh.ts and the AppState listener below), so this catches it
+      // promptly and kicks them back to a screen valid for every role.
+      if (
+        freshUser.role !== previousRole &&
+        (previousRole === 'admin' || previousRole === 'seller')
+      ) {
+        resetToMain();
+        showAlert({
+          title: 'Account Access Changed',
+          message: `Your account role has been changed to "${freshUser.role}". You've been moved back to the main app.`,
+          variant: 'warning',
+        });
+      }
+    } catch (error) {
+      logger.error('AuthContext: refreshProfile error', error);
+    }
+  }, [user]);
+
+  // Covers reopening the app from the background — the other half of "every
+  // reload re-syncs the session" (pull-to-refresh is covered in useRefresh.ts).
+  // Throttled so rapid background/foreground cycles (or OS-level spurious
+  // 'active' events) can't fire a wall of profile requests.
+  const lastForegroundRefreshAtRef = useRef(0);
+  const FOREGROUND_REFRESH_MIN_INTERVAL_MS = 20000;
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') return;
+      const now = Date.now();
+      if (now - lastForegroundRefreshAtRef.current < FOREGROUND_REFRESH_MIN_INTERVAL_MS) {
+        return;
+      }
+      lastForegroundRefreshAtRef.current = now;
+      refreshProfile();
+    });
+    return () => subscription.remove();
+  }, [refreshProfile]);
 
   const refreshAccessToken = useCallback(async (): Promise<string | null> => {
     try {
@@ -266,7 +462,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       return null;
     } catch (error) {
-      console.error('Token refresh failed:', error);
+      logger.error('AuthContext: refreshAccessToken error', error);
       return null;
     }
   }, []);
@@ -284,8 +480,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       sendResetOtp,
       resetWithOtp,
       resetPassword,
+      changePassword,
       logout,
+      deleteAccount,
       updateUser,
+      updateAvatar,
+      refreshProfile,
+      submitSellerApplication,
       refreshAccessToken,
       currentUserId,
       ready,
@@ -303,8 +504,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       sendResetOtp,
       resetWithOtp,
       resetPassword,
+      changePassword,
       logout,
+      deleteAccount,
       updateUser,
+      updateAvatar,
+      refreshProfile,
+      submitSellerApplication,
       refreshAccessToken,
       currentUserId,
       ready,

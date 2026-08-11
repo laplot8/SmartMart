@@ -1,8 +1,16 @@
 import mongoose, { Schema, Model } from 'mongoose';
 import { IBaseDocument } from './baseModel';
 
-export type OrderStatus = 'placed' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
+export type OrderStatus = 'placed' | 'packed' | 'shipped' | 'delivered' | 'received' | 'cancelled';
 export type RefundStatus = 'none' | 'requested' | 'approved' | 'rejected' | 'processed';
+export type RefundCategory =
+  | 'damaged'
+  | 'wrong_item'
+  | 'not_as_described'
+  | 'missing_parts'
+  | 'quality'
+  | 'late_delivery'
+  | 'other';
 
 export interface IOrderItem {
   productId: mongoose.Types.ObjectId;
@@ -21,10 +29,15 @@ export interface IOrder extends IBaseDocument {
   subtotal: number;
   tax: number;
   shipping: number;
+  discount: number;
+  couponCode?: string;
   total: number;
   currency: string;
   status: OrderStatus;
   refundStatus: RefundStatus;
+  refundRequestCount?: number;
+  refundCategory?: RefundCategory;
+  refundReason?: string;
   shippingAddress: IShippingAddress;
   paymentMethod: string;
   paymentStatus: 'pending' | 'paid' | 'refunded' | 'failed';
@@ -34,6 +47,8 @@ export interface IOrder extends IBaseDocument {
 }
 
 export interface IShippingAddress {
+  fullName?: string;
+  phone?: string;
   line1: string;
   line2?: string;
   city: string;
@@ -62,6 +77,8 @@ const orderItemSchema = new Schema<IOrderItem>(
 
 const shippingAddressSchema = new Schema<IShippingAddress>(
   {
+    fullName: { type: String },
+    phone: { type: String },
     line1: { type: String, required: true },
     line2: { type: String },
     city: { type: String, required: true },
@@ -96,11 +113,13 @@ const OrderSchema = new Schema<IOrder, IOrderModel>(
     subtotal: { type: Number, required: true, min: 0 },
     tax: { type: Number, default: 0, min: 0 },
     shipping: { type: Number, default: 0, min: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    couponCode: { type: String },
     total: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'USD' },
     status: {
       type: String,
-      enum: ['placed', 'packed', 'shipped', 'delivered', 'cancelled'],
+      enum: ['placed', 'packed', 'shipped', 'delivered', 'received', 'cancelled'],
       default: 'placed',
     },
     refundStatus: {
@@ -108,6 +127,24 @@ const OrderSchema = new Schema<IOrder, IOrderModel>(
       enum: ['none', 'requested', 'approved', 'rejected', 'processed'],
       default: 'none',
     },
+    refundRequestCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    refundCategory: {
+      type: String,
+      enum: [
+        'damaged',
+        'wrong_item',
+        'not_as_described',
+        'missing_parts',
+        'quality',
+        'late_delivery',
+        'other',
+      ],
+    },
+    refundReason: { type: String },
     shippingAddress: { type: shippingAddressSchema, required: true },
     paymentMethod: { type: String, required: true },
     paymentStatus: {
@@ -129,6 +166,7 @@ OrderSchema.index({ status: 1 });
 OrderSchema.index({ refundStatus: 1 });
 OrderSchema.index({ paymentStatus: 1 });
 OrderSchema.index({ updatedAt: -1 });
+OrderSchema.index({ userId: 1, couponCode: 1 });
 
 const generateOrderNumber = (): string => {
   const prefix = 'ORD';

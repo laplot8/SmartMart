@@ -1,5 +1,14 @@
 import { api } from '../../../services/api/httpClient';
 
+export type RefundCategory =
+  | 'damaged'
+  | 'wrong_item'
+  | 'not_as_described'
+  | 'missing_parts'
+  | 'quality'
+  | 'late_delivery'
+  | 'other';
+
 export interface ApiOrderItem {
   productId: string;
   name: string;
@@ -17,6 +26,8 @@ export interface ApiOrder {
   subtotal: number;
   tax: number;
   shipping: number;
+  discount?: number;
+  couponCode?: string;
   total: number;
   currency: string;
   status: string;
@@ -90,10 +101,19 @@ const STATUS_MAP: Record<string, string> = {
   packed: 'Packed',
   shipped: 'Shipped',
   delivered: 'Delivered',
+  received: 'Received',
   cancelled: 'Cancelled',
 };
 
 export const displayStatus = (status: string): string => STATUS_MAP[status] || status;
+
+export interface CouponPreview {
+  code: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  discount: number;
+  total: number;
+}
 
 export const orderApi = {
   create: async (data: {
@@ -106,8 +126,17 @@ export const orderApi = {
       country: string;
     };
     paymentMethod: string;
+    couponCode?: string;
   }): Promise<{ success: boolean; data: { order: ApiOrder } }> => {
     const response = await api.post('/orders', data);
+    return response.data;
+  },
+
+  validateCoupon: async (
+    code: string,
+    subtotal: number,
+  ): Promise<{ success: boolean; data: CouponPreview }> => {
+    const response = await api.post('/orders/validate-coupon', { code, subtotal });
     return response.data;
   },
 
@@ -121,8 +150,22 @@ export const orderApi = {
     return response.data;
   },
 
-  requestRefund: async (id: string, reason?: string): Promise<{ success: boolean; data: { order: ApiOrder } }> => {
-    const response = await api.post(`/orders/${id}/refund-request`, { reason });
+  requestRefund: async (
+    id: string,
+    category: RefundCategory,
+    reason: string,
+  ): Promise<{ success: boolean; data: { order: ApiOrder } }> => {
+    const response = await api.post(`/orders/${id}/refund-request`, { category, reason });
+    return response.data;
+  },
+
+  cancel: async (id: string): Promise<{ success: boolean; data: { order: ApiOrder } }> => {
+    const response = await api.patch(`/orders/${id}/cancel`);
+    return response.data;
+  },
+
+  markReceived: async (id: string): Promise<{ success: boolean; data: { order: ApiOrder } }> => {
+    const response = await api.patch(`/orders/${id}/receive`);
     return response.data;
   },
 
@@ -131,6 +174,7 @@ export const orderApi = {
     data: {
       currentStatus: string;
       refundStatus: string;
+      refundRequestCount: number;
       trackingNumber: string | null;
       trackingUrl: string | null;
       cancelled: boolean;

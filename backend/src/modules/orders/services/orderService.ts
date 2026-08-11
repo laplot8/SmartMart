@@ -2,15 +2,20 @@ import { AppError } from '../../../errors';
 import { validateTransition, restoreStockForOrder } from '../../../utils/orderStatus';
 import * as orderRepository from '../repositories/orderRepository';
 import * as productRepository from '../../products/repositories/productRepository';
-import * as cartRepository from '../../cart/repositories/cartRepository';
+import { bumpInterest } from '../../../utils/interests';
 import {
   notifyOrderPlaced,
   notifySellerNewOrder,
   notifyAdminRefundRequest,
+  notifyRefundRequested,
+  notifyOrderCancelled,
+  notifyOrderReceived,
 } from '../../../services/notificationService';
 import { Types } from 'mongoose';
 import type { ShippingAddressDto } from '../dto/orderDto';
-import type { IOrder } from '../../../models/Order';
+import type { IOrder, RefundCategory } from '../../../models/Order';
+import { refundCategoryLabel } from '../../../utils/refundCategory';
+import { validateCoupon, redeemCoupon, computeDiscount } from '../../../utils/couponService';
 
 export const createOrder = async (
   userId: string,
@@ -18,9 +23,10 @@ export const createOrder = async (
     items: Array<{ productId: string; quantity: number }>;
     shippingAddress: ShippingAddressDto;
     paymentMethod: string;
+    couponCode?: string;
   },
 ) => {
-  const { items, shippingAddress, paymentMethod } = body;
+  const { items, shippingAddress, paymentMethod, couponCode } = body;
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     throw new AppError('At least one item is required', 400);
@@ -49,7 +55,7 @@ export const createOrder = async (
       throw new AppError(`Product not found: ${item.productId}`, 404);
     }
 
-    if (product.status !== 'active') {
+    if (product.status !== 'active' || product.isDeleted || product.hiddenByAccountAction) {
       throw new AppError(`"${product.name}" is not available`, 400);
     }
 
@@ -66,14 +72,27 @@ export const createOrder = async (
       price: product.price,
       quantity: item.quantity,
       total: product.price * item.quantity,
-      image: product.images?.[0] || '',
+      image: product.images?.[0]?.url || '',
     });
+
+    await bumpInterest(userId, product.category, 3);
   }
 
   const subtotal = resolvedItems.reduce((sum, i) => sum + i.total, 0);
   const taxRate = 0;
   const shipping = 0;
-  const total = subtotal + taxRate + shipping;
+
+  // Re-validated here against the server-derived subtotal — never the
+  // client's — exactly like price/stock above; a coupon "applied" during
+  // checkout preview is not trusted to still be valid moments later.
+  let discount = 0;
+  let redeemedCoupon: Awaited<ReturnType<typeof validateCoupon>> | null = null;
+  if (couponCode) {
+    redeemedCoupon = await validateCoupon(couponCode, userId, subtotal);
+    discount = computeDiscount(redeemedCoupon, subtotal);
+  }
+
+  const total = Math.max(0, subtotal + taxRate + shipping - discount);
 
   const firstProduct = await productRepository.findProductById(resolvedItems[0].productId);
 
@@ -84,12 +103,18 @@ export const createOrder = async (
     subtotal,
     tax: taxRate,
     shipping,
+    discount,
+    couponCode: redeemedCoupon?.code,
     total,
     shippingAddress,
     paymentMethod,
     paymentStatus: 'paid',
     status: 'placed',
   });
+
+  if (redeemedCoupon) {
+    await redeemCoupon(redeemedCoupon._id as Types.ObjectId);
+  }
 
   for (const item of resolvedItems) {
     await productRepository.incrementProductStats(
@@ -100,12 +125,25 @@ export const createOrder = async (
     );
   }
 
-  await cartRepository.clearCartItems(userId);
-
   notifyOrderPlaced(order);
   notifySellerNewOrder(order);
 
   return { order };
+};
+
+export const validateCouponForCheckout = async (userId: string, code: string, subtotal: number) => {
+  if (typeof subtotal !== 'number' || subtotal <= 0) {
+    throw new AppError('A valid order subtotal is required', 400);
+  }
+  const coupon = await validateCoupon(code, userId, subtotal);
+  const discount = computeDiscount(coupon, subtotal);
+  return {
+    code: coupon.code,
+    discountType: coupon.discountType,
+    discountValue: coupon.discountValue,
+    discount,
+    total: Math.max(0, subtotal - discount),
+  };
 };
 
 export const getOrders = async (userId: string) => {
@@ -147,20 +185,70 @@ export const updateOrderStatus = async (orderId: string, newStatus: string): Pro
   }
 };
 
-export const requestRefund = async (userId: string, orderId: string, reason?: string) => {
+export const cancelOrder = async (userId: string, orderId: string) => {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new AppError('Order not found', 404);
   if (order.userId.toString() !== userId) throw new AppError('Unauthorized', 403);
-  if (order.status !== 'delivered')
+  if (!validateTransition(order.status, 'cancelled')) {
+    throw new AppError(`Cannot cancel an order that is already "${order.status}"`, 400);
+  }
+
+  order.status = 'cancelled';
+  order.notes = `${order.notes ? order.notes + '\n' : ''}Cancelled by customer on ${new Date().toISOString()}`;
+  await orderRepository.saveOrder(order);
+  await restoreStockForOrder(order);
+
+  notifyOrderCancelled(order);
+
+  return { order };
+};
+
+export const markOrderReceived = async (userId: string, orderId: string) => {
+  const order = await orderRepository.findOrderById(orderId);
+  if (!order) throw new AppError('Order not found', 404);
+  if (order.userId.toString() !== userId) throw new AppError('Unauthorized', 403);
+  if (!validateTransition(order.status, 'received')) {
+    throw new AppError(`Cannot mark as received from status "${order.status}"`, 400);
+  }
+
+  order.status = 'received';
+  await orderRepository.saveOrder(order);
+
+  notifyOrderReceived(order);
+
+  return { order };
+};
+
+export const requestRefund = async (
+  userId: string,
+  orderId: string,
+  category: RefundCategory,
+  reason: string,
+) => {
+  const order = await orderRepository.findOrderById(orderId);
+  if (!order) throw new AppError('Order not found', 404);
+  if (order.userId.toString() !== userId) throw new AppError('Unauthorized', 403);
+  if (order.status !== 'delivered' && order.status !== 'received')
     throw new AppError('Refund is only available for delivered orders', 400);
-  if (order.refundStatus !== 'none')
+
+  // First request, or exactly one re-request allowed after a rejection.
+  // A second rejection (or any approval) ends the refund journey.
+  const refundRequestCount = order.refundRequestCount ?? 0;
+  const canReRequest = order.refundStatus === 'rejected' && refundRequestCount === 1;
+  if (order.refundStatus !== 'none' && !canReRequest)
     throw new AppError('Refund already requested or processed', 400);
 
   order.refundStatus = 'requested';
-  order.notes = `${order.notes ? order.notes + '\n' : ''}Refund requested on ${new Date().toISOString()}${reason ? ': ' + reason : ''}`;
+  order.refundRequestCount = refundRequestCount + 1;
+  order.refundCategory = category;
+  order.refundReason = reason;
+  // Kept as a chronological audit trail (distinct from refundCategory/
+  // refundReason, which always reflect only the current request) — admin
+  // approve/reject actions append to this same log below.
+  order.notes = `${order.notes ? order.notes + '\n' : ''}Refund requested on ${new Date().toISOString()}: ${refundCategoryLabel(category)} — ${reason}`;
   await orderRepository.saveOrder(order);
 
-  notifyAdminRefundRequest(order);
+  await Promise.all([notifyRefundRequested(order), notifyAdminRefundRequest(order)]);
 
   return { order };
 };
@@ -172,7 +260,7 @@ export const getOrderTracking = async (userId: string, orderId: string) => {
 
   const steps: Array<{ key: string; label: string; date?: string; time?: string }> = [];
   const allStatuses = ['placed', 'packed', 'shipped', 'delivered'];
-  const currentIdx = allStatuses.indexOf(order.status);
+  const currentIdx = allStatuses.indexOf(order.status === 'received' ? 'delivered' : order.status);
 
   for (let i = 0; i < allStatuses.length; i++) {
     const s = allStatuses[i];
@@ -192,6 +280,7 @@ export const getOrderTracking = async (userId: string, orderId: string) => {
   return {
     currentStatus: order.status,
     refundStatus: order.refundStatus,
+    refundRequestCount: order.refundRequestCount ?? 0,
     trackingNumber: order.trackingNumber || null,
     trackingUrl: order.trackingUrl || null,
     cancelled: order.status === 'cancelled',

@@ -16,18 +16,22 @@ import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { sellerApi, SellerProductData } from '../../../features/seller/api/sellerApi';
+import { categoryApi } from '../../../features/categories/api/categoryApi';
 import { formatPrice } from '../../../utils/format';
+import { logger } from '../../../utils/logger';
 import {
   SPACING,
   RADIUS,
   FONT_SIZE,
   FONT_WEIGHT,
+  shadow,
 } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<SellerStackParamList, 'SellerProductList'>;
 
-const FILTER_CATEGORIES = ['All', 'Electronics', 'Clothing', 'Accessories', 'Home', 'Sports'];
 const ITEMS_PER_PAGE = 5;
 
 const SellerProductListScreen = ({ navigation }: Props) => {
@@ -39,6 +43,14 @@ const SellerProductListScreen = ({ navigation }: Props) => {
   const [products, setProducts] = useState<SellerProductData[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
+  const [filterCategories, setFilterCategories] = useState<string[]>(['All']);
+
+  useEffect(() => {
+    categoryApi
+      .list()
+      .then(res => setFilterCategories(['All', ...res.data.categories.map(c => c.name)]))
+      .catch(e => logger.error('SellerProductListScreen: fetch categories error', e));
+  }, []);
 
   const fetchProducts = useCallback(async () => {
     try {
@@ -66,6 +78,12 @@ const SellerProductListScreen = ({ navigation }: Props) => {
     });
     return unsubscribe;
   }, [navigation, fetchProducts]);
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchProducts();
+    }, [fetchProducts]),
+  );
 
   const filteredProducts = useMemo(() => {
     if (selectedCategory === 'All') return products;
@@ -97,6 +115,9 @@ const SellerProductListScreen = ({ navigation }: Props) => {
       <ModalScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <View style={styles.searchRow}>
           <View style={[styles.searchInput, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -117,7 +138,7 @@ const SellerProductListScreen = ({ navigation }: Props) => {
         </View>
 
         <FlatList
-          data={FILTER_CATEGORIES}
+          data={filterCategories}
           horizontal
           keyExtractor={item => item}
           showsHorizontalScrollIndicator={false}
@@ -281,10 +302,11 @@ const createStyles = (_colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      borderRadius: RADIUS.md,
+      borderRadius: RADIUS.lg,
       borderWidth: 1,
-      padding: SPACING.md,
-      marginBottom: SPACING.sm,
+      padding: SPACING.lg,
+      marginBottom: SPACING.md,
+      ...shadow(1),
     },
     productRowLeft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, flex: 1 },
     thumbnail: {

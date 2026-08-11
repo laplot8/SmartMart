@@ -31,10 +31,24 @@ const StatCard: React.FC<StatCardProps> = ({
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.row}>
         <View style={styles.info}>
-          <Text style={[styles.title, { color: colors.textSecondary }]}>{title}</Text>
-          <Text style={[styles.value, { color: colors.text }]}>{value}</Text>
+          <Text
+            style={[styles.title, { color: colors.textSecondary }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {title}
+          </Text>
+          <Text
+            style={[styles.value, { color: colors.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+          >
+            {value}
+          </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>{subtitle}</Text>
           ) : null}
         </View>
         <View style={[styles.iconBox, { backgroundColor: iconBgColor }]}>
@@ -56,6 +70,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     padding: SPACING.lg,
+    minHeight: 140,
+    justifyContent: 'center',
     ...shadow(2),
   },
   row: {

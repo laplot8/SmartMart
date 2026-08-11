@@ -2,8 +2,11 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../app';
 import { Product, IProduct } from '../models/Product';
+import { User } from '../models/User';
 
 const shippingAddress = {
+  fullName: 'Test User',
+  phone: '555-0100',
   line1: '123 Test St',
   city: 'Testville',
   state: 'TS',
@@ -12,12 +15,17 @@ const shippingAddress = {
 };
 
 async function registerAndGetToken(email: string): Promise<string> {
-  const res = await request(app).post('/auth/register').send({
+  await request(app).post('/auth/register').send({
     email,
     password: 'Pass123!',
     firstName: 'Test',
     lastName: 'User',
   });
+  const user = await User.findOne({ email: email.toLowerCase() }).select('+otp');
+  const otp = user?.otp;
+  const res = await request(app)
+    .post('/auth/verify-email')
+    .send({ email, otp });
   return res.body.data.accessToken;
 }
 
@@ -27,10 +35,12 @@ async function createProduct(overrides: Partial<IProduct> = {}) {
     slug: `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     description: 'Test description',
     price: 29.99,
+    costPrice: 15,
+    retailPrice: 29.99,
     category: new mongoose.Types.ObjectId().toString(),
     stock: 10,
     status: 'active',
-    images: ['https://example.com/img.jpg'],
+    images: [{ url: 'https://example.com/img.jpg', publicId: 'test/img' }],
     brand: 'TestBrand',
     sku: `TST-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     sellerId: new mongoose.Types.ObjectId(),

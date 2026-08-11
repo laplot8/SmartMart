@@ -29,7 +29,11 @@ export const markAsRead = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    const result = await notificationService.markAsRead(req.user.userId, req.params.id);
+    const result = await notificationService.markAsRead(
+      req.user.userId,
+      req.params.id,
+      req.query.target as string | undefined,
+    );
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);
@@ -46,8 +50,52 @@ export const markAllAsRead = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    await notificationService.markAllAsRead(req.user.userId);
+    await notificationService.markAllAsRead(
+      req.user.userId,
+      req.query.target as string | undefined,
+    );
     res.json({ success: true, message: 'All notifications marked as read' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteNotification = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    await notificationService.deleteNotification(
+      req.user.userId,
+      req.params.id,
+      req.query.target as string | undefined,
+    );
+    res.json({ success: true, message: 'Notification deleted' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteAllNotifications = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    await notificationService.deleteAllNotifications(
+      req.user.userId,
+      req.query.target as string | undefined,
+    );
+    res.json({ success: true, message: 'All notifications deleted' });
   } catch (error) {
     next(error);
   }

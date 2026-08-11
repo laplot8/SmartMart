@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, FONT_SIZE, FONT_WEIGHT } from '../../app/theme/design';
@@ -14,8 +14,16 @@ interface EmptyStateProps {
 
 const EmptyState = ({ icon, title, subtitle, action }: EmptyStateProps) => {
   const { colors } = useTheme();
+  // Most call sites render this inside a ScrollView/FlatList — content that
+  // sizes to its own height, not the screen's — so `flex: 1` alone has
+  // nothing to fill against and the state ends up hugging the top instead
+  // of sitting in the middle of the screen. A window-relative minHeight
+  // gives it real space to center within regardless of what it's nested
+  // inside, without every one of this component's 25+ call sites having to
+  // restructure their scroll container just for this.
+  const { height } = useWindowDimensions();
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { minHeight: height * 0.6 }]}>
       {icon ? (
         <Ionicons
           name={icon}

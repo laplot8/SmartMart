@@ -70,6 +70,16 @@ const SearchScreen = () => {
 
   const [allProducts, setAllProducts] = useState<MappedProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [popularSearches, setPopularSearches] = useState<{ id: string; name: string }[]>([]);
+
+  const fetchPopularSearches = useCallback(async () => {
+    try {
+      const res = await productApi.getPopularSearches();
+      setPopularSearches(res.data.products.map(p => ({ id: p._id, name: p.name })));
+    } catch (error) {
+      logger.error('SearchScreen: fetch popular searches error', error);
+    }
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -82,15 +92,11 @@ const SearchScreen = () => {
         setLoading(false);
       }
     })();
-  }, []);
+    fetchPopularSearches();
+  }, [fetchPopularSearches]);
 
   const brandList = useMemo(
-    () => Array.from(new Set(allProducts.map(p => p.brand))).sort(),
-    [allProducts],
-  );
-
-  const popularProducts = useMemo(
-    () => [...allProducts].sort((a, b) => b.rating - a.rating).slice(0, 8),
+    () => Array.from(new Set(allProducts.map(p => p.brand).filter(Boolean))).sort(),
     [allProducts],
   );
 
@@ -115,7 +121,8 @@ const SearchScreen = () => {
       } catch (error) {
         logger.error('SearchScreen: refresh error', error);
       }
-    }, []),
+      await fetchPopularSearches();
+    }, [fetchPopularSearches]),
   );
 
   useEffect(() => {
@@ -161,6 +168,7 @@ const SearchScreen = () => {
       try {
         await AsyncStorage.setItem(recentKey, JSON.stringify(next));
       } catch (e) { logger.error('SearchScreen: saveRecent error', e); }
+      productApi.trackSearch(trimmed);
     },
     [recent, recentKey],
   );
@@ -297,24 +305,26 @@ const SearchScreen = () => {
           </View>
         </View>
       )}
-      <View style={[styles.block, styles.recentBlock]}>
-        <Text style={[styles.blockTitle, styles.popularBlockTitle, { color: colors.text }]}>
-          Popular Searches
-        </Text>
-        <View style={styles.chipWrap}>
-          {popularProducts.map(p => (
-            <TouchableOpacity
-              key={p.id}
-              style={[styles.suggestionChip, styles.recentChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              onPress={() => searchFromChip(p.name)}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="trending-up-outline" size={15} color={colors.primary} style={styles.suggestionIcon} />
-              <Text style={[styles.suggestionText, { color: colors.text }]} numberOfLines={1}>{p.name}</Text>
-            </TouchableOpacity>
-          ))}
+      {popularSearches.length > 0 && (
+        <View style={[styles.block, styles.recentBlock]}>
+          <Text style={[styles.blockTitle, styles.popularBlockTitle, { color: colors.text }]}>
+            Popular Searches
+          </Text>
+          <View style={styles.chipWrap}>
+            {popularSearches.map(p => (
+              <TouchableOpacity
+                key={p.id}
+                style={[styles.suggestionChip, styles.recentChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                onPress={() => searchFromChip(p.name)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="trending-up-outline" size={15} color={colors.primary} style={styles.suggestionIcon} />
+                <Text style={[styles.suggestionText, { color: colors.text }]} numberOfLines={1}>{p.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
-      </View>
+      )}
     </View>
   );
 
@@ -415,6 +425,9 @@ const SearchScreen = () => {
           contentContainerStyle={styles.discoveryScroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
         >
           {renderDiscovery()}
         </ModalScrollView>

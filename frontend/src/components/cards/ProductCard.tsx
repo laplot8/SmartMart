@@ -3,9 +3,11 @@ import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { useCart } from '../../context/CartContext';
+import { useWishlist } from '../../context/WishlistContext';
 import { Product } from '../../constants/Products';
 import { showToast } from '../../utils/toast';
 import { formatPrice } from '../../utils/format';
+import RatingStars from '../common/RatingStars';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {
@@ -27,11 +29,15 @@ const ProductCard = ({ product, compact = false }: Props) => {
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<any>();
   const { addToCart } = useCart();
-  const [stockLoaded, setStockLoaded] = useState(false);
+  const { isWishlisted, toggleWishlist } = useWishlist();
+  const wishlisted = isWishlisted(product.id);
   const [currentStock, setCurrentStock] = useState(product.stock);
 
   useEffect(() => {
-    const loadStock = async () => {
+    setCurrentStock(product.stock);
+    // Guest-only local stock override (see utils/stock.ts) — applied
+    // non-blockingly so the card never has to wait on it to render.
+    const loadStockOverride = async () => {
       try {
         const stockJson = await AsyncStorage.getItem('@product_stock');
         if (stockJson) {
@@ -42,17 +48,14 @@ const ProductCard = ({ product, compact = false }: Props) => {
         }
       } catch (error) {
         logger.error('Error loading stock override:', error);
-      } finally {
-        setStockLoaded(true);
       }
     };
-    loadStock();
-  }, [product.id]);
-
-  if (!stockLoaded) return null;
+    loadStockOverride();
+  }, [product.id, product.stock]);
 
   const isOutOfStock = currentStock <= 0;
   const isLowStock = currentStock > 0 && currentStock <= 5;
+  const hasDiscount = !!product.discountPercent && product.discountPercent > 0 && product.retailPrice !== undefined;
 
   const handleAddToCart = (e: any) => {
     e.stopPropagation();
@@ -77,51 +80,13 @@ const ProductCard = ({ product, compact = false }: Props) => {
     });
   };
 
-  const handleNavigateToDetail = () => {
-    navigation.navigate('ProductDetail', { productId: product.id });
+  const handleToggleWishlist = (e: any) => {
+    e.stopPropagation();
+    toggleWishlist(product);
   };
 
-  const renderStars = (rating: number) => {
-    const fullStars = Math.floor(rating);
-    const hasHalf = rating - fullStars >= 0.5;
-    const emptyStars = 5 - fullStars - (hasHalf ? 1 : 0);
-    return (
-      <View style={styles.ratingRow}>
-        {Array(fullStars)
-          .fill(null)
-          .map((_, i) => (
-            <Ionicons
-              key={`full-${i}`}
-              name="star"
-              size={14}
-              color={SEMANTIC.star}
-              style={styles.ratingIcon}
-            />
-          ))}
-        {hasHalf && (
-          <Ionicons
-            name="star-half"
-            size={14}
-            color={SEMANTIC.star}
-            style={styles.ratingIcon}
-          />
-        )}
-        {Array(emptyStars)
-          .fill(null)
-          .map((_, i) => (
-            <Ionicons
-              key={`empty-${i}`}
-              name="star-outline"
-              size={14}
-              color={SEMANTIC.star}
-              style={styles.ratingIcon}
-            />
-          ))}
-        <Text style={[styles.ratingText, { color: colors.textSecondary }]}>
-          {rating.toFixed(1)}
-        </Text>
-      </View>
-    );
+  const handleNavigateToDetail = () => {
+    navigation.navigate('ProductDetail', { productId: product.id });
   };
 
   return (
@@ -138,23 +103,42 @@ const ProductCard = ({ product, compact = false }: Props) => {
         ]}
       >
         <Image source={product.image} style={styles.image} resizeMode="cover" />
-        {!compact && isLowStock && !isOutOfStock && (
-          <View
-            style={[
-              styles.stockBadge,
-              { backgroundColor: isDark ? SEMANTIC.warning + '1A' : SEMANTIC.warningBg },
-            ]}
-          >
-            <Text
+        <TouchableOpacity
+          style={styles.wishlistButton}
+          onPress={handleToggleWishlist}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons
+            name={wishlisted ? 'heart' : 'heart-outline'}
+            size={18}
+            color={wishlisted ? SEMANTIC.danger : '#FFFFFF'}
+          />
+        </TouchableOpacity>
+        <View style={styles.topLeftBadges}>
+          {hasDiscount && (
+            <View style={[styles.discountBadge, { backgroundColor: SEMANTIC.danger }]}>
+              <Text style={styles.discountBadgeText}>-{product.discountPercent}%</Text>
+            </View>
+          )}
+          {!compact && isLowStock && !isOutOfStock && (
+            <View
               style={[
-                styles.stockText,
-                { color: isDark ? SEMANTIC.warning : SEMANTIC.warningText },
+                styles.stockBadge,
+                { backgroundColor: isDark ? SEMANTIC.warning + '1A' : SEMANTIC.warningBg },
               ]}
             >
-              Only {currentStock} left
-            </Text>
-          </View>
-        )}
+              <Text
+                style={[
+                  styles.stockText,
+                  { color: isDark ? SEMANTIC.warning : SEMANTIC.warningText },
+                ]}
+              >
+                Only {currentStock} left
+              </Text>
+            </View>
+          )}
+        </View>
         {isOutOfStock && (
           <View style={styles.outOfStockOverlay}>
             <Text style={styles.outOfStockText}>Out of Stock</Text>
@@ -166,11 +150,20 @@ const ProductCard = ({ product, compact = false }: Props) => {
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
             {product.name}
           </Text>
-          <Text style={[styles.price, { color: colors.primary }]}>
-            {formatPrice(product.priceNum)}
-          </Text>
+          <View style={styles.priceColumn}>
+            {hasDiscount && (
+              <Text style={[styles.oldPrice, { color: colors.textSecondary }]}>
+                {formatPrice(product.retailPrice!)}
+              </Text>
+            )}
+            <Text style={[styles.price, { color: colors.primary }]}>
+              {formatPrice(product.priceNum)}
+            </Text>
+          </View>
         </View>
-        {renderStars(product.rating)}
+        <View style={styles.ratingRow}>
+          <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={13} />
+        </View>
         {!compact && (
           <View style={styles.buttonsRow}>
             <TouchableOpacity
@@ -239,6 +232,18 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.lg,
     fontWeight: FONT_WEIGHT.bold,
   },
+  wishlistButton: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    zIndex: 2,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   info: {
     padding: SPACING.md,
   },
@@ -254,15 +259,36 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHT.semibold,
     marginRight: SPACING.sm,
   },
+  priceColumn: {
+    alignItems: 'flex-end',
+  },
   price: {
     fontSize: FONT_SIZE.xl,
     fontWeight: FONT_WEIGHT.bold,
   },
-  stockBadge: {
+  oldPrice: {
+    fontSize: FONT_SIZE.sm,
+    textDecorationLine: 'line-through',
+  },
+  topLeftBadges: {
     position: 'absolute',
     top: SPACING.sm,
     left: SPACING.sm,
     zIndex: 2,
+    gap: SPACING.xxs,
+    alignItems: 'flex-start',
+  },
+  discountBadge: {
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xxs,
+    borderRadius: RADIUS.xs,
+  },
+  discountBadgeText: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: FONT_WEIGHT.bold,
+    color: '#FFFFFF',
+  },
+  stockBadge: {
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xxs,
     borderRadius: RADIUS.xs,
@@ -300,15 +326,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: SPACING.sm,
-  },
-  ratingIcon: {
-    marginRight: SPACING.xxs,
-  },
-  ratingText: {
-    fontSize: FONT_SIZE.md,
-    fontWeight: FONT_WEIGHT.semibold,
-    marginLeft: SPACING.sm,
-    
   },
 });
 

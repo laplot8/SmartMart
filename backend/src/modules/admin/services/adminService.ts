@@ -2,13 +2,35 @@ import { Types } from 'mongoose';
 import { AppError } from '../../../errors';
 import { escapeRegex } from '../../../utils/escape';
 import { restoreStockForOrder } from '../../../utils/orderStatus';
-import { notifyRefundStatusChange } from '../../../services/notificationService';
+import {
+  notifyRefundStatusChange,
+  notifyWithdrawalStatusChange,
+  notifySellerApprovalStatus,
+  notifyBroadcast,
+  notifyReportReply,
+  notifySellerApplicationApproved,
+  notifySellerApplicationRejected,
+  notifySellerStrikeWarning,
+  notifyChurnOffer,
+  BroadcastAudience,
+} from '../../../services/notificationService';
 import * as adminRepository from '../repositories/adminRepository';
+import * as reportRepository from '../../reports/repositories/reportRepository';
+import { softDeleteUser } from '../../../utils/accountDeletion';
+import {
+  applySuspension,
+  liftSuspension,
+  applySellerSuspension,
+  liftSellerSuspension,
+} from '../../../utils/suspensionService';
+import cloudinary from '../../../config/cloudinary';
 import { IUser } from '../../../models/User';
+import { ReportCategory } from '../../../models/Report';
 import { ICategory } from '../../../models/Category';
 import { ICoupon, CouponDiscountType, CouponStatus } from '../../../models/Coupon';
 import { IProduct } from '../../../models/Product';
-import { IOrder } from '../../../models/Order';
+import { refundCategoryLabel } from '../../../utils/refundCategory';
+import { generateUniqueCouponCode } from '../../../utils/couponService';
 
 interface PaginationQuery {
   page?: string | number;
@@ -30,11 +52,66 @@ const paginate = (query: PaginationQuery) => {
   return { pageNum, limitNum, skip };
 };
 
+// Shared by getUsers (list) and getUserById (single, used for notification
+// deep-links) so both return the same row shape the frontend expects.
+// Typed against a lean() result (not the full IUser Document) since both
+// callers pass .lean() query results.
+type LeanUserRow = Pick<
+  IUser,
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'phone'
+  | 'role'
+  | 'status'
+  | 'createdAt'
+  | 'lastLoginAt'
+  | 'lastActiveAt'
+  | 'isEmailVerified'
+  | 'suspension'
+> & { _id: unknown };
+
+// A user counts as "active" if they've actually used the app (any
+// authenticated request — see middlewares/authenticate.ts, which is what
+// keeps lastActiveAt fresh) within this window. `lastLoginAt` alone isn't
+// enough: access tokens silently refresh for weeks without a real login,
+// so someone using the app daily could still show a lastLoginAt from
+// months ago. lastLoginAt/createdAt are only the fallback for accounts
+// that predate this field or have never made an authenticated request.
+const ACTIVITY_WINDOW_DAYS = 7;
+
+const resolveLastActiveAt = (u: LeanUserRow): Date =>
+  u.lastActiveAt || u.lastLoginAt || u.createdAt;
+
+const mapUserRow = (u: LeanUserRow) => {
+  const lastActiveAt = resolveLastActiveAt(u);
+  const daysSinceActive = Math.floor(
+    (Date.now() - new Date(lastActiveAt).getTime()) / (24 * 60 * 60 * 1000),
+  );
+  return {
+    _id: u._id,
+    name: `${u.firstName} ${u.lastName}`,
+    email: u.email,
+    phone: u.phone || '',
+    role: u.role,
+    status: u.status,
+    joinDate: u.createdAt,
+    lastLogin: lastActiveAt,
+    isActive: daysSinceActive <= ACTIVITY_WINDOW_DAYS,
+    totalOrders: 0,
+    totalSpent: 0,
+    isEmailVerified: u.isEmailVerified,
+    suspension: u.suspension?.active
+      ? { endsAt: u.suspension.endsAt, reason: u.suspension.reason }
+      : null,
+  };
+};
+
 export const getUsers = async (query: AdminListQuery) => {
   const { page = '1', limit = '20', search, role, status } = query;
   const { pageNum, limitNum, skip } = paginate({ page, limit });
 
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { isDeleted: { $ne: true } };
   if (role) filter.role = role;
   if (status) filter.status = status;
   if (search) {
@@ -50,22 +127,8 @@ export const getUsers = async (query: AdminListQuery) => {
     adminRepository.countUsers(filter),
   ]);
 
-  const mapped = users.map((u) => ({
-    _id: u._id,
-    name: `${u.firstName} ${u.lastName}`,
-    email: u.email,
-    phone: u.phone || '',
-    role: u.role,
-    status: u.status,
-    joinDate: u.createdAt,
-    lastLogin: u.lastLoginAt || u.createdAt,
-    totalOrders: 0,
-    totalSpent: 0,
-    isEmailVerified: u.isEmailVerified,
-  }));
-
   return {
-    users: mapped,
+    users: users.map(mapUserRow),
     pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
   };
 };
@@ -73,7 +136,117 @@ export const getUsers = async (query: AdminListQuery) => {
 export const getUserById = async (id: string) => {
   const user = await adminRepository.findUserById(id);
   if (!user) throw new AppError('User not found', 404);
-  return { user };
+  return { user: mapUserRow(user) };
+};
+
+// Customers who haven't actually used the app in a while, for the
+// win-back-offer flow — same lastActiveAt-first signal as mapUserRow's
+// isActive (see resolveLastActiveAt), just queried the other direction
+// with a caller-chosen cutoff instead of the fixed 7-day activity window.
+export const getChurnedCustomers = async (query: { minDays?: string }) => {
+  const minDays = Math.max(1, parseInt(query.minDays as string, 10) || 10);
+  const cutoff = new Date(Date.now() - minDays * 24 * 60 * 60 * 1000);
+
+  // $expr lets the "which field actually represents this user's last
+  // activity" fallback (lastActiveAt -> lastLoginAt -> createdAt) live in
+  // the query itself, so it stays in lockstep with resolveLastActiveAt
+  // instead of two copies of the same fallback chain drifting apart.
+  const filter = {
+    role: 'customer',
+    isDeleted: { $ne: true },
+    $expr: {
+      $lte: [{ $ifNull: ['$lastActiveAt', { $ifNull: ['$lastLoginAt', '$createdAt'] }] }, cutoff],
+    },
+  };
+
+  const users = await adminRepository.findUsers(filter, 0, 500);
+  const now = Date.now();
+
+  const customers = users
+    .map((u) => {
+      const lastActiveAt = resolveLastActiveAt(u);
+      const daysInactive = Math.floor(
+        (now - new Date(lastActiveAt).getTime()) / (24 * 60 * 60 * 1000),
+      );
+      return {
+        _id: u._id,
+        name: `${u.firstName} ${u.lastName}`,
+        email: u.email,
+        lastActiveAt,
+        daysInactive,
+      };
+    })
+    .sort((a, b) => b.daysInactive - a.daysInactive);
+
+  return { customers };
+};
+
+// Generates a real, redeemable coupon scoped to exactly the selected
+// customers (Coupon.eligibleUserIds) — not just a notification that says
+// "here's a discount". usageLimit = userIds.length caps total redemptions
+// at one per selected customer; couponService.validateCoupon separately
+// enforces the eligibility list and the per-user single-use rule (via the
+// Order history lookup), so a non-selected user can never redeem it and a
+// selected user can't redeem it twice. The notification text is generated
+// here rather than typed by the admin, so it can never drift from what the
+// coupon actually grants.
+export const sendChurnCouponOffer = async (body: {
+  userIds?: string[];
+  discountType?: CouponDiscountType;
+  discountValue?: number;
+  minPurchase?: number;
+  validDays?: number;
+  message?: string;
+}) => {
+  const { userIds, discountType, discountValue, minPurchase = 0, validDays = 30, message } = body;
+  if (!userIds || userIds.length === 0) {
+    throw new AppError('Select at least one customer', 400);
+  }
+  if (!discountType || !discountValue || discountValue <= 0) {
+    throw new AppError('A valid discount is required', 400);
+  }
+  if (discountType === 'percentage' && discountValue > 100) {
+    throw new AppError('A percentage discount cannot exceed 100', 400);
+  }
+
+  const code = await generateUniqueCouponCode('COMEBACK');
+  const now = new Date();
+  const endDate = new Date(now.getTime() + validDays * 24 * 60 * 60 * 1000);
+
+  const coupon = await adminRepository.createCoupon({
+    code,
+    discountType,
+    discountValue,
+    minPurchase,
+    usageLimit: userIds.length,
+    usedCount: 0,
+    startDate: now,
+    endDate,
+    status: 'active',
+    appliesTo: 'all',
+    eligibleUserIds: userIds.map((id) => new Types.ObjectId(id)),
+  });
+
+  const discountLabel =
+    discountType === 'percentage' ? `${discountValue}% off` : `$${discountValue.toFixed(2)} off`;
+  const title = `We miss you! ${discountLabel} just for you`;
+  const minPurchaseNote = minPurchase > 0 ? ` (minimum purchase $${minPurchase.toFixed(2)})` : '';
+  const autoBody = `Use code ${code} at checkout for ${discountLabel} your next order${minPurchaseNote}. Valid until ${endDate.toLocaleDateString()}.`;
+  const fullBody = message?.trim() ? `${message.trim()} ${autoBody}` : autoBody;
+
+  await notifyChurnOffer(userIds, title, fullBody, { couponCode: code });
+
+  return {
+    coupon: {
+      _id: coupon._id,
+      code: coupon.code,
+      discountType: coupon.discountType,
+      discountValue: coupon.discountValue,
+      usageLimit: coupon.usageLimit,
+      endDate: coupon.endDate,
+    },
+    sent: userIds.length,
+  };
 };
 
 export const updateUser = async (
@@ -94,15 +267,96 @@ export const updateUser = async (
 };
 
 export const deleteUser = async (id: string) => {
-  const user = await adminRepository.deleteUserById(id);
+  const user = await adminRepository.findUserByIdRaw(id);
   if (!user) throw new AppError('User not found', 404);
+  await softDeleteUser(user, 'admin');
+};
+
+// Time-boxed, reversible restriction — deliberately separate from `status`
+// (which stays a hard login block used for e.g. rejected seller
+// applications). A suspended user can still log in and, if a seller, still
+// fulfil orders already placed; only new product listing is blocked.
+export const suspendUser = async (id: string, body: { durationDays?: number; reason?: string }) => {
+  const { durationDays, reason } = body;
+  if (!durationDays || durationDays <= 0) {
+    throw new AppError('A valid suspension duration (in days) is required', 400);
+  }
+
+  const user = await adminRepository.findUserByIdRaw(id);
+  if (!user) throw new AppError('User not found', 404);
+
+  await applySuspension(user, durationDays, reason);
+  return { user };
+};
+
+export const liftUserSuspension = async (id: string) => {
+  const user = await adminRepository.findUserByIdRaw(id);
+  if (!user) throw new AppError('User not found', 404);
+  if (!user.suspension?.active) throw new AppError('This user is not currently suspended', 400);
+
+  await liftSuspension(user);
+  return { user };
+};
+
+export const suspendSellerDashboard = async (
+  id: string,
+  body: { reason?: string; reportId?: string },
+) => {
+  const user = await adminRepository.findUserByIdRaw(id);
+  if (!user) throw new AppError('User not found', 404);
+  if (user.role !== 'seller')
+    throw new AppError('Only sellers can have their dashboard locked', 400);
+
+  await applySellerSuspension(
+    user,
+    body.reason,
+    body.reportId ? new Types.ObjectId(body.reportId) : undefined,
+  );
+  return { user };
+};
+
+export const liftSellerDashboardSuspension = async (id: string) => {
+  const user = await adminRepository.findUserByIdRaw(id);
+  if (!user) throw new AppError('User not found', 404);
+  if (!user.sellerSuspension?.active)
+    throw new AppError("This seller's dashboard is not currently locked", 400);
+
+  await liftSellerSuspension(user);
+  return { user };
+};
+
+// Accounts currently in their grace period — not yet purged, still
+// recoverable. The one place that deliberately queries for isDeleted:true.
+export const getPendingDeletions = async (query: PaginationQuery) => {
+  const { pageNum, limitNum, skip } = paginate(query);
+  const filter: Record<string, unknown> = { isDeleted: true, purgeAt: { $gt: new Date() } };
+
+  const [users, total] = await Promise.all([
+    adminRepository.findUsers(filter, skip, limitNum),
+    adminRepository.countUsers(filter),
+  ]);
+
+  const mapped = users.map((u) => ({
+    _id: u._id,
+    name: `${u.firstName} ${u.lastName}`,
+    email: u.originalEmail || u.email,
+    role: u.role,
+    deletedAt: u.deletedAt,
+    purgeAt: u.purgeAt,
+    deletionInitiator: u.deletionInitiator,
+  }));
+
+  return {
+    users: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
 };
 
 export const getSellers = async (query: AdminListQuery) => {
   const { page = '1', limit = '20', search, status } = query;
   const { pageNum, limitNum, skip } = paginate({ page, limit });
 
-  const filter: Record<string, unknown> = { role: 'seller' };
+  const filter: Record<string, unknown> = { role: 'seller', isDeleted: { $ne: true } };
   if (status === 'approved') filter.status = 'active';
   else if (status === 'pending') filter.status = 'inactive';
   else if (status === 'rejected') filter.status = 'suspended';
@@ -135,12 +389,16 @@ export const getSellers = async (query: AdminListQuery) => {
       name: `${s.firstName} ${s.lastName}`,
       email: s.email,
       phone: s.phone || '',
-      shopName: `${s.firstName}'s Shop`,
+      shopName: s.shopProfile?.name || `${s.firstName}'s Shop`,
+      shopLocation: s.shopProfile?.location || null,
       status: s.status === 'active' ? 'approved' : s.status === 'inactive' ? 'pending' : 'rejected',
       joinDate: s.createdAt,
       totalProducts: productMap.get(sid)?.count || 0,
       totalRevenue: orderMap.get(sid)?.revenue || 0,
       totalOrders: orderMap.get(sid)?.count || 0,
+      dashboardSuspension: s.sellerSuspension?.active
+        ? { reason: s.sellerSuspension.reason ?? null, startedAt: s.sellerSuspension.startedAt }
+        : null,
     };
   });
 
@@ -161,6 +419,11 @@ export const updateSeller = async (id: string, body: { approvalStatus?: string }
   else if (approvalStatus === 'pending') user.status = 'inactive';
 
   await user.save();
+
+  if (approvalStatus === 'approved' || approvalStatus === 'rejected') {
+    notifySellerApprovalStatus(user, approvalStatus);
+  }
+
   return { user };
 };
 
@@ -168,7 +431,7 @@ export const deleteSeller = async (id: string) => {
   const user = await adminRepository.findUserByIdRaw(id);
   if (!user) throw new AppError('Seller not found', 404);
   if (user.role !== 'seller') throw new AppError('User is not a seller', 400);
-  await adminRepository.deleteUserDoc(user);
+  await softDeleteUser(user, 'admin');
 };
 
 export const getAdminProducts = async (query: AdminListQuery) => {
@@ -246,12 +509,6 @@ export const getAdminOrders = async (query: AdminListQuery) => {
   };
 };
 
-export const updateAdminOrder = async (id: string, body: Partial<IOrder>) => {
-  const order = await adminRepository.updateOrderById(id, body);
-  if (!order) throw new AppError('Order not found', 404);
-  return { order };
-};
-
 export const getAdminCategories = async (query: AdminListQuery) => {
   const { page = '1', limit = '50', search } = query;
   const { pageNum, limitNum, skip } = paginate({ page, limit });
@@ -281,16 +538,25 @@ interface CreateCategoryBody {
   description?: string;
   isActive?: boolean;
   sortOrder?: number;
-  image?: string;
   parentId?: string;
 }
 
-export const createCategory = async (body: CreateCategoryBody) => {
-  const { name, slug, description, isActive, sortOrder, image, parentId } = body;
+export const createCategory = async (
+  body: CreateCategoryBody,
+  file: { buffer: Buffer; mimetype: string },
+) => {
+  const { name, slug, description, isActive, sortOrder, parentId } = body;
   if (!name || !slug) throw new AppError('Name and slug are required', 400);
 
   const existing = await adminRepository.findCategoryBySlug(slug);
   if (existing) throw new AppError('Category with this slug already exists', 400);
+
+  const base64 = file.buffer.toString('base64');
+  const dataUri = `data:${file.mimetype};base64,${base64}`;
+  const result = await cloudinary.uploader.upload(dataUri, {
+    resource_type: 'image',
+    folder: 'smartmart/categories',
+  });
 
   const category = await adminRepository.createCategory({
     name,
@@ -298,21 +564,60 @@ export const createCategory = async (body: CreateCategoryBody) => {
     description: description || '',
     isActive: isActive ?? true,
     sortOrder: sortOrder ?? 0,
-    image,
+    image: result.secure_url,
+    imagePublicId: result.public_id,
     parentId: parentId ? new Types.ObjectId(parentId) : undefined,
   });
   return { category };
 };
 
-export const updateCategory = async (id: string, body: Partial<ICategory>) => {
-  const category = await adminRepository.updateCategoryById(id, body);
+export const updateCategory = async (
+  id: string,
+  body: Partial<ICategory>,
+  file?: { buffer: Buffer; mimetype: string },
+) => {
+  const update: Partial<ICategory> = { ...body };
+
+  if (file) {
+    const existing = await adminRepository.findCategoryById(id);
+    if (!existing) throw new AppError('Category not found', 404);
+
+    if (existing.imagePublicId) {
+      try {
+        await cloudinary.uploader.destroy(existing.imagePublicId);
+      } catch (err) {
+        console.error('AdminService: Failed to delete old category image from Cloudinary', err);
+      }
+    }
+
+    const base64 = file.buffer.toString('base64');
+    const dataUri = `data:${file.mimetype};base64,${base64}`;
+    const result = await cloudinary.uploader.upload(dataUri, {
+      resource_type: 'image',
+      folder: 'smartmart/categories',
+    });
+    update.image = result.secure_url;
+    update.imagePublicId = result.public_id;
+  }
+
+  const category = await adminRepository.updateCategoryById(id, update);
   if (!category) throw new AppError('Category not found', 404);
   return { category };
 };
 
 export const deleteCategory = async (id: string) => {
-  const category = await adminRepository.deleteCategoryById(id);
-  if (!category) throw new AppError('Category not found', 404);
+  const existing = await adminRepository.findCategoryById(id);
+  if (!existing) throw new AppError('Category not found', 404);
+
+  if (existing.imagePublicId) {
+    try {
+      await cloudinary.uploader.destroy(existing.imagePublicId);
+    } catch (err) {
+      console.error('AdminService: Failed to delete category image from Cloudinary', err);
+    }
+  }
+
+  await adminRepository.deleteCategoryById(id);
 };
 
 export const getCoupons = async (query: AdminListQuery) => {
@@ -341,6 +646,7 @@ interface CreateCouponBody {
   minPurchase?: number;
   maxDiscount?: number;
   usageLimit?: number;
+  perUserLimit?: number;
   startDate?: Date | string;
   endDate?: Date | string;
   status?: CouponStatus;
@@ -356,6 +662,7 @@ export const createCoupon = async (body: CreateCouponBody) => {
     minPurchase,
     maxDiscount,
     usageLimit,
+    perUserLimit,
     startDate,
     endDate,
     status,
@@ -375,6 +682,7 @@ export const createCoupon = async (body: CreateCouponBody) => {
     minPurchase: minPurchase ?? 0,
     maxDiscount,
     usageLimit: usageLimit ?? 1000,
+    perUserLimit: perUserLimit ?? 1,
     startDate: startDate ? new Date(startDate) : new Date(),
     endDate: endDate ? new Date(endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
     status: status || 'active',
@@ -393,6 +701,48 @@ export const updateCoupon = async (id: string, body: Partial<ICoupon>) => {
 export const deleteCoupon = async (id: string) => {
   const coupon = await adminRepository.deleteCouponById(id);
   if (!coupon) throw new AppError('Coupon not found', 404);
+};
+
+export const getBanners = async () => {
+  const banners = await adminRepository.findBanners();
+  return { banners };
+};
+
+export const createBanner = async (file: { buffer: Buffer; mimetype: string }) => {
+  const base64 = file.buffer.toString('base64');
+  const dataUri = `data:${file.mimetype};base64,${base64}`;
+  const result = await cloudinary.uploader.upload(dataUri, {
+    resource_type: 'image',
+    folder: 'smartmart/banners',
+  });
+
+  const banner = await adminRepository.createBanner({
+    imageUrl: result.secure_url,
+    publicId: result.public_id,
+  });
+  return { banner };
+};
+
+export const deleteBanner = async (id: string) => {
+  const banner = await adminRepository.findBannerById(id);
+  if (!banner) throw new AppError('Banner not found', 404);
+
+  try {
+    await cloudinary.uploader.destroy(banner.publicId);
+  } catch (err) {
+    console.error('AdminService: Failed to delete banner image from Cloudinary', err);
+  }
+
+  await adminRepository.deleteBannerById(id);
+};
+
+export const sendBroadcastNotification = async (
+  title: string,
+  body: string,
+  type: 'promotion' | 'system',
+  audience: BroadcastAudience,
+): Promise<void> => {
+  await notifyBroadcast(title, body, type, audience);
 };
 
 export const getRefundRequests = async (query: AdminListQuery) => {
@@ -416,7 +766,9 @@ export const getRefundRequests = async (query: AdminListQuery) => {
       _id: o._id,
       orderId: o.orderNumber || o._id,
       customerName: customer ? `${customer.firstName} ${customer.lastName}` : 'Unknown',
-      reason: o.notes || 'No reason provided',
+      category: o.refundCategory ?? null,
+      categoryLabel: refundCategoryLabel(o.refundCategory),
+      reason: o.refundReason || 'No details provided',
       amount: o.total,
       status: o.refundStatus === 'requested' ? 'pending' : o.refundStatus,
       createdAt: o.updatedAt,
@@ -449,4 +801,324 @@ export const updateRefundRequest = async (id: string, body: { action?: string })
   notifyRefundStatusChange(order, action === 'approve' ? 'Approved' : 'Rejected');
 
   return { order };
+};
+
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const trendPct = (current: number, previous: number): number => {
+  if (previous === 0) return current > 0 ? 100 : 0;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+};
+
+export const getDashboard = async () => {
+  const now = new Date();
+  const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+  const [
+    allTime,
+    thisMonth,
+    lastMonth,
+    totalUsers,
+    usersLastMonth,
+    totalSellers,
+    sellersLastMonth,
+    totalProducts,
+    productsLastMonth,
+    pendingRefunds,
+  ] = await Promise.all([
+    adminRepository.sumRevenueAndCount(),
+    adminRepository.sumRevenueAndCount(startOfThisMonth),
+    adminRepository.sumRevenueAndCount(startOfLastMonth, startOfThisMonth),
+    adminRepository.countUsers({ role: 'customer' }),
+    adminRepository.countUsers({ role: 'customer', createdAt: { $lt: startOfThisMonth } }),
+    adminRepository.countUsers({ role: 'seller' }),
+    adminRepository.countUsers({ role: 'seller', createdAt: { $lt: startOfThisMonth } }),
+    adminRepository.countProducts({}),
+    adminRepository.countProducts({ createdAt: { $lt: startOfThisMonth } }),
+    adminRepository.countPendingRefunds(),
+  ]);
+
+  return {
+    totalRevenue: allTime.revenue,
+    totalOrders: allTime.count,
+    totalUsers,
+    totalSellers,
+    totalProducts,
+    pendingRefunds,
+    revenueTrend: trendPct(thisMonth.revenue, lastMonth.revenue),
+    ordersTrend: trendPct(thisMonth.count, lastMonth.count),
+    usersTrend: trendPct(totalUsers - usersLastMonth, usersLastMonth),
+    sellersTrend: trendPct(totalSellers - sellersLastMonth, sellersLastMonth),
+    productsTrend: trendPct(totalProducts - productsLastMonth, productsLastMonth),
+  };
+};
+
+export const getAnalytics = async () => {
+  const [allTime, totalUsers, dailyRevenueRaw, categoryRevenueRaw] = await Promise.all([
+    adminRepository.sumRevenueAndCount(),
+    adminRepository.countUsers({}),
+    adminRepository.getDailyRevenue(7),
+    adminRepository.getCategoryRevenue(),
+  ]);
+
+  const avgOrderValue = allTime.count > 0 ? allTime.revenue / allTime.count : 0;
+
+  const dailyRevenue = dailyRevenueRaw.map((d: any) => ({
+    date: DAY_LABELS[new Date(d.firstDate).getDay()],
+    revenue: d.revenue,
+  }));
+
+  const categoryRevenue = categoryRevenueRaw.map((c: any) => ({
+    category: c._id,
+    revenue: c.revenue,
+  }));
+
+  return {
+    totalRevenue: allTime.revenue,
+    totalOrders: allTime.count,
+    totalUsers,
+    avgOrderValue,
+    dailyRevenue,
+    categoryRevenue,
+  };
+};
+
+export const getWithdrawalRequests = async (query: AdminListQuery) => {
+  const { page = '1', limit = '20', status } = query;
+  const { pageNum, limitNum, skip } = paginate({ page, limit });
+
+  const filter: Record<string, unknown> = {};
+  if (status && status !== 'all') filter.status = status;
+
+  const [withdrawalsRaw, total] = await Promise.all([
+    adminRepository.findWithdrawals(filter, skip, limitNum),
+    adminRepository.countWithdrawals(filter),
+  ]);
+
+  const mapped = withdrawalsRaw.map((w) => {
+    const seller = w.sellerId as unknown as
+      Pick<IUser, 'firstName' | 'lastName' | 'email'> | undefined;
+    return {
+      _id: w._id,
+      sellerName: seller ? `${seller.firstName} ${seller.lastName}` : 'Unknown',
+      sellerEmail: seller?.email || '',
+      amount: w.amount,
+      status: w.status,
+      method: w.method,
+      note: w.note,
+      createdAt: w.createdAt,
+      processedAt: w.processedAt,
+    };
+  });
+
+  return {
+    withdrawals: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
+};
+
+export const updateWithdrawalRequest = async (id: string, body: { action?: string }) => {
+  const { action } = body;
+  if (!action || !['approve', 'reject', 'mark-paid'].includes(action)) {
+    throw new AppError('Action must be "approve", "reject", or "mark-paid"', 400);
+  }
+
+  const withdrawal = await adminRepository.findWithdrawalByIdRaw(id);
+  if (!withdrawal) throw new AppError('Withdrawal not found', 404);
+
+  let statusLabel: string;
+  if (action === 'approve') {
+    if (withdrawal.status !== 'pending') throw new AppError('Withdrawal is not pending', 400);
+    withdrawal.status = 'approved';
+    statusLabel = 'approved';
+  } else if (action === 'reject') {
+    if (withdrawal.status !== 'pending') throw new AppError('Withdrawal is not pending', 400);
+    withdrawal.status = 'rejected';
+    statusLabel = 'rejected';
+  } else {
+    if (withdrawal.status !== 'approved') {
+      throw new AppError('Withdrawal must be approved before it can be marked paid', 400);
+    }
+    withdrawal.status = 'paid';
+    statusLabel = 'paid';
+  }
+  withdrawal.processedAt = new Date();
+  await adminRepository.saveWithdrawal(withdrawal);
+
+  notifyWithdrawalStatusChange(withdrawal, statusLabel);
+
+  return { withdrawal };
+};
+
+export const getReports = async (
+  query: AdminListQuery,
+): Promise<{
+  reports: Array<Record<string, unknown> & { sellerOpenReportCount: number }>;
+  pagination: { page: number; limit: number; total: number; pages: number };
+}> => {
+  const {
+    page = '1',
+    limit = '20',
+    status,
+    category,
+  } = query as AdminListQuery & { category?: string };
+  const { pageNum, limitNum, skip } = paginate({ page, limit });
+
+  const filter: Record<string, unknown> = {};
+  if (status) filter.status = status;
+  if (category) filter.category = category;
+
+  const [reports, total]: [Array<Record<string, unknown>>, number] = await Promise.all([
+    reportRepository.findReportsForAdmin(filter, skip, limitNum),
+    reportRepository.countReportsForAdmin(filter),
+  ]);
+
+  // Attach each report's seller's current open-report count so admin can
+  // spot a pattern (10+/50+) directly from the list, not just per-report.
+  const extractSellerId = (r: Record<string, unknown>): string => {
+    const raw = r.sellerId as { _id?: { toString(): string }; toString(): string };
+    return (raw?._id ?? raw).toString();
+  };
+
+  const sellerIds = [...new Set(reports.map(extractSellerId))];
+  const counts = await Promise.all(
+    sellerIds.map((id) => reportRepository.countOpenReportsForSeller(id)),
+  );
+  const countMap = new Map(sellerIds.map((id, i) => [id, counts[i]]));
+
+  const mapped = reports.map((r) => ({
+    ...r,
+    sellerOpenReportCount: countMap.get(extractSellerId(r)) ?? 0,
+  }));
+
+  return {
+    reports: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
+};
+
+export const replyToReportAsAdmin = async (id: string, text: string) => {
+  const report = await reportRepository.findReportById(id);
+  if (!report) throw new AppError('Report not found', 404);
+
+  const updated = await reportRepository.addMessage(id, 'admin', text);
+  await notifyReportReply(updated!, 'admin');
+
+  return { report: updated };
+};
+
+export const resolveReport = async (id: string) => {
+  const updated = await reportRepository.updateStatus(id, 'resolved');
+  if (!updated) throw new AppError('Report not found', 404);
+  return { report: updated };
+};
+
+// Open-report counts per category, for the admin Reports "sections" menu.
+export const getReportCategorySummary = async () => {
+  const ALL_CATEGORIES: ReportCategory[] = [
+    'misleading_listing',
+    'counterfeit',
+    'abusive_content',
+    'product_quality',
+    'other',
+  ];
+  const counts = await reportRepository.countOpenReportsByCategory();
+  const countMap = new Map(counts.map((c) => [c._id, c.count]));
+
+  return {
+    categories: ALL_CATEGORIES.map((category) => ({
+      category,
+      openCount: countMap.get(category) ?? 0,
+    })),
+  };
+};
+
+// Admin-triggered warning to a seller who's built up a pattern of open
+// reports — surfaces exactly how many, of what kind, and against which
+// products, rather than a vague notice.
+export const sendSellerStrike = async (sellerId: string) => {
+  const reports = await reportRepository.findOpenReportsForSeller(sellerId);
+  if (reports.length === 0) {
+    throw new AppError('This seller has no open reports', 400);
+  }
+
+  const byCategory: Partial<Record<ReportCategory, number>> = {};
+  const productNames = new Set<string>();
+  for (const report of reports) {
+    byCategory[report.category] = (byCategory[report.category] ?? 0) + 1;
+    const product = report.productId as unknown as { name?: string } | null;
+    if (product?.name) productNames.add(product.name);
+  }
+
+  await notifySellerStrikeWarning(sellerId, {
+    total: reports.length,
+    byCategory,
+    productNames: [...productNames],
+  });
+
+  return { total: reports.length };
+};
+
+// Pending seller applications — customers awaiting review, not yet role:'seller'.
+export const getSellerApplications = async (query: PaginationQuery) => {
+  const { pageNum, limitNum, skip } = paginate(query);
+  const filter = { 'sellerApplication.status': 'pending' };
+
+  const [users, total] = await Promise.all([
+    adminRepository.findUsers(filter, skip, limitNum),
+    adminRepository.countUsers(filter),
+  ]);
+
+  const applications = users.map((u) => ({
+    _id: u._id,
+    name: `${u.firstName} ${u.lastName}`,
+    email: u.email,
+    application: u.sellerApplication,
+  }));
+
+  return {
+    applications,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
+};
+
+export const approveSellerApplication = async (id: string) => {
+  const user = await adminRepository.findUserByIdRaw(id);
+  if (!user) throw new AppError('User not found', 404);
+  if (user.sellerApplication?.status !== 'pending') {
+    throw new AppError('This user has no pending seller application', 400);
+  }
+
+  const app = user.sellerApplication;
+  user.role = 'seller';
+  user.shopProfile = {
+    name: app.shopName,
+    description: app.description,
+    location: app.location,
+    phone: app.phone,
+  };
+  user.sellerApplication.status = 'approved';
+  user.sellerApplication.reviewedAt = new Date();
+  await user.save();
+
+  await notifySellerApplicationApproved(user);
+
+  return { user };
+};
+
+export const rejectSellerApplication = async (id: string, reason?: string) => {
+  const user = await adminRepository.findUserByIdRaw(id);
+  if (!user) throw new AppError('User not found', 404);
+  if (user.sellerApplication?.status !== 'pending') {
+    throw new AppError('This user has no pending seller application', 400);
+  }
+
+  user.sellerApplication.status = 'rejected';
+  user.sellerApplication.reviewedAt = new Date();
+  await user.save();
+
+  await notifySellerApplicationRejected(user, reason);
+
+  return { user };
 };

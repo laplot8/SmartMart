@@ -4,8 +4,10 @@ import {
   View,
   Text,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   StyleSheet,
   useWindowDimensions,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -40,6 +42,9 @@ const ModalSheet = ({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
+        <TouchableWithoutFeedback onPress={onClose}>
+          <View style={StyleSheet.absoluteFill} />
+        </TouchableWithoutFeedback>
         <View
           style={[
             styles.sheet,
@@ -67,9 +72,14 @@ const ModalSheet = ({
               <View style={styles.headerRight}>{right}</View>
             </View>
           )}
-          <SafeAreaView style={styles.body} edges={['bottom']}>
-            {children}
-          </SafeAreaView>
+          {/* Keyboard-avoidance is scoped to just this body area (below the
+              header) so only the inner content shrinks/scrolls when the
+              keyboard opens — the sheet's position and header never move. */}
+          <KeyboardAvoidingView style={styles.body} behavior="padding">
+            <SafeAreaView style={styles.bodyInner} edges={['bottom']}>
+              {children}
+            </SafeAreaView>
+          </KeyboardAvoidingView>
         </View>
       </View>
     </Modal>
@@ -114,6 +124,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   body: {
+    flex: 1,
+  },
+  bodyInner: {
     flex: 1,
   },
 });

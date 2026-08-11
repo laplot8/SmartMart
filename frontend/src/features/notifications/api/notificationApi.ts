@@ -1,11 +1,13 @@
 import { api } from '../../../services/api/httpClient';
 
+export type NotificationTarget = 'user' | 'seller' | 'admin';
+
 export interface ApiNotification {
   _id: string;
   title: string;
   body: string;
-  type: 'order' | 'refund' | 'seller' | 'system' | 'promotion' | 'shipping';
-  target: 'user' | 'seller' | 'admin';
+  type: 'order' | 'refund' | 'seller' | 'system' | 'promotion' | 'shipping' | 'withdrawal' | 'report';
+  target: NotificationTarget;
   targetId: string;
   status: 'unread' | 'read' | 'archived';
   data?: Record<string, unknown>;
@@ -52,9 +54,15 @@ export const mapNotification = (n: ApiNotification): MappedNotification => ({
 });
 
 export const notificationApi = {
+  // `target` scopes every one of these calls to one role-partition of the
+  // caller's own notifications (customer Home vs Seller dashboard vs Admin
+  // dashboard all share the same targetId for a multi-role account) — never
+  // omit it, or list/mark-all/delete-all will bleed across the other roles'
+  // notifications too.
   list: async (params?: {
     page?: number;
     limit?: number;
+    target?: NotificationTarget;
   }): Promise<{
     success: boolean;
     data: {
@@ -67,13 +75,26 @@ export const notificationApi = {
     return response.data;
   },
 
-  markRead: async (id: string): Promise<{ success: boolean; data: { notification: ApiNotification } }> => {
-    const response = await api.put(`/notifications/${id}/read`);
+  markRead: async (
+    id: string,
+    target: NotificationTarget,
+  ): Promise<{ success: boolean; data: { notification: ApiNotification } }> => {
+    const response = await api.put(`/notifications/${id}/read`, undefined, { params: { target } });
     return response.data;
   },
 
-  markAllRead: async (): Promise<{ success: boolean; message: string }> => {
-    const response = await api.put('/notifications/read-all');
+  markAllRead: async (target: NotificationTarget): Promise<{ success: boolean; message: string }> => {
+    const response = await api.put('/notifications/read-all', undefined, { params: { target } });
+    return response.data;
+  },
+
+  remove: async (id: string, target: NotificationTarget): Promise<{ success: boolean; message: string }> => {
+    const response = await api.delete(`/notifications/${id}`, { params: { target } });
+    return response.data;
+  },
+
+  removeAll: async (target: NotificationTarget): Promise<{ success: boolean; message: string }> => {
+    const response = await api.delete('/notifications', { params: { target } });
     return response.data;
   },
 

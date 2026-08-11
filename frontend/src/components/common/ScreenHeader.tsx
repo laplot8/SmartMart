@@ -23,7 +23,8 @@ const ScreenHeader = ({
 }: ScreenHeaderProps) => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
-  const handleBack = onBack ?? (() => navigation.goBack());
+  const handleBack =
+    onBack ?? (() => navigation.canGoBack() && navigation.goBack());
 
   return (
     <View

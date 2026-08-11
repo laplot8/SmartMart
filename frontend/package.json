@@ -3,9 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "android": "react-native run-android",
+    "android": "node scripts/run-android.js",
     "ios": "react-native run-ios",
-    "start": "react-native start",
+    "start": "node scripts/start-dev.js",
     "lint": "eslint .",
     "test": "jest --forceExit"
   },
@@ -14,6 +14,7 @@
     "@animatereactnative/stagger": "^0.3.0",
     "@dr.pogodin/react-native-fs": "^2.39.2",
     "@lottiefiles/dotlottie-react": "^0.13.5",
+    "@notifee/react-native": "^9.1.8",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-camera-roll/camera-roll": "^7.10.2",
     "@react-native-community/netinfo": "^12.0.1",

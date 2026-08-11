@@ -53,6 +53,7 @@ const ReceiptCapture = forwardRef<ReceiptCaptureHandle, Props>(
             date={data.date}
             time={data.time}
             customerName={data.customerName}
+            paymentMethod={data.paymentMethod}
             items={data.items}
             subtotal={data.subtotal}
             discounts={data.discounts}

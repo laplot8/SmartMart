@@ -13,8 +13,12 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { useCart } from '../../../context/CartContext';
+import { useWishlist } from '../../../context/WishlistContext';
+import { useAuth } from '../../../context/AuthContext';
+import { showAlert } from '../../../components/dialogs/CustomAlert';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import ErrorState from '../../../components/common/ErrorState';
+import RatingStars from '../../../components/common/RatingStars';
 import Button from '../../../components/buttons/Button';
 import QuantitySelector from '../../../components/forms/QuantitySelector';
 import AddToCartAnimation from '../../../components/animations/AddToCartAnimation';
@@ -23,6 +27,8 @@ import { showToast } from '../../../utils/toast';
 import { formatPrice } from '../../../utils/format';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import {
   SPACING,
   RADIUS,
@@ -40,6 +46,8 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { addToCart } = useCart();
+  const { isWishlisted, toggleWishlist } = useWishlist();
+  const { isAuthenticated } = useAuth();
   const productId = route.params?.productId;
   const [product, setProduct] = useState<MappedProduct | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,6 +76,12 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
   useEffect(() => {
     fetchProduct();
   }, [fetchProduct]);
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchProduct();
+    }, [fetchProduct]),
+  );
 
   const renderImageItem = useCallback(
     ({ item, index }: { item: any; index: number }) => (
@@ -121,6 +135,7 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
   const currentStock = product.stock ?? 0;
   const isOutOfStock = currentStock <= 0;
   const subtotal = product.priceNum * quantity;
+  const hasDiscount = (product.discountPercent ?? 0) > 0 && product.retailPrice !== undefined;
 
   const handleAddToCart = () => {
     if (isOutOfStock) {
@@ -151,52 +166,45 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
     });
   };
 
-  const renderStars = (rating: number) => {
-    const fullStars = Math.floor(rating);
-    const hasHalf = rating - fullStars >= 0.5;
-    const emptyStars = 5 - fullStars - (hasHalf ? 1 : 0);
-    return (
-      <View style={styles.starRow}>
-        {Array(fullStars)
-          .fill(null)
-          .map((_, i) => (
-            <Ionicons
-              key={`full-${i}`}
-              name="star"
-              size={16}
-              color={SEMANTIC.star}
-              style={{ marginRight: SPACING.xxs }}
-            />
-          ))}
-        {hasHalf && (
-          <Ionicons
-            name="star-half"
-            size={16}
-            color={SEMANTIC.star}
-            style={{ marginRight: SPACING.xxs }}
-          />
-        )}
-        {Array(emptyStars)
-          .fill(null)
-          .map((_, i) => (
-            <Ionicons
-              key={`empty-${i}`}
-              name="star-outline"
-              size={16}
-              color={SEMANTIC.star}
-              style={{ marginRight: SPACING.xxs }}
-            />
-          ))}
-        <Text style={[styles.ratingText, { color: colors.textSecondary }]}>
-          {rating.toFixed(1)}
-        </Text>
-      </View>
-    );
+  const handleReportProduct = () => {
+    if (!isAuthenticated) {
+      showAlert({
+        title: 'Login Required',
+        message: 'Please login or create an account to report a product.',
+        variant: 'default',
+        actions: [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Sign In',
+            onPress: () => navigation.navigate('Login', { from: 'ReportProduct', returnTo: 'ProductDetail' }),
+          },
+        ],
+      });
+      return;
+    }
+    navigation.navigate('ReportProduct', {
+      productId,
+      productName: product.name,
+    });
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <ScreenHeader title={product.name} />
+      <ScreenHeader
+        title={product.name}
+        right={
+          <TouchableOpacity
+            onPress={() => toggleWishlist(product)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons
+              name={isWishlisted(product.id) ? 'heart' : 'heart-outline'}
+              size={24}
+              color={isWishlisted(product.id) ? SEMANTIC.danger : colors.primary}
+            />
+          </TouchableOpacity>
+        }
+      />
 
       <AddToCartAnimation
         visible={showCartAnim}
@@ -204,10 +212,13 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
         onFinish={() => setShowCartAnim(false)}
       />
 
-      <AnimatedScreenWrapper delay={100} duration={400}>
+      <AnimatedScreenWrapper delay={0} duration={200}>
       <ModalScrollView
         style={styles.container}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <View
           style={[
@@ -326,18 +337,53 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
             by {product.brand}
           </Text>
 
-          {renderStars(product.rating)}
+          <View style={styles.starRow}>
+            <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={16} />
+          </View>
 
           <TouchableOpacity onPress={handleViewReviews} activeOpacity={0.7} style={styles.reviewsLinkRow}>
             <Text style={[styles.reviewsLink, { color: colors.primary }]}>
-              View All Reviews
+              {product.reviewCount ? 'View All Reviews' : 'Be the First to Review'}
             </Text>
             <Ionicons name="chevron-forward" size={16} color={colors.primary} />
           </TouchableOpacity>
 
-          <Text style={[styles.price, { color: colors.primary }]}>
-            {formatPrice(product.priceNum)}
-          </Text>
+          <TouchableOpacity onPress={handleReportProduct} activeOpacity={0.7} style={styles.reviewsLinkRow}>
+            <Text style={[styles.reviewsLink, { color: colors.textSecondary }]}>
+              Report this product
+            </Text>
+            <Ionicons name="flag-outline" size={16} color={colors.textSecondary} />
+          </TouchableOpacity>
+
+          {hasDiscount ? (
+            <View style={styles.priceRow}>
+              <Text style={[styles.price, { color: colors.primary }]}>
+                {formatPrice(product.priceNum)}
+              </Text>
+              <Text style={[styles.oldPrice, { color: colors.textSecondary }]}>
+                {formatPrice(product.retailPrice ?? product.priceNum)}
+              </Text>
+              <View
+                style={[
+                  styles.discountBadge,
+                  { backgroundColor: isDark ? SEMANTIC.danger + '1A' : SEMANTIC.dangerBg },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.discountBadgeText,
+                    { color: isDark ? SEMANTIC.danger : SEMANTIC.dangerText },
+                  ]}
+                >
+                  {product.discountPercent}% OFF
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <Text style={[styles.price, { color: colors.primary }]}>
+              {formatPrice(product.priceNum)}
+            </Text>
+          )}
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -527,6 +573,25 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: FONT_SIZE['3xl'],
       fontWeight: FONT_WEIGHT.bold,
       marginBottom: SPACING.xs,
+    },
+    priceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      marginBottom: SPACING.xs,
+    },
+    oldPrice: {
+      fontSize: FONT_SIZE.lg,
+      textDecorationLine: 'line-through',
+    },
+    discountBadge: {
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: SPACING.xxs,
+      borderRadius: RADIUS.xs,
+    },
+    discountBadgeText: {
+      fontSize: FONT_SIZE.sm,
+      fontWeight: FONT_WEIGHT.bold,
     },
     divider: {
       height: 1,

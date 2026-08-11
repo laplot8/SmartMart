@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   BackHandler,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
@@ -19,6 +20,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as YUP from 'yup';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
 import { useAuth } from '../../../context/AuthContext';
+import { useNotifications } from '../../../context/NotificationContext';
+import { useWishlist } from '../../../context/WishlistContext';
+import { useCart } from '../../../context/CartContext';
+import { useLanguage } from '../../../context/LanguageContext';
 import { logger } from '../../../utils/logger';
 import { showToast } from '../../../utils/toast';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
@@ -39,6 +44,10 @@ const LoginScreen = ({ route, navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const { login } = useAuth();
+  const { addNotification, initializeNotifications, clearGuestNotifications } = useNotifications();
+  const { clearGuestWishlist } = useWishlist();
+  const { clearCart } = useCart();
+  const { t } = useLanguage();
 
   const from = route.params?.from;
   const returnTo = route.params?.returnTo;
@@ -52,6 +61,14 @@ const LoginScreen = ({ route, navigation }: Props) => {
   const [authLoading, setAuthLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const passwordRef = useRef<TextInput>(null);
+
+  useEffect(() => {
+    // A guest reaching the Login screen — whatever path got them here — is
+    // leaving guest browsing behind, so every notification collected during
+    // that guest session should go with it.
+    clearGuestNotifications();
+  }, [clearGuestNotifications]);
 
   useEffect(() => {
     const loadRememberedEmail = async () => {
@@ -92,7 +109,11 @@ const LoginScreen = ({ route, navigation }: Props) => {
         await AsyncStorage.removeItem('@remembered_email');
       }
 
-      const role = loggedInUser?.role;
+      addNotification({
+        title: t('msg.welcomeBackTitle'),
+        message: t('msg.welcomeBackBody', { name: loggedInUser?.firstName || '' }),
+        category: 'Login',
+      });
 
       if (fromCheckout && returnTo) {
         const pendingCheckoutJson = await AsyncStorage.getItem('@pending_checkout');
@@ -107,16 +128,6 @@ const LoginScreen = ({ route, navigation }: Props) => {
             { name: 'Main' },
             { name: 'Checkout', params: checkoutParams },
           ],
-        });
-      } else if (role === 'seller') {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'Seller' }],
-        });
-      } else if (role === 'admin') {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'Admin' }],
         });
       } else {
         navigation.reset({
@@ -136,6 +147,25 @@ const LoginScreen = ({ route, navigation }: Props) => {
 
     setGuestLoading(true);
     try {
+      // Every "Explore as Guest" tap is a brand-new guest session — none of
+      // a previous guest session's data (notifications, wishlist, cart,
+      // saved addresses, local order history) should carry over.
+      await Promise.all([
+        clearGuestNotifications(),
+        clearGuestWishlist(),
+        clearCart(),
+        AsyncStorage.removeItem('@addresses_guest_v2'),
+        AsyncStorage.removeItem('@orders_guest'),
+        AsyncStorage.removeItem('@recent_searches_guest'),
+      ]);
+
+      await initializeNotifications('guest');
+      addNotification({
+        title: t('msg.guestTitle'),
+        message: t('msg.guestBody'),
+        category: 'Guest',
+        actions: [{ label: 'Login', screen: 'Login', params: { from: 'Notification' } }],
+      });
       navigation.reset({
         index: 0,
         routes: [{ name: 'Main' }],
@@ -224,9 +254,14 @@ const LoginScreen = ({ route, navigation }: Props) => {
           }}
           placeholder="Email"
           error={errors.email}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          required
         />
 
         <InputField
+          ref={passwordRef}
           label="Password"
           type="password"
           value={password}
@@ -237,6 +272,9 @@ const LoginScreen = ({ route, navigation }: Props) => {
           placeholder="Password"
           secure
           error={errors.password}
+          returnKeyType="done"
+          onSubmitEditing={handleLogin}
+          required
         />
 
         <View style={styles.row}>

@@ -1,14 +1,20 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatCard from '../../../components/cards/StatCard';
+import AnimatedBarChart from '../../../components/charts/AnimatedBarChart';
+import AnimatedProgressList from '../../../components/charts/AnimatedProgressList';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
-import { DUMMY_DAILY_REVENUE, DUMMY_CATEGORY_REVENUE, DUMMY_ADMIN_ORDERS, DUMMY_ADMIN_USERS } from '../../../utils/adminData';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
+import { adminApi, AdminAnalyticsData } from '../api/adminApi';
 import { formatPrice } from '../../../utils/format';
+import { logger } from '../../../utils/logger';
 import {
   SPACING,
   RADIUS,
@@ -21,54 +27,85 @@ type Props = NativeStackScreenProps<AdminStackParamList, 'AdminAnalytics'>;
 const AdminAnalyticsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const totalRevenue = DUMMY_ADMIN_ORDERS.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + o.total, 0);
-  const totalOrders = DUMMY_ADMIN_ORDERS.length;
-  const totalUsers = DUMMY_ADMIN_USERS.length;
-  const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+  const fetchAnalytics = useCallback(async () => {
+    try {
+      const res = await adminApi.getAnalytics();
+      setAnalytics(res.data);
+    } catch (e) {
+      logger.error('AdminAnalyticsScreen: fetchAnalytics error', e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const maxRevenue = Math.max(...DUMMY_DAILY_REVENUE.map(d => d.revenue));
+  useFocusEffect(
+    useCallback(() => {
+      fetchAnalytics();
+    }, [fetchAnalytics]),
+  );
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchAnalytics();
+    }, [fetchAnalytics]),
+  );
+
+  if (loading || !analytics) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="Analytics" />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Analytics" />
-      <ModalScrollView contentContainerStyle={styles.content}>
-        <View style={styles.statGrid}>
-          <StatCard title="Total Revenue" value={formatPrice(totalRevenue)} subtitle="All time" icon="cash-outline" iconBgColor="#E8F5E9" trend="up" trendValue="+18.2%" />
-          <StatCard title="Total Orders" value={String(totalOrders)} subtitle="All time" icon="cart-outline" iconBgColor="#E3F2FD" trend="up" trendValue="+12.5%" />
-          <StatCard title="Total Users" value={String(totalUsers)} subtitle="Registered" icon="people-outline" iconBgColor="#FFF3E0" trend="up" trendValue="+8.7%" />
-          <StatCard title="Avg Order Value" value={formatPrice(avgOrderValue)} subtitle="Per order" icon="calculator-outline" iconBgColor="#EDE9FE" trend="neutral" trendValue="0%" />
-        </View>
+      <ModalScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        <FlatList
+          data={[
+            { title: 'Total Revenue', value: formatPrice(analytics.totalRevenue), subtitle: 'All time', icon: 'cash-outline', iconBgColor: '#E8F5E9' },
+            { title: 'Total Orders', value: String(analytics.totalOrders), subtitle: 'All time', icon: 'cart-outline', iconBgColor: '#E3F2FD' },
+            { title: 'Total Users', value: String(analytics.totalUsers), subtitle: 'Registered', icon: 'people-outline', iconBgColor: '#FFF3E0' },
+            { title: 'Avg Order Value', value: formatPrice(analytics.avgOrderValue), subtitle: 'Per order', icon: 'calculator-outline', iconBgColor: '#EDE9FE' },
+          ]}
+          keyExtractor={(_, i) => String(i)}
+          numColumns={2}
+          key={2}
+          scrollEnabled={false}
+          contentContainerStyle={styles.statGrid}
+          renderItem={({ item }) => (
+            <View style={[styles.statCardWrapper, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <StatCard title={item.title} value={item.value} subtitle={item.subtitle} icon={item.icon} iconBgColor={item.iconBgColor} />
+            </View>
+          )}
+        />
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Daily Revenue</Text>
         <View style={[styles.chartContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.chart}>
-            {DUMMY_DAILY_REVENUE.map((day, i) => {
-              const heightPct = (day.revenue / maxRevenue) * 100;
-              return (
-                <View key={i} style={styles.barWrapper}>
-                  <View style={[styles.bar, { height: heightPct, backgroundColor: colors.primary }]} />
-                  <Text style={[styles.barLabel, { color: colors.textSecondary }]}>{day.date.slice(0, 3)}</Text>
-                </View>
-              );
-            })}
-          </View>
+          <AnimatedBarChart
+            data={analytics.dailyRevenue.map(d => ({ label: d.date.slice(0, 3), value: d.revenue }))}
+            formatValue={formatPrice}
+            emptyLabel="No revenue yet."
+          />
         </View>
 
         <Text style={[styles.sectionTitle, { color: colors.text, marginTop: SPACING.lg }]}>Revenue by Category</Text>
-        {DUMMY_CATEGORY_REVENUE.map((cat, i) => (
-          <View key={i} style={[styles.categoryRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.catRowLeft}>
-              <View style={[styles.catBarBg, { backgroundColor: colors.border }]}>
-                <View style={[styles.catBarFill, { width: ((cat.revenue / maxRevenue) * 100) as any, backgroundColor: colors.primary }]} />
-              </View>
-            </View>
-            <View style={styles.catRowRight}>
-              <Text style={[styles.catName, { color: colors.text }]}>{cat.category}</Text>
-              <Text style={[styles.catValue, { color: colors.textSecondary }]}>{formatPrice(cat.revenue)}</Text>
-            </View>
-          </View>
-        ))}
+        <AnimatedProgressList
+          data={analytics.categoryRevenue.map(c => ({ label: c.category, value: c.revenue }))}
+          formatValue={formatPrice}
+          emptyLabel="No sales yet."
+        />
 
         <View style={styles.bottomSpacing} />
       </ModalScrollView>
@@ -81,19 +118,14 @@ const createStyles = (_colors: ThemeColors) =>
     container: { flex: 1 },
     content: { padding: SPACING.screen },
     statGrid: { gap: SPACING.md },
-    sectionTitle: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, marginBottom: SPACING.md },
+    statCardWrapper: {
+      flex: 1,
+      minWidth: '48%',
+      borderRadius: RADIUS.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+    },
+    sectionTitle: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, marginBottom: SPACING.md, marginTop: SPACING.lg },
     chartContainer: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.md },
-    chart: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', height: 120, gap: SPACING.xs },
-    barWrapper: { alignItems: 'center', flex: 1 },
-    bar: { width: 24, borderTopLeftRadius: RADIUS.xs, borderTopRightRadius: RADIUS.xs },
-    barLabel: { fontSize: FONT_SIZE.xs, marginTop: SPACING.xs },
-    categoryRow: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md, borderRadius: RADIUS.md, borderWidth: 1, marginBottom: SPACING.sm },
-    catRowLeft: { flex: 1 },
-    catBarBg: { height: 8, borderRadius: RADIUS.pill, overflow: 'hidden' },
-    catBarFill: { height: '100%', borderRadius: RADIUS.pill },
-    catRowRight: { marginLeft: SPACING.md, alignItems: 'flex-end' },
-    catName: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.medium },
-    catValue: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     bottomSpacing: { height: SPACING.xl },
   });
 

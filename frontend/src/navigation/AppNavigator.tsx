@@ -3,20 +3,23 @@ import {
   NavigationContainer,
   DefaultTheme,
   DarkTheme,
+  NavigatorScreenParams,
 } from '@react-navigation/native';
 import { StatusBarManager } from '../components/common/StatusBarManager';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Toast from 'react-native-toast-message';
-import SellerNavigator from './SellerNavigator';
-import AdminNavigator from './AdminNavigator';
+import { SellerStackParamList } from './SellerNavigator';
+import SellerAccessGate from './SellerAccessGate';
+import AdminNavigator, { AdminStackParamList } from './AdminNavigator';
 import SplashScreen from '../features/auth/screens/SplashScreen';
-import BottomTabNavigator from './BottomTabNavigator';
+import BottomTabNavigator, { RootTabParamList } from './BottomTabNavigator';
 import ProductDetailScreen from '../features/products/screens/ProductDetailScreen';
 import CartScreen from '../features/cart/screens/CartScreen';
 import NotificationScreen from '../features/notifications/screens/NotificationScreen';
 import LoginScreen from '../features/auth/screens/LoginScreen';
 import RegisterScreen from '../features/auth/screens/RegisterScreen';
 import CategoryDetailScreen from '../features/categories/screens/CategoryDetailScreen';
+import BestSellersScreen from '../features/products/screens/BestSellersScreen';
 import CheckoutScreen from '../features/checkout/screens/CheckoutScreen';
 import MyOrdersScreen from '../features/orders/screens/MyOrdersScreen';
 import ShippingAddressScreen from '../features/addresses/screens/ShippingAddressScreen';
@@ -31,7 +34,13 @@ import PrivacyScreen from '../features/support/screens/PrivacyScreen';
 import WishlistScreen from '../features/wishlist/screens/WishlistScreen';
 import OrderTrackingScreen from '../features/orders/screens/OrderTrackingScreen';
 import OrderDetailsScreen from '../features/orders/screens/OrderDetailsScreen';
+import RefundRequestScreen from '../features/orders/screens/RefundRequestScreen';
 import ReviewsScreen from '../features/reviews/screens/ReviewsScreen';
+import MyReviewsScreen from '../features/reviews/screens/MyReviewsScreen';
+import ReportProductScreen from '../features/reports/screens/ReportProductScreen';
+import MyReportsScreen from '../features/reports/screens/MyReportsScreen';
+import SellerApplicationScreen from '../features/auth/screens/SellerApplicationScreen';
+import SellerTermsScreen from '../features/support/screens/SellerTermsScreen';
 import OTPVerificationScreen from '../features/auth/screens/OTPVerificationScreen';
 import ForgotPasswordScreen from '../features/auth/screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../features/auth/screens/ResetPasswordScreen';
@@ -44,17 +53,18 @@ import { navigationRef, flushPendingNavigation } from './RootNavigation';
 
 export type RootStackParamList = {
   Splash: undefined;
-  Main: undefined;
+  Main: NavigatorScreenParams<RootTabParamList> | undefined;
   ProductDetail: { productId: string };
   Cart: undefined;
   CategoryDetail: { categoryName: string };
+  BestSellers: undefined;
   Login: { from?: string; returnTo?: string };
   Register: { from?: string; returnTo?: string };
   Notification: undefined;
   Checkout:
     | { mode: 'cart'; cartItems: CartItem[] }
     | { mode: 'buynow'; product: Product; quantity: number };
-  MyOrders: undefined;
+  MyOrders: { orderId?: string } | undefined;
   ShippingAddress: undefined;
   PaymentMethods: undefined;
   Settings: undefined;
@@ -67,13 +77,19 @@ export type RootStackParamList = {
   Wishlist: undefined;
   OrderTracking: { orderId: string };
   OrderDetails: { orderId: string };
+  RefundRequest: { orderId: string };
   Reviews: { productId: string; productName: string };
-  OTPVerification: { email: string; from: string };
+  MyReviews: undefined;
+  ReportProduct: { productId: string; productName: string };
+  MyReports: { reportId?: string } | undefined;
+  SellerApplication: undefined;
+  SellerTerms: undefined;
+  OTPVerification: { email: string; from: string; intendedRole?: 'customer' | 'seller' };
   ForgotPassword: undefined;
   ResetPassword: { email: string; otp: string };
   ChooseRole: { from?: string };
-  Seller: undefined;
-  Admin: undefined;
+  Seller: NavigatorScreenParams<SellerStackParamList> | undefined;
+  Admin: NavigatorScreenParams<AdminStackParamList> | undefined;
   ComponentPreview: undefined;
 };
 
@@ -121,6 +137,7 @@ const AppNavigator = () => {
             name="CategoryDetail"
             component={CategoryDetailScreen}
           />
+          <Stack.Screen name="BestSellers" component={BestSellersScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
           <Stack.Screen name="Checkout" component={CheckoutScreen} />
@@ -149,12 +166,18 @@ const AppNavigator = () => {
           <Stack.Screen name="Wishlist" component={WishlistScreen} />
           <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} />
           <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
+          <Stack.Screen name="RefundRequest" component={RefundRequestScreen} />
           <Stack.Screen name="Reviews" component={ReviewsScreen} />
+          <Stack.Screen name="MyReviews" component={MyReviewsScreen} />
+          <Stack.Screen name="ReportProduct" component={ReportProductScreen} />
+          <Stack.Screen name="MyReports" component={MyReportsScreen} />
+          <Stack.Screen name="SellerApplication" component={SellerApplicationScreen} />
+          <Stack.Screen name="SellerTerms" component={SellerTermsScreen} />
           <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
           <Stack.Screen name="ChooseRole" component={ChooseRoleScreen} />
-<Stack.Screen name="Seller" component={SellerNavigator} />
+          <Stack.Screen name="Seller" component={SellerAccessGate} />
            <Stack.Screen name="Admin" component={AdminNavigator} />
            {__DEV__ ? <Stack.Screen name="ComponentPreview" component={ComponentPreviewScreen} /> : null}
          </Stack.Navigator>

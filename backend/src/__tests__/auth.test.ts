@@ -1,6 +1,7 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../app';
+import { User } from '../models/User';
 
 const testUser = {
   email: 'testuser@example.com',
@@ -15,8 +16,25 @@ afterEach(async () => {
   await mongoose.connection.dropDatabase();
 });
 
+const getOtpForEmail = async (email: string): Promise<string> => {
+  const user = await User.findOne({ email: email.toLowerCase() }).select('+otp');
+  if (!user?.otp) throw new Error(`No OTP found for ${email}`);
+  return user.otp;
+};
+
+/** Registers a user and completes OTP verification, returning the verify-email response body. */
+const registerAndVerify = async (user: typeof testUser & { role?: string }) => {
+  await request(app).post('/auth/register').send(user);
+  const otp = await getOtpForEmail(user.email);
+  const res = await request(app)
+    .post('/auth/verify-email')
+    .send({ email: user.email, otp })
+    .expect(200);
+  return res.body;
+};
+
 describe('POST /auth/register', () => {
-  it('registers a new user and returns tokens', async () => {
+  it('registers a new user without issuing a session', async () => {
     const res = await request(app).post('/auth/register').send(testUser).expect(201);
 
     expect(res.body.success).toBe(true);
@@ -26,8 +44,8 @@ describe('POST /auth/register', () => {
       lastName: testUser.lastName,
       role: 'customer',
     });
-    expect(res.body.data.accessToken).toBeDefined();
-    expect(res.body.data.refreshToken).toBeDefined();
+    expect(res.body.data.accessToken).toBeUndefined();
+    expect(res.body.data.refreshToken).toBeUndefined();
   });
 
   it('rejects duplicate email with 409', async () => {
@@ -47,22 +65,52 @@ describe('POST /auth/register', () => {
     expect(res.body.success).toBe(false);
   });
 
-  it('allows registering as a seller', async () => {
+  it('ignores a requested seller role — registration always creates a customer', async () => {
     const res = await request(app)
       .post('/auth/register')
       .send({ ...testUser, email: 'seller@example.com', role: 'seller' })
       .expect(201);
 
-    expect(res.body.data.user.role).toBe('seller');
+    expect(res.body.data.user.role).toBe('customer');
+  });
+});
+
+describe('POST /auth/verify-email', () => {
+  it('verifies the OTP and returns a session', async () => {
+    const body = await registerAndVerify(testUser);
+
+    expect(body.success).toBe(true);
+    expect(body.data.user.email).toBe(testUser.email);
+    expect(body.data.accessToken).toBeDefined();
+    expect(body.data.refreshToken).toBeDefined();
+  });
+
+  it('rejects an incorrect OTP', async () => {
+    await request(app).post('/auth/register').send(testUser);
+    const res = await request(app)
+      .post('/auth/verify-email')
+      .send({ email: testUser.email, otp: '000000' })
+      .expect(400);
+
+    expect(res.body.success).toBe(false);
   });
 });
 
 describe('POST /auth/login', () => {
-  beforeEach(async () => {
+  it('rejects login before email is verified', async () => {
     await request(app).post('/auth/register').send(testUser);
+    const res = await request(app)
+      .post('/auth/login')
+      .send({ email: testUser.email, password: testUser.password })
+      .expect(403);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.message).toMatch(/verify your email/i);
   });
 
-  it('logs in with valid credentials', async () => {
+  it('logs in with valid credentials once verified', async () => {
+    await registerAndVerify(testUser);
+
     const res = await request(app)
       .post('/auth/login')
       .send({ email: testUser.email, password: testUser.password })
@@ -77,6 +125,7 @@ describe('POST /auth/login', () => {
   });
 
   it('rejects wrong password with 401', async () => {
+    await registerAndVerify(testUser);
     const res = await request(app)
       .post('/auth/login')
       .send({ email: testUser.email, password: 'wrongpassword' })
@@ -98,8 +147,8 @@ describe('POST /auth/login', () => {
 
 describe('POST /auth/refresh', () => {
   beforeEach(async () => {
-    const res = await request(app).post('/auth/register').send(testUser);
-    refreshTokenValue = res.body.data.refreshToken;
+    const body = await registerAndVerify(testUser);
+    refreshTokenValue = body.data.refreshToken;
   });
 
   it('returns a new access token', async () => {

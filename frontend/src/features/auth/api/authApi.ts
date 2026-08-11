@@ -10,6 +10,13 @@ export interface AuthResponse {
   };
 }
 
+export interface RegisterResponse {
+  success: boolean;
+  data: {
+    user: User;
+  };
+}
+
 export interface User {
   id: string;
   email: string;
@@ -70,19 +77,38 @@ export interface RefreshTokenResponse {
   };
 }
 
+export interface SellerApplicationInput {
+  shopName: string;
+  phone: string;
+  description?: string;
+  location?: string;
+  sellsFromHome?: boolean;
+}
+
+export interface SellerApplicationData {
+  status: 'pending' | 'approved' | 'rejected';
+  shopName: string;
+  phone: string;
+  description?: string;
+  location?: string;
+  sellsFromHome: boolean;
+  submittedAt: string;
+  reviewedAt?: string;
+}
+
 export const authApi = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
     const response = await api.post<AuthResponse>('/auth/login', credentials);
     return response.data;
   },
 
-  register: async (data: RegisterData): Promise<AuthResponse> => {
-    const response = await api.post<AuthResponse>('/auth/register', data);
+  register: async (data: RegisterData): Promise<RegisterResponse> => {
+    const response = await api.post<RegisterResponse>('/auth/register', data);
     return response.data;
   },
 
-  verifyEmail: async (data: VerifyEmailData): Promise<{ success: boolean; message: string }> => {
-    const response = await api.post('/auth/verify-email', data);
+  verifyEmail: async (data: VerifyEmailData): Promise<AuthResponse> => {
+    const response = await api.post<AuthResponse>('/auth/verify-email', data);
     return response.data;
   },
 
@@ -111,6 +137,14 @@ export const authApi = {
     return response.data;
   },
 
+  changePassword: async (
+    oldPassword: string,
+    newPassword: string,
+  ): Promise<{ success: boolean; message: string }> => {
+    const response = await api.post('/auth/change-password', { oldPassword, newPassword });
+    return response.data;
+  },
+
   refreshToken: async (refreshToken: string): Promise<RefreshTokenResponse> => {
     const response = await api.post<RefreshTokenResponse>('/auth/refresh', { refreshToken });
     return response.data;
@@ -128,6 +162,33 @@ export const authApi = {
   updateProfile: async (data: Partial<User>): Promise<User> => {
     const response = await api.put<{ success: boolean; data: User }>('/auth/profile', data);
     return response.data.data;
+  },
+
+  uploadAvatar: async (image: { uri: string; name: string; type: string }): Promise<User> => {
+    const formData = new FormData();
+    formData.append('avatar', image as any);
+    const response = await api.post<{ success: boolean; data: User }>('/auth/avatar', formData);
+    return response.data.data;
+  },
+
+  submitSellerApplication: async (
+    data: SellerApplicationInput,
+  ): Promise<{ success: boolean; message: string }> => {
+    const response = await api.post('/auth/seller-application', data);
+    return response.data;
+  },
+
+  getSellerApplicationStatus: async (): Promise<{
+    success: boolean;
+    data: { role: string; application: SellerApplicationData | null };
+  }> => {
+    const response = await api.get('/auth/seller-application');
+    return response.data;
+  },
+
+  deleteAccount: async (): Promise<{ success: boolean; message: string }> => {
+    const response = await api.delete('/auth/account');
+    return response.data;
   },
 };
 

@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { getProducts, getProductById } from '../controllers/productController';
+import {
+  getProducts,
+  getProductById,
+  getFeaturedProducts,
+  trackSearch,
+  getPopularSearches,
+} from '../controllers/productController';
 import { apiLimiter } from '../../../middlewares/rateLimiter';
 
 const router = Router();
@@ -7,6 +13,9 @@ const router = Router();
 router.use(apiLimiter);
 
 router.get('/', getProducts);
+router.get('/featured', getFeaturedProducts);
+router.post('/track-search', trackSearch);
+router.get('/popular-searches', getPopularSearches);
 router.get('/:id', getProductById);
 
 export default router;

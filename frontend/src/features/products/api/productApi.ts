@@ -1,5 +1,6 @@
 import { ImageSourcePropType } from 'react-native';
 import { api } from '../../../services/api/httpClient';
+import { ApiProductImage, toImageSources, toFirstImageSource } from '../../../utils/productImages';
 
 export interface ApiProduct {
   _id: string;
@@ -8,10 +9,12 @@ export interface ApiProduct {
   description: string;
   brand: string;
   category: string;
+  retailPrice: number;
+  discountPercent: number;
   price: number;
-  compareAtPrice?: number;
+  unit: string;
   stock: number;
-  images: string[];
+  images: ApiProductImage[];
   sellerId: string;
   sku: string;
   status: string;
@@ -30,29 +33,33 @@ export interface MappedProduct {
   name: string;
   price: string;
   priceNum: number;
+  retailPrice?: number;
+  discountPercent?: number;
+  unit?: string;
   image: ImageSourcePropType;
   images: ImageSourcePropType[];
   category: string;
   description: string;
   rating: number;
+  reviewCount?: number;
   stock: number;
   brand: string;
 }
-
-const PLACEHOLDER = { uri: 'https://via.placeholder.com/400' };
 
 export const mapProduct = (p: ApiProduct): MappedProduct => ({
   id: p._id,
   name: p.name,
   price: `$${p.price.toFixed(0)}`,
   priceNum: p.price,
-  image: p.images?.[0] ? { uri: p.images[0] } : PLACEHOLDER,
-  images: p.images?.length
-    ? p.images.map((uri: string) => ({ uri }))
-    : [PLACEHOLDER],
+  retailPrice: p.retailPrice,
+  discountPercent: p.discountPercent,
+  unit: p.unit,
+  image: toFirstImageSource(p.images),
+  images: toImageSources(p.images),
   category: p.category,
   description: p.description,
   rating: p.rating,
+  reviewCount: p.reviewCount ?? 0,
   stock: p.stock,
   brand: p.brand,
 });
@@ -62,6 +69,13 @@ export interface ProductsResponse {
   data: {
     products: ApiProduct[];
     pagination: { page: number; limit: number; total: number; pages: number };
+  };
+}
+
+export interface FeaturedProductsResponse {
+  success: boolean;
+  data: {
+    products: ApiProduct[];
   };
 }
 
@@ -100,6 +114,30 @@ export const productApi = {
 
   getById: async (id: string): Promise<{ success: boolean; data: { product: ApiProduct } }> => {
     const response = await api.get(`/products/${id}`);
+    return response.data;
+  },
+
+  featured: async (limit = 10): Promise<FeaturedProductsResponse> => {
+    const response = await api.get<FeaturedProductsResponse>('/products/featured', {
+      params: { limit },
+    });
+    return response.data;
+  },
+
+  trackSearch: async (query: string): Promise<void> => {
+    if (!query.trim()) return;
+    try {
+      await api.post('/products/track-search', { query });
+    } catch {
+      // best-effort; personalization signal, never block the user's search
+    }
+  },
+
+  getPopularSearches: async (): Promise<{
+    success: boolean;
+    data: { products: { _id: string; name: string }[] };
+  }> => {
+    const response = await api.get('/products/popular-searches');
     return response.data;
   },
 };

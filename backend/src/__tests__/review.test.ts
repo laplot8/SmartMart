@@ -2,9 +2,11 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../app';
 import { Product, IProduct } from '../models/Product';
-import { Review } from '../models/Review';
+import { User } from '../models/User';
 
 const shippingAddress = {
+  fullName: 'Test User',
+  phone: '555-0100',
   line1: '123 Test St',
   city: 'Testville',
   state: 'TS',
@@ -13,12 +15,17 @@ const shippingAddress = {
 };
 
 async function registerAndGetToken(email: string): Promise<string> {
-  const res = await request(app).post('/auth/register').send({
+  await request(app).post('/auth/register').send({
     email,
     password: 'Pass123!',
     firstName: 'Test',
     lastName: 'User',
   });
+  const user = await User.findOne({ email: email.toLowerCase() }).select('+otp');
+  const otp = user?.otp;
+  const res = await request(app)
+    .post('/auth/verify-email')
+    .send({ email, otp });
   return res.body.data.accessToken;
 }
 
@@ -28,10 +35,12 @@ async function createProduct(overrides: Partial<IProduct> = {}) {
     slug: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     description: 'Test description',
     price: 29.99,
+    costPrice: 15,
+    retailPrice: 29.99,
     category: new mongoose.Types.ObjectId().toString(),
     stock: 10,
     status: 'active',
-    images: ['https://example.com/img.jpg'],
+    images: [{ url: 'https://example.com/img.jpg', publicId: 'test/img' }],
     brand: 'TestBrand',
     sku: `REV-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     sellerId: new mongoose.Types.ObjectId(),
@@ -113,7 +122,6 @@ describe('POST /reviews', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.review.rating).toBe(5);
     expect(res.body.data.review.comment).toBe('Absolutely love it!');
-    expect(res.body.data.review.status).toBe('approved');
   });
 
   it('rejects a duplicate review from the same user', async () => {
@@ -156,41 +164,36 @@ describe('POST /reviews', () => {
 });
 
 describe('GET /reviews/product/:id', () => {
-  it('returns only approved reviews for a product', async () => {
+  it('returns all reviews for a product', async () => {
     const buyerA = await registerAndGetToken(`listed-a-${Date.now()}@example.com`);
     const buyerB = await registerAndGetToken(`listed-b-${Date.now()}@example.com`);
     const product = await createProduct();
     await placeOrder(buyerA, product._id.toString());
     await placeOrder(buyerB, product._id.toString());
 
-    const reviewA = await request(app)
+    await request(app)
       .post('/reviews')
       .set('Authorization', `Bearer ${buyerA}`)
       .send({
         productId: product._id.toString(),
         rating: 5,
-        comment: 'Approved review',
+        comment: 'First review',
       });
-
-    await Review.findByIdAndUpdate(reviewA.body.data.review._id, { status: 'approved' });
 
     await request(app).post('/reviews').set('Authorization', `Bearer ${buyerB}`).send({
       productId: product._id.toString(),
       rating: 3,
-      comment: 'Rejected review',
+      comment: 'Second review',
     });
-
-    await Review.findOneAndUpdate({ comment: 'Rejected review' }, { status: 'rejected' });
 
     const res = await request(app).get(`/reviews/product/${product._id}`);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.data.reviews).toHaveLength(1);
-    expect(res.body.data.reviews[0].comment).toBe('Approved review');
+    expect(res.body.data.reviews).toHaveLength(2);
   });
 
-  it('returns an empty list when no approved reviews exist', async () => {
+  it('returns an empty list when no reviews exist', async () => {
     const product = await createProduct();
 
     const res = await request(app).get(`/reviews/product/${product._id}`);

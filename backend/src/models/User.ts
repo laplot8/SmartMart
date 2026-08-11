@@ -20,11 +20,66 @@ export interface IUser extends IBaseDocument {
   resetPasswordToken?: string;
   resetPasswordExpiresAt?: Date;
   lastLoginAt?: Date;
+  lastActiveAt?: Date;
   fcmTokens: string[];
+  interests: Record<string, number>;
+  wishlist: mongoose.Types.ObjectId[];
+  shopProfile?: IShopProfile;
+  isDeleted: boolean;
+  deletedAt?: Date;
+  purgeAt?: Date;
+  purgedAt?: Date;
+  deletionInitiator?: 'admin' | 'self';
+  originalEmail?: string;
+  suspension?: ISuspension;
+  sellerApplication?: ISellerApplication;
+  sellerSuspension?: ISellerSuspension;
+}
+
+export interface ISuspension {
+  active: boolean;
+  startedAt: Date;
+  endsAt: Date;
+  reason?: string;
+}
+
+// Distinct from `suspension`: that one blocks login/the whole account.
+// This one only locks the seller dashboard (product/order/withdrawal
+// management) — the person can still log in and shop as a customer. It has
+// no `endsAt` because it's admin-lifted after review, not time-boxed.
+export interface ISellerSuspension {
+  active: boolean;
+  startedAt: Date;
+  reason?: string;
+  reportId?: mongoose.Types.ObjectId;
+}
+
+export type SellerApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ISellerApplication {
+  status: SellerApplicationStatus;
+  shopName: string;
+  phone: string;
+  description?: string;
+  location?: string;
+  sellsFromHome: boolean;
+  submittedAt: Date;
+  reviewedAt?: Date;
+}
+
+export interface IShopProfile {
+  name: string;
+  description?: string;
+  location?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
 }
 
 export interface IAddress {
   label: string;
+  fullName: string;
+  phone: string;
   line1: string;
   line2?: string;
   city: string;
@@ -41,6 +96,8 @@ interface IUserModel extends Model<IUser> {
 const addressSchema = new Schema<IAddress>(
   {
     label: { type: String, required: true },
+    fullName: { type: String, required: true },
+    phone: { type: String, required: true },
     line1: { type: String, required: true },
     line2: { type: String },
     city: { type: String, required: true },
@@ -50,6 +107,52 @@ const addressSchema = new Schema<IAddress>(
     isDefault: { type: Boolean, default: false },
   },
   { _id: true },
+);
+
+const shopProfileSchema = new Schema<IShopProfile>(
+  {
+    name: { type: String, required: true },
+    description: { type: String },
+    location: { type: String },
+    email: { type: String },
+    phone: { type: String },
+    website: { type: String },
+  },
+  { _id: false },
+);
+
+const suspensionSchema = new Schema<ISuspension>(
+  {
+    active: { type: Boolean, required: true },
+    startedAt: { type: Date, required: true },
+    endsAt: { type: Date, required: true },
+    reason: { type: String },
+  },
+  { _id: false },
+);
+
+const sellerSuspensionSchema = new Schema<ISellerSuspension>(
+  {
+    active: { type: Boolean, required: true },
+    startedAt: { type: Date, required: true },
+    reason: { type: String },
+    reportId: { type: Schema.Types.ObjectId, ref: 'Report' },
+  },
+  { _id: false },
+);
+
+const sellerApplicationSchema = new Schema<ISellerApplication>(
+  {
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], required: true },
+    shopName: { type: String, required: true },
+    phone: { type: String, required: true },
+    description: { type: String },
+    location: { type: String },
+    sellsFromHome: { type: Boolean, default: false },
+    submittedAt: { type: Date, required: true },
+    reviewedAt: { type: Date },
+  },
+  { _id: false },
 );
 
 const UserSchema = new Schema<IUser, IUserModel>(
@@ -120,9 +223,59 @@ const UserSchema = new Schema<IUser, IUserModel>(
     lastLoginAt: {
       type: Date,
     },
+    // Bumped on every authenticated request (throttled — see
+    // middlewares/authenticate.ts), unlike lastLoginAt which only moves on
+    // an explicit credential login. Access tokens are refreshed silently
+    // for weeks without a real login, so lastLoginAt alone badly
+    // undercounts how recently someone actually used the app — this is
+    // the real "last seen" signal admin activity/churn screens read.
+    lastActiveAt: {
+      type: Date,
+    },
     fcmTokens: {
       type: [String],
       default: [],
+    },
+    interests: {
+      type: Schema.Types.Mixed,
+      default: {},
+    },
+    wishlist: {
+      type: [Schema.Types.ObjectId],
+      ref: 'Product',
+      default: [],
+    },
+    shopProfile: {
+      type: shopProfileSchema,
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
+    deletedAt: {
+      type: Date,
+    },
+    purgeAt: {
+      type: Date,
+    },
+    purgedAt: {
+      type: Date,
+    },
+    deletionInitiator: {
+      type: String,
+      enum: ['admin', 'self'],
+    },
+    originalEmail: {
+      type: String,
+    },
+    suspension: {
+      type: suspensionSchema,
+    },
+    sellerApplication: {
+      type: sellerApplicationSchema,
+    },
+    sellerSuspension: {
+      type: sellerSuspensionSchema,
     },
   },
   { timestamps: true },
@@ -133,6 +286,12 @@ UserSchema.index({ role: 1 });
 UserSchema.index({ status: 1 });
 UserSchema.index({ resetPasswordToken: 1 });
 UserSchema.index({ isEmailVerified: 1 });
+UserSchema.index({ isDeleted: 1 });
+UserSchema.index({ purgeAt: 1 });
+UserSchema.index({ 'suspension.active': 1, 'suspension.endsAt': 1 });
+UserSchema.index({ 'sellerApplication.status': 1 });
+UserSchema.index({ 'sellerSuspension.active': 1 });
+UserSchema.index({ role: 1, lastActiveAt: 1 });
 
 const findByEmail = async function (this: IUserModel, email: string): Promise<IUser | null> {
   return this.findOne({ email: email.toLowerCase() });

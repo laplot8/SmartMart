@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
@@ -16,16 +16,13 @@ import { useRefresh } from '../../../hooks/useRefresh';
 import {
   useNotifications,
   OrderNotification,
+  NotificationAction,
 } from '../../../context/NotificationContext';
 import { showToast } from '../../../utils/toast';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
-import ReceiptActions from '../../../components/common/ReceiptActions';
-import ReceiptCapture, {
-  ReceiptCaptureHandle,
-} from '../../../components/common/ReceiptCapture';
-import { buildReceiptData } from '../../../utils/printReceipt';
+import ErrorState from '../../../components/common/ErrorState';
 import {
   SEMANTIC,
   SPACING,
@@ -43,6 +40,7 @@ const NotificationScreen = () => {
   const {
     notifications,
     loading,
+    error,
     deleteNotification,
     deleteAllNotifications,
     markAsRead,
@@ -54,10 +52,18 @@ const NotificationScreen = () => {
     useCallback(() => reloadNotifications(), [reloadNotifications]),
   );
 
+  // Backend-driven notifications (order placed/shipped/cancelled, etc.) are
+  // fetched, not pushed into local state — refresh on every visit so they
+  // show up promptly instead of only after a manual pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      reloadNotifications();
+    }, [reloadNotifications]),
+  );
+
   const [selectedNotification, setSelectedNotification] =
     useState<OrderNotification | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
-  const receiptRef = useRef<ReceiptCaptureHandle>(null);
 
   const unreadCount = notifications.filter((n: OrderNotification) => !n.read).length;
   const totalCount = notifications.length;
@@ -80,9 +86,28 @@ const NotificationScreen = () => {
     setSelectedNotification(null);
   };
 
-  const handleGoToLogin = () => {
+  const handleNotificationAction = (action: NotificationAction) => {
     handleCloseModal();
-    navigation.navigate('Login', { from: 'Profile' });
+    navigation.navigate(action.screen, action.params);
+  };
+
+  // Per-action visual: a tinted icon chip so each CTA is instantly
+  // recognizable (track, view order, profile, ...).
+  const getActionVisual = (label: string, colors: ThemeColors) => {
+    const lower = label.toLowerCase();
+    if (lower.includes('track')) {
+      return { icon: 'navigate-circle-outline', bg: SEMANTIC.infoBg, color: SEMANTIC.info };
+    }
+    if (lower.includes('order')) {
+      return { icon: 'receipt-outline', bg: SEMANTIC.successBg, color: SEMANTIC.successText };
+    }
+    if (lower.includes('profile')) {
+      return { icon: 'person-outline', bg: '#EDE9FE', color: '#7C3AED' };
+    }
+    if (lower.includes('report')) {
+      return { icon: 'flag-outline', bg: SEMANTIC.dangerBg, color: SEMANTIC.danger };
+    }
+    return { icon: 'arrow-forward-circle-outline', bg: colors.surface, color: colors.primary };
   };
 
   const handleDeleteNotification = (id: string) => {
@@ -135,52 +160,47 @@ const NotificationScreen = () => {
   };
 
   const renderItem = useCallback(
-    ({ item }: { item: OrderNotification }) => {
-      const isSystem = item.orderType === 'system';
-      return (
-        <TouchableOpacity
-          style={[
-            styles.card,
-            item.read ? styles.cardRead : styles.cardUnread,
-          ]}
-          onPress={() => handleNotificationPress(item)}
-          activeOpacity={0.8}
-        >
-          <View style={styles.cardHeaderRow}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              {item.title || 'Order Completed Successfully'}
-            </Text>
-            {!item.read && (
-              <View
-                style={[styles.unreadDot, { backgroundColor: colors.primary }]}
-              />
-            )}
-          </View>
-          <Text
-            style={[styles.cardSummary, { color: colors.textSecondary }]}
-            numberOfLines={2}
-          >
-            {item.summary}
+    ({ item }: { item: OrderNotification }) => (
+      <TouchableOpacity
+        style={[
+          styles.card,
+          item.read ? styles.cardRead : styles.cardUnread,
+        ]}
+        onPress={() => handleNotificationPress(item)}
+        activeOpacity={0.8}
+      >
+        <View style={styles.cardHeaderRow}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
+            {item.title || 'Notification'}
           </Text>
-          <View style={styles.cardFooter}>
-            {!isSystem ? (
-              <View
-                style={[styles.typeBadge, { backgroundColor: insetSurface }]}
-              >
-                <Text style={[styles.typeText, { color: colors.primary }]}>
-                  {item.orderType}
-                </Text>
-              </View>
-            ) : (
-              <View />
-            )}
-            <Text style={[styles.cardTime, { color: colors.textSecondary }]}>
-              {item.displayTime || item.time}
-            </Text>
-          </View>
-        </TouchableOpacity>
-      );
-    },
+          {!item.read && (
+            <View
+              style={[styles.unreadDot, { backgroundColor: colors.primary }]}
+            />
+          )}
+        </View>
+        <Text
+          style={[styles.cardSummary, { color: colors.textSecondary }]}
+          numberOfLines={2}
+        >
+          {item.summary}
+        </Text>
+        <View style={styles.cardFooter}>
+          {item.category ? (
+            <View style={[styles.typeBadge, { backgroundColor: insetSurface }]}>
+              <Text style={[styles.typeText, { color: colors.primary }]}>
+                {item.category}
+              </Text>
+            </View>
+          ) : (
+            <View />
+          )}
+          <Text style={[styles.cardTime, { color: colors.textSecondary }]}>
+            {item.displayTime || item.time}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    ),
 
     [colors, styles, handleNotificationPress, insetSurface],
   );
@@ -193,7 +213,18 @@ const NotificationScreen = () => {
     );
   }
 
-  const isSystemSelected = selectedNotification?.orderType === 'system';
+  if (error && notifications.length === 0) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="Notifications" />
+        <ErrorState
+          title="Couldn't load notifications"
+          message="Something went wrong while fetching your notifications. Please try again."
+          onRetry={reloadNotifications}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -283,7 +314,7 @@ const NotificationScreen = () => {
       <ModalSheet
         visible={modalVisible}
         onClose={handleCloseModal}
-        title={isSystemSelected ? 'Notification' : 'Order Details'}
+        title={selectedNotification?.orderId ? 'Order Details' : 'Notification'}
         right={
           <TouchableOpacity
             onPress={() =>
@@ -305,121 +336,50 @@ const NotificationScreen = () => {
             >
               <Ionicons
                 name={
-                  isSystemSelected ? 'information-circle' : 'checkmark-circle'
+                  selectedNotification.orderId ? 'checkmark-circle' : 'information-circle'
                 }
                 size={22}
-                color={isSystemSelected ? colors.primary : SEMANTIC.success}
+                color={selectedNotification.orderId ? SEMANTIC.success : colors.primary}
                 style={styles.modalStatusIcon}
               />
               <Text style={[styles.modalStatusText, { color: colors.text }]}>
-                {selectedNotification.title || 'Order Completed Successfully'}
+                {selectedNotification.title || 'Notification'}
               </Text>
             </View>
 
-            {isSystemSelected ? (
-              selectedNotification.message ? (
-                <Text
-                  style={[
-                    styles.descriptionText,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  {selectedNotification.message}
-                </Text>
-              ) : null
-            ) : (
-              <View style={styles.detailRow}>
-                <Text
-                  style={[styles.detailLabel, { color: colors.textSecondary }]}
-                >
-                  Order Type
-                </Text>
-                <Text style={[styles.detailValue, { color: colors.text }]}>
-                  {selectedNotification.orderType}
-                </Text>
-              </View>
-            )}
-
-            {!isSystemSelected && (
-              <>
-                <ReceiptCapture
-                  ref={receiptRef}
-                  data={buildReceiptData({
-                    orderId:
-                      selectedNotification.orderId || selectedNotification.id,
-                    date: selectedNotification.date,
-                    time: selectedNotification.time,
-                    products: selectedNotification.products,
-                    totalBill: selectedNotification.totalBill,
-                    cancelled: /cancelled/i.test(
-                      selectedNotification.title || '',
-                    ),
-                    cancelledDate: /cancelled/i.test(
-                      selectedNotification.title || '',
-                    )
-                      ? selectedNotification.date
-                      : undefined,
-                    cancelledTime: /cancelled/i.test(
-                      selectedNotification.title || '',
-                    )
-                      ? selectedNotification.time
-                      : undefined,
-                  })}
-                />
-
-                <ReceiptActions
-                  label="Receipt"
-                  captureRef={receiptRef}
-                  data={buildReceiptData({
-                    orderId:
-                      selectedNotification.orderId || selectedNotification.id,
-                    date: selectedNotification.date,
-                    time: selectedNotification.time,
-                    products: selectedNotification.products,
-                    totalBill: selectedNotification.totalBill,
-                    cancelled: /cancelled/i.test(
-                      selectedNotification.title || '',
-                    ),
-                    cancelledDate: /cancelled/i.test(
-                      selectedNotification.title || '',
-                    )
-                      ? selectedNotification.date
-                      : undefined,
-                    cancelledTime: /cancelled/i.test(
-                      selectedNotification.title || '',
-                    )
-                      ? selectedNotification.time
-                      : undefined,
-                  })}
-                />
-              </>
-            )}
-
-            {isSystemSelected && selectedNotification.requiresLogin && (
-              <TouchableOpacity
+            {selectedNotification.message ? (
+              <Text
                 style={[
-                  styles.loginButton,
-                  { backgroundColor: colors.primary },
+                  styles.descriptionText,
+                  { color: colors.textSecondary },
                 ]}
-                onPress={handleGoToLogin}
-                activeOpacity={0.8}
               >
-                <Ionicons
-                  name="person-circle-outline"
-                  size={18}
-                  color={colors.primaryText}
-                  style={styles.loginButtonIcon}
-                />
-                <Text
+                {selectedNotification.message}
+              </Text>
+            ) : null}
+
+            {selectedNotification.actions?.map(action => {
+              const visual = getActionVisual(action.label, colors);
+              return (
+                <TouchableOpacity
+                  key={action.label}
                   style={[
-                    styles.loginButtonText,
-                    { color: colors.primaryText },
+                    styles.actionButton,
+                    { backgroundColor: colors.card, borderColor: colors.border },
                   ]}
+                  onPress={() => handleNotificationAction(action)}
+                  activeOpacity={0.7}
                 >
-                  Go to Login
-                </Text>
-              </TouchableOpacity>
-            )}
+                  <View style={[styles.actionIconBox, { backgroundColor: visual.bg }]}>
+                    <Ionicons name={visual.icon} size={22} color={visual.color} />
+                  </View>
+                  <Text style={[styles.actionButtonText, { color: colors.text }]}>
+                    {action.label}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              );
+            })}
 
             <View style={styles.dateTimeBox}>
               <View style={styles.detailRow}>
@@ -545,22 +505,19 @@ const createStyles = (colors: ThemeColors) =>
     modalStatusIcon: {
       marginRight: 10,
     },
-    loginButtonIcon: {
-      marginRight: 6,
-    },
     modalBody: {
       flex: 1,
     },
     modalBodyContent: {
-      padding: SPACING.screen,
-      paddingBottom: SPACING.xxxl,
+      padding: SPACING.md,
+      paddingBottom: SPACING.xl,
     },
     modalStatusBox: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: SPACING.lg,
+      padding: SPACING.md,
       borderRadius: RADIUS.md,
-      marginBottom: SPACING.xl,
+      marginBottom: SPACING.lg,
     },
     modalStatusText: {
       fontSize: FONT_SIZE.xl,
@@ -569,25 +526,13 @@ const createStyles = (colors: ThemeColors) =>
     descriptionText: {
       fontSize: FONT_SIZE.lg,
       lineHeight: FONT_LINE_HEIGHT.normal,
-      marginBottom: SPACING.xl,
-    },
-    loginButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: SPACING.md,
-      borderRadius: RADIUS.md,
-      marginBottom: SPACING.xl,
-    },
-    loginButtonText: {
-      fontSize: FONT_SIZE.lg,
-      fontWeight: FONT_WEIGHT.bold,
+      marginBottom: SPACING.md,
     },
     detailRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: SPACING.md,
+      marginBottom: SPACING.xs,
     },
     detailLabel: {
       fontSize: FONT_SIZE.lg,
@@ -653,7 +598,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     dateTimeBox: {
       marginTop: SPACING.xs,
-      paddingBottom: SPACING.xl,
+      paddingBottom: SPACING.lg,
     },
     countContainer: {
       paddingHorizontal: SPACING.screen,
@@ -669,6 +614,28 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: FONT_SIZE.sm,
       fontWeight: FONT_WEIGHT.semibold as any,
       color: colors.primary,
+    },
+    actionButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: SPACING.sm,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      marginBottom: SPACING.xs,
+      ...shadow(1),
+    },
+    actionIconBox: {
+      width: 38,
+      height: 38,
+      borderRadius: RADIUS.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: SPACING.md,
+    },
+    actionButtonText: {
+      flex: 1,
+      fontSize: FONT_SIZE.lg,
+      fontWeight: FONT_WEIGHT.semibold,
     },
   });
 

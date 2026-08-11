@@ -6,12 +6,15 @@ import { errorHandler, notFound } from './middlewares/errorHandler';
 import authRoutes from './modules/auth/routes/authRoutes';
 import productRoutes from './modules/products/routes/productRoutes';
 import categoryRoutes from './modules/categories/routes/categoryRoutes';
+import bannerRoutes from './modules/banners/routes/bannerRoutes';
 import reviewRoutes from './modules/reviews/routes/reviewRoutes';
-import cartRoutes from './modules/cart/routes/cartRoutes';
 import orderRoutes from './modules/orders/routes/orderRoutes';
 import sellerRoutes from './modules/seller/routes/sellerRoutes';
 import adminRoutes from './modules/admin/routes/adminRoutes';
 import notificationRoutes from './modules/notifications/routes/notificationRoutes';
+import wishlistRoutes from './modules/wishlist/routes/wishlistRoutes';
+import paymentMethodRoutes from './modules/paymentMethods/routes/paymentMethodRoutes';
+import reportRoutes from './modules/reports/routes/reportRoutes';
 
 const app = express();
 
@@ -42,12 +45,15 @@ app.get('/', (_req: Request, res: Response) => {
 app.use('/auth', authRoutes);
 app.use('/products', productRoutes);
 app.use('/categories', categoryRoutes);
+app.use('/banners', bannerRoutes);
 app.use('/reviews', reviewRoutes);
-app.use('/cart', cartRoutes);
 app.use('/orders', orderRoutes);
 app.use('/seller', sellerRoutes);
 app.use('/admin', adminRoutes);
 app.use('/notifications', notificationRoutes);
+app.use('/wishlist', wishlistRoutes);
+app.use('/payment-methods', paymentMethodRoutes);
+app.use('/reports', reportRoutes);
 
 app.use('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

@@ -10,7 +10,6 @@ export interface IReview extends IBaseDocument {
   title?: string;
   comment: string;
   images: string[];
-  status: 'pending' | 'approved' | 'rejected';
   helpfulCount: number;
 }
 
@@ -57,11 +56,6 @@ const ReviewSchema = new Schema<IReview, IReviewModel>(
       trim: true,
     },
     images: { type: [String], default: [] },
-    status: {
-      type: String,
-      enum: ['pending', 'approved', 'rejected'],
-      default: 'pending',
-    },
     helpfulCount: { type: Number, default: 0 },
   },
   { timestamps: true },
@@ -70,7 +64,6 @@ const ReviewSchema = new Schema<IReview, IReviewModel>(
 ReviewSchema.index({ productId: 1, createdAt: -1 });
 ReviewSchema.index({ userId: 1, productId: 1 }, { unique: true });
 ReviewSchema.index({ sellerId: 1 });
-ReviewSchema.index({ status: 1 });
 ReviewSchema.index({ orderId: 1 });
 
 export const Review =

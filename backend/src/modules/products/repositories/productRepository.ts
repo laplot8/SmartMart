@@ -1,5 +1,6 @@
-import { FilterQuery } from 'mongoose';
+import { FilterQuery, Types } from 'mongoose';
 import { Product, IProduct } from '../../../models/Product';
+import { ProductSearchStat } from '../../../models/ProductSearchStat';
 
 export const findProducts = async (
   filter: FilterQuery<IProduct>,
@@ -12,6 +13,14 @@ export const findProducts = async (
 
 export const countProducts = async (filter: FilterQuery<IProduct>): Promise<number> => {
   return Product.countDocuments(filter);
+};
+
+export const sampleProducts = async (
+  filter: FilterQuery<IProduct>,
+  size: number,
+): Promise<IProduct[]> => {
+  if (size <= 0) return [];
+  return Product.aggregate([{ $match: filter }, { $sample: { size } }]);
 };
 
 export const findProductById = async (id: string) => {
@@ -68,4 +77,42 @@ export const updateProductRating = async (
   reviewCount: number,
 ): Promise<void> => {
   await Product.findByIdAndUpdate(productId, { rating, reviewCount }).exec();
+};
+
+export const findProductsByIds = async (ids: Array<Types.ObjectId | string>) => {
+  return Product.find({
+    _id: { $in: ids },
+    status: 'active',
+    isDeleted: { $ne: true },
+    hiddenByAccountAction: { $ne: true },
+  }).lean();
+};
+
+export const incrementProductSearchCount = async (
+  productId: string,
+  date: string,
+): Promise<void> => {
+  await ProductSearchStat.findOneAndUpdate(
+    { productId, date },
+    { $inc: { count: 1 } },
+    { upsert: true },
+  ).exec();
+};
+
+// Sums each product's daily counts across a rolling window (e.g. the last 7
+// calendar days) rather than looking at a single day in isolation, so
+// "Popular Searches" reflects sustained interest over the past week and
+// reranks smoothly as the window rolls forward one day at a time.
+export const findTopProductSearchStatsInRange = async (
+  fromDate: string,
+  toDate: string,
+  limit: number,
+): Promise<Array<{ productId: Types.ObjectId; totalCount: number }>> => {
+  return ProductSearchStat.aggregate([
+    { $match: { date: { $gte: fromDate, $lte: toDate } } },
+    { $group: { _id: '$productId', totalCount: { $sum: '$count' } } },
+    { $sort: { totalCount: -1 } },
+    { $limit: limit },
+    { $project: { _id: 0, productId: '$_id', totalCount: 1 } },
+  ]);
 };

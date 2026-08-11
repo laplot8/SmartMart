@@ -10,9 +10,10 @@ import SellerOrderListScreen from '../features/seller/screens/SellerOrderListScr
 import SellerOrderDetailsScreen from '../features/seller/screens/SellerOrderDetailsScreen';
 import SellerCustomersScreen from '../features/seller/screens/SellerCustomersScreen';
 import SellerEarningsScreen from '../features/seller/screens/SellerEarningsScreen';
+import SellerNotificationsScreen from '../features/seller/screens/SellerNotificationsScreen';
 import WithdrawScreen from '../features/seller/screens/WithdrawScreen';
 import ShopProfileScreen from '../features/seller/screens/ShopProfileScreen';
-import SellerSettingsScreen from '../features/seller/screens/SellerSettingsScreen';
+import SellerReportsScreen from '../features/seller/screens/SellerReportsScreen';
 
 export type SellerStackParamList = {
   SellerDashboard: undefined;
@@ -24,9 +25,10 @@ export type SellerStackParamList = {
   SellerOrderDetails: { orderId: string };
   SellerCustomers: undefined;
   SellerEarnings: undefined;
+  SellerNotifications: undefined;
   Withdraw: undefined;
   ShopProfile: undefined;
-  SellerSettings: undefined;
+  SellerReports: { reportId?: string } | undefined;
 };
 
 const Stack = createNativeStackNavigator<SellerStackParamList>();
@@ -37,6 +39,7 @@ const SellerNavigator = () => {
   return (
     <Stack.Navigator
       screenOptions={{
+        headerShown: false,
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.primary,
         headerTitleStyle: { color: colors.text, fontWeight: '600' },
@@ -51,9 +54,10 @@ const SellerNavigator = () => {
       <Stack.Screen name="SellerOrderDetails" component={SellerOrderDetailsScreen} options={{ title: 'Order Details' }} />
       <Stack.Screen name="SellerCustomers" component={SellerCustomersScreen} options={{ title: 'Customers' }} />
       <Stack.Screen name="SellerEarnings" component={SellerEarningsScreen} options={{ title: 'Earnings' }} />
+      <Stack.Screen name="SellerNotifications" component={SellerNotificationsScreen} options={{ title: 'Notifications' }} />
       <Stack.Screen name="Withdraw" component={WithdrawScreen} options={{ title: 'Withdraw' }} />
       <Stack.Screen name="ShopProfile" component={ShopProfileScreen} options={{ title: 'Shop Profile' }} />
-      <Stack.Screen name="SellerSettings" component={SellerSettingsScreen} options={{ title: 'Settings' }} />
+      <Stack.Screen name="SellerReports" component={SellerReportsScreen} options={{ title: 'Reports' }} />
     </Stack.Navigator>
   );
 };

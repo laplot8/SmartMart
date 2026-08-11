@@ -5,7 +5,8 @@ export const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
   placed: ['packed', 'cancelled'],
   packed: ['shipped', 'cancelled'],
   shipped: ['delivered', 'cancelled'],
-  delivered: [],
+  delivered: ['received'],
+  received: [],
   cancelled: [],
 };
 

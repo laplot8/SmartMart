@@ -12,12 +12,16 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme } from '../../../app/theme/ThemeContext';
+import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useStatusBarPref } from '../../../context/StatusBarContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
+import DeleteAccountDialog from '../../../components/dialogs/DeleteAccountDialog';
+import Button from '../../../components/buttons/Button';
+import { useNotificationToggle } from '../../../hooks/useNotificationToggle';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import {
   SPACING,
@@ -27,6 +31,7 @@ import {
   shadow,
 } from '../../../app/theme/design';
 import { logger } from '../../../utils/logger';
+import { showToast } from '../../../utils/toast';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
@@ -126,15 +131,18 @@ const LanguageItemSeparator = () => {
 
 const SettingsScreen = ({}: Props) => {
   const { colors, mode, setThemeMode } = useTheme();
+  const { isAuthenticated, logout } = useAuth();
   const { t, language, setLanguage, availableLanguages } = useLanguage();
   const { showStatusBar, setShowStatusBar } = useStatusBarPref();
   const styles = createStyles();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
 
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const { enabled: notificationsEnabled, handleToggle: handleToggleNotifications } = useNotificationToggle();
   const [showLanguage, setShowLanguage] = useState(false);
   const [shareLoading, setShareLoading] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
   const handleHelpSupport = () => navigation.navigate('CustomerService');
   const handleContactUs = () => navigation.navigate('CustomerService');
@@ -176,6 +184,40 @@ const SettingsScreen = ({}: Props) => {
 
   const currentLangLabel =
     availableLanguages.find(l => l.code === language)?.label ?? language;
+
+  const handleLogout = async () => {
+    if (logoutLoading) return;
+    setLogoutLoading(true);
+    try {
+      await logout();
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } finally {
+      setLogoutLoading(false);
+    }
+  };
+
+  const confirmLogout = () => {
+    showAlert({
+      title: 'Logout',
+      message: 'Are you sure you want to log out of your account?',
+      actions: [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Logout', style: 'destructive', onPress: handleLogout },
+      ],
+    });
+  };
+
+  const handleAccountDeleted = () => {
+    setShowDeleteAccount(false);
+    showToast.success('Your account has been scheduled for deletion.');
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Login' }],
+    });
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -247,7 +289,7 @@ const SettingsScreen = ({}: Props) => {
             </View>
             <Switch
               value={notificationsEnabled}
-              onValueChange={setNotificationsEnabled}
+              onValueChange={handleToggleNotifications}
               trackColor={{ false: colors.border, true: colors.primary }}
             />
           </View>
@@ -394,6 +436,30 @@ const SettingsScreen = ({}: Props) => {
           />
         </View>
 
+        {isAuthenticated && (
+          <>
+            <Text
+              style={[styles.groupLabel, { color: colors.textSecondary, marginTop: SPACING.lg }]}
+            >
+              {t('settings.account')}
+            </Text>
+            <Button
+              title={t('profile.logout')}
+              variant="danger-outline"
+              onPress={confirmLogout}
+              loading={logoutLoading}
+              disabled={logoutLoading}
+              style={styles.logoutBtn}
+            />
+            <Button
+              title="Delete Account"
+              variant="danger-outline"
+              onPress={() => setShowDeleteAccount(true)}
+              style={[styles.logoutBtn, { marginTop: SPACING.sm }]}
+            />
+          </>
+        )}
+
         <View style={styles.bottomSpacer} />
       </ModalScrollView>
 
@@ -449,6 +515,12 @@ const SettingsScreen = ({}: Props) => {
           }}
         />
       </ModalSheet>
+
+      <DeleteAccountDialog
+        visible={showDeleteAccount}
+        onClose={() => setShowDeleteAccount(false)}
+        onDeleted={handleAccountDeleted}
+      />
     </SafeAreaView>
   );
 };
@@ -509,6 +581,13 @@ const createStyles = () =>
     },
     bottomSpacer: {
       height: SPACING.xl,
+    },
+    logoutBtn: {
+      width: '100%',
+      paddingVertical: SPACING.lg,
+      borderRadius: RADIUS.md,
+      alignItems: 'center',
+      borderWidth: 1.5,
     },
   });
 

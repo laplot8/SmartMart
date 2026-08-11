@@ -10,6 +10,7 @@ export interface ICategory extends IBaseDocument {
   isActive: boolean;
   sortOrder: number;
   image?: string;
+  imagePublicId?: string;
 }
 
 const CategorySchema = new Schema<ICategory>(
@@ -26,6 +27,7 @@ const CategorySchema = new Schema<ICategory>(
     isActive: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
     image: { type: String },
+    imagePublicId: { type: String },
   },
   { timestamps: true },
 );

@@ -25,6 +25,7 @@ interface KeyboardScreenProps {
   keyboardVerticalOffset?: number;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onContentSizeChange?: (w: number, h: number) => void;
+  refreshControl?: React.ReactElement<any>;
 }
 
 
@@ -35,6 +36,7 @@ const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
   keyboardVerticalOffset = 0,
   onScroll,
   onContentSizeChange,
+  refreshControl,
 }) => {
   const { colors } = useTheme();
   const scrollRef = useRef<ScrollView>(null);
@@ -56,8 +58,8 @@ const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
       const focused = TextInput.State.currentlyFocusedInput?.();
       if (focused == null) return;
 
-      
-      
+
+
       const maybeTag =
         typeof focused === 'number'
           ? focused
@@ -86,8 +88,8 @@ const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
                 spy: number,
               ) => {
                 const available = screenHeight - keyboardHeight;
-                
-                
+
+
                 let target =
                   py + h - (spy + available) + 24 + keyboardVerticalOffset;
                 if (target < 0) target = 0;
@@ -124,6 +126,7 @@ const KeyboardScreen: React.FC<KeyboardScreenProps> = ({
           onScroll={handleScroll}
           onContentSizeChange={handleContentSizeChange}
           scrollEventThrottle={16}
+          refreshControl={refreshControl}
         >
           {children}
         </ScrollView>

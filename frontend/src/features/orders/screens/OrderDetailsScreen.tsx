@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import { RootStackParamList } from '../../../navigation/AppNavigator';
 import { useAuth } from '../../../context/AuthContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { formatPrice } from '../../../utils/format';
 import {
   SPACING,
@@ -39,6 +41,11 @@ interface Order {
   time: string;
   cancelledDate?: string;
   cancelledTime?: string;
+  // Pre-discount subtotal + the coupon that was applied, if any — absent
+  // for guest/local orders (coupons require a real account).
+  subtotal?: number;
+  discount?: number;
+  couponCode?: string;
 }
 
 const getStatusColor = (status: string, colors: ThemeColors) => {
@@ -62,35 +69,45 @@ const OrderDetailsScreen = ({ navigation, route }: Props) => {
   const { isAuthenticated, currentUserId } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
 
-  useEffect(() => {
-    const loadOrder = async () => {
-      try {
-        if (isAuthenticated && currentUserId && currentUserId !== 'guest') {
-          const res = await orderApi.getById(orderId);
-          const m = mapOrder(res.data.order);
-          setOrder({
-            id: m.id,
-            orderType: 'Checkout',
-            products: m.products,
-            totalQuantity: m.totalQuantity,
-            totalBill: m.totalBill,
-            status: displayStatus(m.status),
-            date: m.date,
-            time: m.time,
-          });
-        } else {
-          const userId = await AsyncStorage.getItem('@current_user_id');
-          const json = await AsyncStorage.getItem(`@orders_${userId || 'guest'}`);
-          if (json) {
-            const orders = JSON.parse(json);
-            const found = orders.find((o: any) => o.id === orderId);
-            if (found) setOrder(found);
-          }
+  const loadOrder = useCallback(async () => {
+    try {
+      if (isAuthenticated && currentUserId && currentUserId !== 'guest') {
+        const res = await orderApi.getById(orderId);
+        const m = mapOrder(res.data.order);
+        setOrder({
+          id: m.id,
+          orderType: 'Checkout',
+          products: m.products,
+          totalQuantity: m.totalQuantity,
+          totalBill: m.totalBill,
+          status: displayStatus(m.status),
+          date: m.date,
+          time: m.time,
+          subtotal: m.raw.subtotal,
+          discount: m.raw.discount,
+          couponCode: m.raw.couponCode,
+        });
+      } else {
+        const userId = await AsyncStorage.getItem('@current_user_id');
+        const json = await AsyncStorage.getItem(`@orders_${userId || 'guest'}`);
+        if (json) {
+          const orders = JSON.parse(json);
+          const found = orders.find((o: any) => o.id === orderId);
+          if (found) setOrder(found);
         }
-      } catch {}
-    };
-    loadOrder();
+      }
+    } catch {}
   }, [orderId, isAuthenticated, currentUserId]);
+
+  useEffect(() => {
+    loadOrder();
+  }, [loadOrder]);
+
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await loadOrder();
+    }, [loadOrder]),
+  );
 
   if (!order) {
     return (
@@ -121,6 +138,9 @@ const OrderDetailsScreen = ({ navigation, route }: Props) => {
       <ModalScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         <View style={[styles.statusCard, { backgroundColor: statusColor + '15' }]}>
           <Text style={[styles.statusText, { color: statusColor }]}>
@@ -160,9 +180,19 @@ const OrderDetailsScreen = ({ navigation, route }: Props) => {
               Subtotal
             </Text>
             <Text style={[styles.totalValue, { color: colors.text }]}>
-              {formatPrice(order.totalBill)}
+              {formatPrice(order.subtotal ?? order.totalBill)}
             </Text>
           </View>
+          {!!order.discount && order.discount > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={[styles.totalLabel, { color: SEMANTIC.success }]}>
+                Discount{order.couponCode ? ` (${order.couponCode})` : ''}
+              </Text>
+              <Text style={[styles.totalValue, { color: SEMANTIC.success }]}>
+                −{formatPrice(order.discount)}
+              </Text>
+            </View>
+          )}
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <View style={styles.totalRow}>
             <Text style={[styles.totalLabel, { color: colors.text, fontWeight: FONT_WEIGHT.bold }]}>

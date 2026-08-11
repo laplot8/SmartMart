@@ -8,14 +8,20 @@ const productData = {
   slug: 'test-product',
   description: 'A product for testing',
   price: 29.99,
+  costPrice: 15,
+  retailPrice: 29.99,
   category: new mongoose.Types.ObjectId().toString(),
   stock: 100,
   status: 'active',
-  images: ['https://example.com/img.jpg'],
+  images: [{ url: 'https://example.com/img.jpg', publicId: 'test/img' }],
   brand: 'TestBrand',
   sku: 'TST-001',
   sellerId: new mongoose.Types.ObjectId(),
 };
+
+beforeAll(async () => {
+  await mongoose.connection.dropDatabase();
+});
 
 afterEach(async () => {
   await mongoose.connection.dropDatabase();
@@ -114,5 +120,65 @@ describe('GET /products/:id', () => {
     const res = await request(app).get(`/products/${fakeId}`).expect(404);
 
     expect(res.body.success).toBe(false);
+  });
+});
+
+describe('POST /products/track-search + GET /products/popular-searches', () => {
+  it('surfaces a product after just a single matching search', async () => {
+    await Product.create({
+      ...productData,
+      name: 'Widget Deluxe',
+      slug: 'widget-deluxe',
+      sku: 'TST-W01',
+    });
+
+    let res = await request(app).get('/products/popular-searches').expect(200);
+    expect(res.body.data.products).toEqual([]);
+
+    await request(app).post('/products/track-search').send({ query: 'Widget' }).expect(200);
+
+    res = await request(app).get('/products/popular-searches').expect(200);
+    expect(res.body.data.products).toHaveLength(1);
+    expect(res.body.data.products[0].name).toBe('Widget Deluxe');
+  });
+
+  it('ranks a more-searched product above a less-searched one', async () => {
+    await Product.create({
+      ...productData,
+      name: 'Gadget One',
+      slug: 'gadget-one',
+      sku: 'TST-G01',
+    });
+    await Product.create({
+      ...productData,
+      name: 'Gadget Two',
+      slug: 'gadget-two',
+      sku: 'TST-G02',
+    });
+
+    await request(app).post('/products/track-search').send({ query: 'Gadget Two' }).expect(200);
+    for (let i = 0; i < 3; i++) {
+      await request(app).post('/products/track-search').send({ query: 'Gadget One' }).expect(200);
+    }
+
+    const res = await request(app).get('/products/popular-searches').expect(200);
+    const names = res.body.data.products.map((p: { name: string }) => p.name);
+    expect(names.indexOf('Gadget One')).toBeLessThan(names.indexOf('Gadget Two'));
+  });
+
+  it('never tracks a search term that matches no product by name', async () => {
+    await Product.create({
+      ...productData,
+      name: 'Real Product',
+      slug: 'real-product',
+      sku: 'TST-R99',
+    });
+
+    for (let i = 0; i < 25; i++) {
+      await request(app).post('/products/track-search').send({ query: 'opop' }).expect(200);
+    }
+
+    const res = await request(app).get('/products/popular-searches').expect(200);
+    expect(res.body.data.products).toEqual([]);
   });
 });

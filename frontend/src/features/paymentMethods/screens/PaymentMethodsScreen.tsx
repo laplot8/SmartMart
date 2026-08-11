@@ -10,8 +10,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
+import {
+  paymentMethodApi,
+  ApiPaymentMethod,
+} from '../api/paymentMethodApi';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
@@ -20,7 +23,7 @@ import Button from '../../../components/buttons/Button';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useNotifications, OrderProductInfo } from '../../../context/NotificationContext';
+import { useNotifications } from '../../../context/NotificationContext';
 import { logger } from '../../../utils/logger';
 import {
   SPACING,
@@ -49,11 +52,15 @@ type FormErrors = {
   expiryYear?: string;
 };
 
-const getPaymentKey = (userId: string) => `@payments_${userId}`;
-const getCurrentUserId = async () => {
-  const id = await AsyncStorage.getItem('@current_user_id');
-  return id && id !== 'guest' ? id : 'guest';
-};
+const mapPaymentMethod = (pm: ApiPaymentMethod): PaymentMethod => ({
+  id: pm._id,
+  cardType: pm.cardType,
+  cardHolderName: pm.cardHolderName,
+  lastFourDigits: pm.lastFourDigits,
+  expiryMonth: pm.expiryMonth,
+  expiryYear: pm.expiryYear,
+  isDefault: pm.isDefault,
+});
 
 const BRAND_COLORS: Record<string, string> = {
   Visa: '#1A1F71',
@@ -109,23 +116,12 @@ const PaymentMethodsScreen: React.FC<
 
   const { addNotification } = useNotifications();
   const notifyAccountChange = (title: string, message: string) =>
-    addNotification({
-      orderType: 'system',
-      title,
-      message,
-      products: [] as OrderProductInfo[],
-      totalQuantity: 0,
-      totalBill: 0,
-      date: '',
-      time: '',
-    });
+    addNotification({ title, message, category: 'Payment' });
 
   const loadPaymentMethods = useCallback(async () => {
     try {
-      const userId = await getCurrentUserId();
-      const json = await AsyncStorage.getItem(getPaymentKey(userId));
-      if (json) setPaymentMethods(JSON.parse(json));
-      else setPaymentMethods([]);
+      const res = await paymentMethodApi.list();
+      setPaymentMethods(res.data.paymentMethods.map(mapPaymentMethod));
     } catch (e) {
       logger.log('Error loading payments', e);
     }
@@ -195,10 +191,9 @@ const PaymentMethodsScreen: React.FC<
         ? editingPayment.cardType
         : getCardType(digits);
 
+    setSaving(true);
     try {
-      const userId = await getCurrentUserId();
-      const newPayment: PaymentMethod = {
-        id: editingPayment?.id || `pay_${Date.now()}`,
+      const input = {
         cardType,
         cardHolderName: payCardHolder,
         lastFourDigits: lastFour,
@@ -207,22 +202,10 @@ const PaymentMethodsScreen: React.FC<
         isDefault: payIsDefault,
       };
 
-      let updated = [...paymentMethods];
-      if (payIsDefault) {
-        updated = updated.map(p => ({ ...p, isDefault: false }));
-      }
-      if (editingPayment) {
-        const idx = updated.findIndex(p => p.id === editingPayment.id);
-        if (idx >= 0) updated[idx] = newPayment;
-      } else {
-        updated.push(newPayment);
-      }
-
-      await AsyncStorage.setItem(
-        getPaymentKey(userId),
-        JSON.stringify(updated),
-      );
-      setPaymentMethods(updated);
+      const res = editingPayment
+        ? await paymentMethodApi.update(editingPayment.id, input)
+        : await paymentMethodApi.add(input);
+      setPaymentMethods(res.data.paymentMethods.map(mapPaymentMethod));
       setShowPaymentModal(false);
       resetPaymentForm();
 
@@ -240,29 +223,18 @@ const PaymentMethodsScreen: React.FC<
     }
   };
 
-  const handleSetDefault = useCallback(
-    async (id: string) => {
+  const handleSetDefault = useCallback(async (id: string) => {
     setSaving(true);
     try {
-      const userId = await getCurrentUserId();
-        const updated = paymentMethods.map(p => ({
-          ...p,
-          isDefault: p.id === id,
-        }));
-        await AsyncStorage.setItem(
-          getPaymentKey(userId),
-          JSON.stringify(updated),
-        );
-        setPaymentMethods(updated);
-      } catch (e) {
-        logger.error('PaymentMethodsScreen: setDefaultPayment error', e);
-        showAlert({ title: 'Error', message: 'Could not update default payment method', variant: 'error' });
-      } finally {
-        setSaving(false);
-      }
-    },
-    [paymentMethods, setPaymentMethods],
-  );
+      const res = await paymentMethodApi.setDefault(id);
+      setPaymentMethods(res.data.paymentMethods.map(mapPaymentMethod));
+    } catch (e) {
+      logger.error('PaymentMethodsScreen: setDefaultPayment error', e);
+      showAlert({ title: 'Error', message: 'Could not update default payment method', variant: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  }, []);
 
   const handleDeletePayment = useCallback(
     (id: string) => {
@@ -276,19 +248,18 @@ const PaymentMethodsScreen: React.FC<
             text: 'Remove',
             style: 'destructive',
             onPress: async () => {
-              const userId = await getCurrentUserId();
-              const updated = paymentMethods.filter(p => p.id !== id);
-              await AsyncStorage.setItem(
-                getPaymentKey(userId),
-                JSON.stringify(updated),
-              );
-              setPaymentMethods(updated);
+              try {
+                const res = await paymentMethodApi.remove(id);
+                setPaymentMethods(res.data.paymentMethods.map(mapPaymentMethod));
+              } catch (e) {
+                logger.error('PaymentMethodsScreen: deletePayment error', e);
+              }
             },
           },
         ],
       });
     },
-    [paymentMethods, setPaymentMethods],
+    [],
   );
 
   const cardDigits = payCardNumber.replace(/\D/g, '');
@@ -480,6 +451,7 @@ const PaymentMethodsScreen: React.FC<
               placeholder="e.g. John Doe"
               autoCapitalize="words"
               error={errors.cardHolder}
+              required
             />
 
             <InputField
@@ -494,6 +466,7 @@ const PaymentMethodsScreen: React.FC<
               keyboardType="number-pad"
               maxLength={19}
               error={errors.cardNumber}
+              required
             />
 
             {showCardHint && (
@@ -518,6 +491,7 @@ const PaymentMethodsScreen: React.FC<
                   keyboardType="number-pad"
                   maxLength={2}
                   error={errors.expiryMonth}
+                  required
                 />
               </View>
               <View style={styles.expiryField}>
@@ -534,6 +508,7 @@ const PaymentMethodsScreen: React.FC<
                   keyboardType="number-pad"
                   maxLength={2}
                   error={errors.expiryYear}
+                  required
                 />
               </View>
             </View>

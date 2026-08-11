@@ -8,6 +8,8 @@ import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { sellerApi, SellerOrderData, mapOrderStatus } from '../../../features/seller/api/sellerApi';
 import { formatPrice } from '../../../utils/format';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
@@ -49,6 +51,12 @@ const SellerOrderListScreen = ({ navigation }: Props) => {
     return unsubscribe;
   }, [navigation, fetchOrders]);
 
+  const { refreshing, onRefresh } = useRefresh(
+    useCallback(async () => {
+      await fetchOrders();
+    }, [fetchOrders]),
+  );
+
   const formatDate = (iso: string) => {
     return iso ? iso.split('T')[0] : '';
   };
@@ -56,7 +64,13 @@ const SellerOrderListScreen = ({ navigation }: Props) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Orders" />
-      <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ModalScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <View style={styles.searchRow}>
           <View style={[styles.searchInput, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
