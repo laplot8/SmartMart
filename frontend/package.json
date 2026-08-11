@@ -7,6 +7,7 @@
     "ios": "react-native run-ios",
     "start": "node scripts/start-dev.js",
     "lint": "eslint .",
+    "pretest": "node scripts/lanHost.js",
     "test": "jest --forceExit"
   },
   "dependencies": {
