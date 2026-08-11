@@ -8,7 +8,12 @@ export const createProductSchema = z.object({
   category: z.string().min(1, 'Category is required'),
   costPrice: z.number().min(0, 'Cost price must be non-negative'),
   retailPrice: z.number().min(0, 'Retail price must be non-negative'),
-  discountPercent: z.number().min(0, 'Discount cannot be negative').max(100, 'Discount cannot exceed 100%').optional().default(0),
+  discountPercent: z
+    .number()
+    .min(0, 'Discount cannot be negative')
+    .max(100, 'Discount cannot exceed 100%')
+    .optional()
+    .default(0),
   unit: z.enum(PRODUCT_UNITS).optional().default('pcs'),
   stock: z.number().int().min(0).optional().default(0),
   images: z.array(z.string()).optional().default([]),
@@ -24,7 +29,11 @@ export const updateProductSchema = z.object({
   category: z.string().min(1).optional(),
   costPrice: z.number().min(0, 'Cost price must be non-negative').optional(),
   retailPrice: z.number().min(0, 'Retail price must be non-negative').optional(),
-  discountPercent: z.number().min(0, 'Discount cannot be negative').max(100, 'Discount cannot exceed 100%').optional(),
+  discountPercent: z
+    .number()
+    .min(0, 'Discount cannot be negative')
+    .max(100, 'Discount cannot exceed 100%')
+    .optional(),
   unit: z.enum(PRODUCT_UNITS).optional(),
   stock: z.number().int().min(0).optional(),
   images: z.array(z.string()).optional(),

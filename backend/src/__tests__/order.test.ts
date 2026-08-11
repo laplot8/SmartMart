@@ -23,9 +23,7 @@ async function registerAndGetToken(email: string): Promise<string> {
   });
   const user = await User.findOne({ email: email.toLowerCase() }).select('+otp');
   const otp = user?.otp;
-  const res = await request(app)
-    .post('/auth/verify-email')
-    .send({ email, otp });
+  const res = await request(app).post('/auth/verify-email').send({ email, otp });
   return res.body.data.accessToken;
 }
 

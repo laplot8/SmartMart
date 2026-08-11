@@ -31,9 +31,7 @@ const run = async (): Promise<void> => {
       skipped += 1;
       continue;
     }
-    const alreadyMigrated = images.every(
-      (img) => img && typeof img === 'object' && 'url' in img,
-    );
+    const alreadyMigrated = images.every((img) => img && typeof img === 'object' && 'url' in img);
     if (alreadyMigrated) {
       skipped += 1;
       continue;

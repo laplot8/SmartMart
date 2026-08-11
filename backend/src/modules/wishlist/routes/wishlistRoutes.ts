@@ -2,11 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../../permissions';
 import { validate } from '../../../middlewares/validate';
 import { addToWishlistSchema } from '../validators/wishlistValidators';
-import {
-  getWishlist,
-  addToWishlist,
-  removeFromWishlist,
-} from '../controllers/wishlistController';
+import { getWishlist, addToWishlist, removeFromWishlist } from '../controllers/wishlistController';
 
 const router = Router();
 

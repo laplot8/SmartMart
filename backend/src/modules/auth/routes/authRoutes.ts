@@ -52,7 +52,12 @@ router.post('/reset-with-otp', validate(resetPasswordSchema), resetWithOtp);
 router.post('/reset-password', resetPassword);
 router.post('/change-password', authenticate, validate(changePasswordSchema), changePassword);
 router.post('/logout', authenticate, logout);
-router.post('/seller-application', authenticate, validate(sellerApplicationSchema), submitSellerApplication);
+router.post(
+  '/seller-application',
+  authenticate,
+  validate(sellerApplicationSchema),
+  submitSellerApplication,
+);
 router.get('/seller-application', authenticate, getSellerApplicationStatus);
 router.delete('/account', authenticate, deleteAccount);
 router.get('/profile', authenticate, getProfile);

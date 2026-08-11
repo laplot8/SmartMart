@@ -7,7 +7,13 @@ import cloudinary from '../config/cloudinary';
 import { Banner } from '../models/Banner';
 
 const ASSETS_DIR = path.resolve(__dirname, '../../../frontend/assets/images');
-const BANNER_FILES = ['banner-1.png', 'banner-2.png', 'banner-3.png', 'banner-4.png', 'banner-5.png'];
+const BANNER_FILES = [
+  'banner-1.png',
+  'banner-2.png',
+  'banner-3.png',
+  'banner-4.png',
+  'banner-5.png',
+];
 
 const seedBanners = async (): Promise<void> => {
   let created = 0;

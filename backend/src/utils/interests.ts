@@ -11,10 +11,7 @@ export const bumpInterest = async (
   }).exec();
 };
 
-export const getTopInterestCategories = async (
-  userId: string,
-  limit = 3,
-): Promise<string[]> => {
+export const getTopInterestCategories = async (userId: string, limit = 3): Promise<string[]> => {
   const user = await User.findById(userId).select('interests').lean();
   const interests = (user?.interests || {}) as Record<string, number>;
   return Object.entries(interests)

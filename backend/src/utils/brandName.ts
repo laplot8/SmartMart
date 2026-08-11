@@ -31,7 +31,10 @@ const KNOWN_BRAND_MAP: Record<string, string> = {
 const collapseWhitespace = (input: string): string => input.trim().replace(/\s+/g, ' ');
 
 const smartTitleCase = (input: string): string =>
-  input.replace(/(^|[\s\-/&])([a-z])/g, (_match, sep: string, char: string) => sep + char.toUpperCase());
+  input.replace(
+    /(^|[\s\-/&])([a-z])/g,
+    (_match, sep: string, char: string) => sep + char.toUpperCase(),
+  );
 
 export const standardizeBrandName = (raw: string | null | undefined): string => {
   if (!raw) return '';

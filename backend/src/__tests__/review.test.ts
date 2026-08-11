@@ -23,9 +23,7 @@ async function registerAndGetToken(email: string): Promise<string> {
   });
   const user = await User.findOne({ email: email.toLowerCase() }).select('+otp');
   const otp = user?.otp;
-  const res = await request(app)
-    .post('/auth/verify-email')
-    .send({ email, otp });
+  const res = await request(app).post('/auth/verify-email').send({ email, otp });
   return res.body.data.accessToken;
 }
 
@@ -171,14 +169,11 @@ describe('GET /reviews/product/:id', () => {
     await placeOrder(buyerA, product._id.toString());
     await placeOrder(buyerB, product._id.toString());
 
-    await request(app)
-      .post('/reviews')
-      .set('Authorization', `Bearer ${buyerA}`)
-      .send({
-        productId: product._id.toString(),
-        rating: 5,
-        comment: 'First review',
-      });
+    await request(app).post('/reviews').set('Authorization', `Bearer ${buyerA}`).send({
+      productId: product._id.toString(),
+      rating: 5,
+      comment: 'First review',
+    });
 
     await request(app).post('/reviews').set('Authorization', `Bearer ${buyerB}`).send({
       productId: product._id.toString(),

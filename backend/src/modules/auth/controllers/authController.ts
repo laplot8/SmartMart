@@ -203,7 +203,11 @@ export const updateAddress = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    const addresses = await authService.updateAddress(req.user.userId, req.params.addressId, req.body);
+    const addresses = await authService.updateAddress(
+      req.user.userId,
+      req.params.addressId,
+      req.body,
+    );
     res.json({ success: true, data: { addresses } });
   } catch (error) {
     next(error);
@@ -294,7 +298,8 @@ export const deleteAccount = async (
     await authService.deleteOwnAccount(req.user.userId);
     res.json({
       success: true,
-      message: 'Your account is scheduled for deletion. Contact support within 2 days to recover it.',
+      message:
+        'Your account is scheduled for deletion. Contact support within 2 days to recover it.',
     });
   } catch (error) {
     next(error);

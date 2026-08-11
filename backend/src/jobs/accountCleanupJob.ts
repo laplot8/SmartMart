@@ -42,7 +42,9 @@ const purgeExpiredDeletions = async (): Promise<void> => {
       user.purgedAt = now;
       await user.save();
 
-      console.log(`accountCleanupJob: purged account ${user._id} (${products.length} product(s) tombstoned)`);
+      console.log(
+        `accountCleanupJob: purged account ${user._id} (${products.length} product(s) tombstoned)`,
+      );
     } catch (err) {
       console.error(`accountCleanupJob: failed to purge account ${user._id}`, err);
     }

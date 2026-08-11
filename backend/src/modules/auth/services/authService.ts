@@ -388,10 +388,7 @@ export const getAddresses = async (userId: string): Promise<AddressDto[]> => {
   return user.addresses.map((a) => toAddressDto(a as IAddress & { _id: unknown }));
 };
 
-export const addAddress = async (
-  userId: string,
-  dto: AddressInputDto,
-): Promise<AddressDto[]> => {
+export const addAddress = async (userId: string, dto: AddressInputDto): Promise<AddressDto[]> => {
   const user = await authRepository.findUserById(userId);
   if (!user) throw new AppError('User not found', 404);
 
@@ -522,10 +519,7 @@ export const submitSellerApplication = async (
   };
   await authRepository.saveUser(user);
 
-  await Promise.all([
-    notifySellerApplicationReceived(user),
-    notifyAdminNewSellerApplication(user),
-  ]);
+  await Promise.all([notifySellerApplicationReceived(user), notifyAdminNewSellerApplication(user)]);
 };
 
 export const getSellerApplicationStatus = async (

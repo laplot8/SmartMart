@@ -2,11 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../../permissions';
 import { validate } from '../../../middlewares/validate';
 import { createReviewSchema } from '../validators/reviewValidators';
-import {
-  createReview,
-  getProductReviews,
-  getMyReviews,
-} from '../controllers/reviewController';
+import { createReview, getProductReviews, getMyReviews } from '../controllers/reviewController';
 
 const router = Router();
 

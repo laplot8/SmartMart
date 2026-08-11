@@ -230,8 +230,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 199.99,
     category: 'Electronics',
     brand: 'FitTech',
-    description:
-      'Advanced smartwatch with health tracking, GPS, and AMOLED display.',
+    description: 'Advanced smartwatch with health tracking, GPS, and AMOLED display.',
     stock: 12,
     rating: 4.4,
     images: ['smart-watch-ultra-1.png', 'smart-watch-ultra-2.png', 'smart-watch-ultra-3.png'],
@@ -279,8 +278,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 149,
     category: 'Sports',
     brand: 'RunFast',
-    description:
-      'Professional running shoes with responsive cushioning and breathable mesh upper.',
+    description: 'Professional running shoes with responsive cushioning and breathable mesh upper.',
     stock: 30,
     rating: 4.7,
     images: ['running-shoes-elite-1.png', 'running-shoes-elite-2.png'],
@@ -290,8 +288,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 39,
     category: 'Clothing',
     brand: 'StyleCo',
-    description:
-      'Classic cotton polo shirt with a comfortable fit. Available in multiple colors.',
+    description: 'Classic cotton polo shirt with a comfortable fit. Available in multiple colors.',
     stock: 55,
     rating: 4.2,
     images: ['cotton-polo-shirt-1.png', 'cotton-polo-shirt-2.png'],
@@ -301,8 +298,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 49,
     category: 'Home',
     brand: 'HealthMate',
-    description:
-      'Smart digital scale with body composition analysis and app connectivity.',
+    description: 'Smart digital scale with body composition analysis and app connectivity.',
     stock: 20,
     rating: 4.3,
     images: [
@@ -316,8 +312,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 24,
     category: 'Sports',
     brand: 'HydroLife',
-    description:
-      'Insulated stainless steel water bottle keeps drinks cold for 24 hours.',
+    description: 'Insulated stainless steel water bottle keeps drinks cold for 24 hours.',
     stock: 100,
     rating: 4.5,
     images: ['stainless-steel-water-bottle-1.png'],
@@ -337,8 +332,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 45,
     category: 'Home',
     brand: 'LumiSmart',
-    description:
-      'Dimmable LED desk lamp with wireless charging base and USB port.',
+    description: 'Dimmable LED desk lamp with wireless charging base and USB port.',
     stock: 22,
     rating: 4.4,
     images: ['smart-led-desk-lamp-1.png', 'smart-led-desk-lamp-2.png'],
@@ -352,11 +346,7 @@ const PRODUCT_SEED: ProductSeed[] = [
       'Set of 5 resistance bands with different resistance levels for full-body workouts.',
     stock: 70,
     rating: 4.6,
-    images: [
-      'resistance-band-set-1.png',
-      'resistance-band-set-2.png',
-      'resistance-band-set-3.png',
-    ],
+    images: ['resistance-band-set-1.png', 'resistance-band-set-2.png', 'resistance-band-set-3.png'],
   },
   {
     name: 'Denim Jacket',
@@ -373,8 +363,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 34,
     category: 'Accessories',
     brand: 'ClickTech',
-    description:
-      'Ergonomic wireless mouse with precision tracking and long battery life.',
+    description: 'Ergonomic wireless mouse with precision tracking and long battery life.',
     stock: 65,
     rating: 4.2,
     images: ['wireless-mouse-1.png', 'wireless-mouse-2.png', 'wireless-mouse-3.png'],
@@ -384,8 +373,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     price: 129,
     category: 'Home',
     brand: 'BrewMaster',
-    description:
-      'Programmable coffee maker with thermal carafe and auto-brew feature.',
+    description: 'Programmable coffee maker with thermal carafe and auto-brew feature.',
     stock: 14,
     rating: 4.5,
     images: ['coffee-maker-1.png', 'coffee-maker-2.png', 'coffee-maker-3.png'],
@@ -489,7 +477,9 @@ const seedProducts = async (sellerId: mongoose.Types.ObjectId): Promise<void> =>
       tags: [],
       rating: p.rating,
     });
-    console.log(`Created product: ${p.name} (${images.length} image${images.length === 1 ? '' : 's'})`);
+    console.log(
+      `Created product: ${p.name} (${images.length} image${images.length === 1 ? '' : 's'})`,
+    );
     created += 1;
   }
 

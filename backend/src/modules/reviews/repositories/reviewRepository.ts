@@ -26,11 +26,7 @@ export const countReviews = async (filter: FilterQuery<IReview>): Promise<number
   return Review.countDocuments(filter);
 };
 
-export const findReviewsByUser = async (
-  userId: string,
-  skip: number,
-  limitNum: number,
-) => {
+export const findReviewsByUser = async (userId: string, skip: number, limitNum: number) => {
   return Review.find({ userId })
     .sort({ createdAt: -1 })
     .skip(skip)

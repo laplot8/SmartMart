@@ -205,7 +205,7 @@ const RefundRequestScreen = ({ route, navigation }: Props) => {
         },
       ],
     });
-  }, [reason, details, errors, isReRequest, doSubmit]);
+  }, [reason, details, isReRequest, doSubmit]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>

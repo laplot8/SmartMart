@@ -16,7 +16,8 @@ export const getPaymentMethods = async (userId: string) => {
 };
 
 export const addPaymentMethod = async (userId: string, dto: PaymentMethodInput) => {
-  const makeDefault = dto.isDefault || (await paymentMethodRepository.findByUserId(userId)).length === 0;
+  const makeDefault =
+    dto.isDefault || (await paymentMethodRepository.findByUserId(userId)).length === 0;
   if (makeDefault) {
     await paymentMethodRepository.updateManyForUser(userId, { isDefault: false });
   }

@@ -8,11 +8,7 @@ export type ReportStatus = 'open' | 'resolved';
 // is about what's visible on the listing itself (photos, description,
 // content), so anyone can report those without having bought anything.
 export type ReportCategory =
-  | 'misleading_listing'
-  | 'counterfeit'
-  | 'abusive_content'
-  | 'product_quality'
-  | 'other';
+  'misleading_listing' | 'counterfeit' | 'abusive_content' | 'product_quality' | 'other';
 
 export const PURCHASE_REQUIRED_CATEGORIES: ReportCategory[] = ['product_quality'];
 

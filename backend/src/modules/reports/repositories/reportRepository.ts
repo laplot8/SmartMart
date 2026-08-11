@@ -30,7 +30,9 @@ export const countReportsByStatus = async (
   return Report.countDocuments({ reporterId, status });
 };
 
-export const countOpenReportsForSeller = async (sellerId: Types.ObjectId | string): Promise<number> => {
+export const countOpenReportsForSeller = async (
+  sellerId: Types.ObjectId | string,
+): Promise<number> => {
   return Report.countDocuments({ sellerId, status: 'open' });
 };
 
@@ -84,13 +86,13 @@ export const countReportsForAdmin = async (filter: FilterQuery<IReport>): Promis
 };
 
 export const findOpenReportsForSeller = async (sellerId: Types.ObjectId | string) => {
-  return Report.find({ sellerId, status: 'open' })
-    .populate('productId', 'name')
-    .lean();
+  return Report.find({ sellerId, status: 'open' }).populate('productId', 'name').lean();
 };
 
 // Open-report counts grouped by category, for the admin "sections" menu.
-export const countOpenReportsByCategory = async (): Promise<Array<{ _id: string; count: number }>> => {
+export const countOpenReportsByCategory = async (): Promise<
+  Array<{ _id: string; count: number }>
+> => {
   return Report.aggregate([
     { $match: { status: 'open' } },
     { $group: { _id: '$category', count: { $sum: 1 } } },
