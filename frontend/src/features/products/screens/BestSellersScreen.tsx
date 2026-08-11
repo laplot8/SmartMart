@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, ActivityIndicator } from 'react-native';
+import { StyleSheet, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SPACING } from '../../../app/theme/design';
-import ProductCard from '../../../components/cards/ProductCard';
+import BestSellerCard from '../../../components/cards/BestSellerCard';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -24,6 +24,8 @@ const BestSellersScreen = ({}: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const { t } = useLanguage();
+  const { width: screenWidth } = useWindowDimensions();
+  const cardWidth = (screenWidth - SPACING.screen * 2 - SPACING.sm) / 2;
 
   const [products, setProducts] = useState<MappedProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,8 +77,10 @@ const BestSellersScreen = ({}: Props) => {
   }, [page, hasMore, loading, loadingMore]);
 
   const renderProduct = useCallback(
-    ({ item }: { item: MappedProduct }) => <ProductCard product={item as any} />,
-    [],
+    ({ item, index }: { item: MappedProduct; index: number }) => (
+      <BestSellerCard product={item} rank={index + 1} width={cardWidth} />
+    ),
+    [cardWidth],
   );
 
   if (loading) {
@@ -94,6 +98,8 @@ const BestSellersScreen = ({}: Props) => {
       <ModalFlatList
         data={products}
         keyExtractor={item => item.id}
+        numColumns={2}
+        columnWrapperStyle={styles.columnWrapper}
         contentContainerStyle={styles.list}
         renderItem={renderProduct}
         initialNumToRender={6}
@@ -130,7 +136,8 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     center: { justifyContent: 'flex-start' },
-    list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
+    list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingTop: SPACING.sm, paddingBottom: SPACING.xl },
+    columnWrapper: { gap: SPACING.sm, marginBottom: SPACING.sm },
     footerLoader: { paddingVertical: SPACING.lg },
   });
 

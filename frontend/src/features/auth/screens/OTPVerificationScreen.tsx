@@ -62,7 +62,7 @@ const OTPVerificationScreen = ({ navigation, route }: Props) => {
   const styles = createStyles(colors, otpBoxSize);
   const { email, from, intendedRole } = route.params;
   const isResetFlow = from === 'forgot-password';
-  const { verifyEmail, sendOtp, sendResetOtp } = useAuth();
+  const { verifyEmail, verifyResetOtp, sendOtp, sendResetOtp } = useAuth();
   const { addNotification } = useNotifications();
   const { t } = useLanguage();
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
@@ -119,7 +119,13 @@ const OTPVerificationScreen = ({ navigation, route }: Props) => {
 
   const finishVerification = useCallback(async (verifiedUser: User | null) => {
     if (isResetFlow) {
-      navigation.navigate('ResetPassword', { email, otp: otp.join('') });
+      // reset() (not navigate()) so this OTP screen — and Login/
+      // ForgotPassword before it — is gone from history once verified;
+      // back from ResetPassword lands on Login, never back here.
+      navigation.reset({
+        index: 1,
+        routes: [{ name: 'Login' }, { name: 'ResetPassword', params: { email, otp: otp.join('') } }],
+      });
       return;
     }
 
@@ -156,7 +162,9 @@ const OTPVerificationScreen = ({ navigation, route }: Props) => {
       Keyboard.dismiss();
       setVerifying(true);
       try {
-        const verifiedUser = await verifyEmail(email, code);
+        const verifiedUser = isResetFlow
+          ? await verifyResetOtp(email, code).then(() => null)
+          : await verifyEmail(email, code);
         setVerified(true);
         successScale.value = withSpring(1, { damping: 12 });
         setTimeout(() => {
@@ -171,7 +179,7 @@ const OTPVerificationScreen = ({ navigation, route }: Props) => {
         setVerifying(false);
       }
     },
-    [otp, email, verifyEmail, triggerShake, successScale, finishVerification],
+    [otp, email, isResetFlow, verifyEmail, verifyResetOtp, triggerShake, successScale, finishVerification],
   );
 
   // Auto-submit the moment all boxes are filled.

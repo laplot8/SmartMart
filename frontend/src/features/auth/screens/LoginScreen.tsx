@@ -19,6 +19,8 @@ import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as YUP from 'yup';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { GOOGLE_WEB_CLIENT_ID } from '../../../config/google';
 import { useAuth } from '../../../context/AuthContext';
 import { useNotifications } from '../../../context/NotificationContext';
 import { useWishlist } from '../../../context/WishlistContext';
@@ -43,7 +45,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 const LoginScreen = ({ route, navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const { login } = useAuth();
+  const { login, googleSignIn } = useAuth();
   const { addNotification, initializeNotifications, clearGuestNotifications } = useNotifications();
   const { clearGuestWishlist } = useWishlist();
   const { clearCart } = useCart();
@@ -79,6 +81,10 @@ const LoginScreen = ({ route, navigation }: Props) => {
       }
     };
     loadRememberedEmail();
+  }, []);
+
+  useEffect(() => {
+    GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
   }, []);
 
   const handleLogin = async () => {
@@ -183,10 +189,43 @@ const LoginScreen = ({ route, navigation }: Props) => {
     if (authLoading || guestLoading || googleLoading) return;
     setGoogleLoading(true);
     try {
-      showToast.error('Google Sign-In not yet implemented with backend');
+      await GoogleSignin.hasPlayServices();
+      const response = await GoogleSignin.signIn();
+      if (response.type !== 'success' || !response.data.idToken) {
+        // Cancelled by the user — nothing to report.
+        return;
+      }
+
+      const loggedInUser = await googleSignIn(response.data.idToken);
+
+      addNotification({
+        title: t('msg.welcomeBackTitle'),
+        message: t('msg.welcomeBackBody', { name: loggedInUser?.firstName || '' }),
+        category: 'Login',
+      });
+
+      if (fromCheckout && returnTo) {
+        const pendingCheckoutJson = await AsyncStorage.getItem('@pending_checkout');
+        await AsyncStorage.removeItem('@pending_checkout');
+        let checkoutParams: any = {};
+        if (pendingCheckoutJson) {
+          checkoutParams = JSON.parse(pendingCheckoutJson);
+        }
+        navigation.reset({
+          index: 1,
+          routes: [
+            { name: 'Main' },
+            { name: 'Checkout', params: checkoutParams },
+          ],
+        });
+      } else {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Main' }],
+        });
+      }
     } catch (error: any) {
-      if (error?.code === 'SIGN_IN_CANCELLED') return;
-      showToast.error('Google Sign-In Failed');
+      logger.error('LoginScreen: handleGoogleSignIn error', error);
     } finally {
       setGoogleLoading(false);
     }

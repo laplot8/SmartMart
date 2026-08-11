@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import {
   JWT_ACCESS_SECRET,
@@ -6,6 +7,8 @@ import {
   JWT_ACCESS_EXPIRES,
   JWT_REFRESH_EXPIRES,
   BCRYPT_SALT_ROUNDS,
+  OTP_EXPIRY_SECONDS,
+  OTP_LENGTH,
 } from '../config/auth';
 import { IUser } from '../models/User';
 import { sendEmail } from './email';
@@ -40,20 +43,39 @@ export const verifyRefreshToken = (token: string): jwt.JwtPayload | string => {
   return jwt.verify(token, JWT_REFRESH_SECRET);
 };
 
+// crypto.randomInt is CSPRNG-backed (unlike Math.random) — worth it for a
+// code that gates account access, and it's a drop-in swap.
 export const generateOtp = (): string => {
   const digits = '0123456789';
   let otp = '';
-  for (let i = 0; i < 6; i++) {
-    otp += digits.charAt(Math.floor(Math.random() * digits.length));
+  for (let i = 0; i < OTP_LENGTH; i++) {
+    otp += digits.charAt(crypto.randomInt(digits.length));
   }
   return otp;
+};
+
+const otpExpiryMinutesLabel = (): string => {
+  const minutes = Math.round(OTP_EXPIRY_SECONDS / 60);
+  return `${minutes} minute${minutes === 1 ? '' : 's'}`;
 };
 
 export const sendOtpEmail = async (email: string, otp: string): Promise<void> => {
   await sendEmail({
     to: email,
-    subject: 'Your SmartMart OTP Verification Code',
-    body: `Your verification code is: ${otp}. It expires in 5 minutes.`,
+    subject: 'Verify your SmartMart account',
+    body: `Your SmartMart email verification code is: ${otp}. It expires in ${otpExpiryMinutesLabel()}.\n\nIf you didn't create a SmartMart account, you can ignore this email.`,
+  });
+};
+
+// Deliberately worded/subjected differently from sendOtpEmail — the two
+// purposes now use entirely separate OTP fields/values server-side too
+// (see User.resetOtp), so nothing about this email should look like an
+// email-verification code.
+export const sendResetOtpEmail = async (email: string, otp: string): Promise<void> => {
+  await sendEmail({
+    to: email,
+    subject: 'Your SmartMart password reset code',
+    body: `Your SmartMart password reset code is: ${otp}. It expires in ${otpExpiryMinutesLabel()}.\n\nIf you didn't request a password reset, you can ignore this email — your password will not be changed.`,
   });
 };
 

@@ -57,12 +57,14 @@ const ResetPasswordScreen = ({ navigation, route }: Props) => {
     }
     setLoading(true);
     try {
-      await resetWithOtp(email, otp, password);
-      showToast.success('Password reset successfully!');
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Login' }],
-      });
+      const user = await resetWithOtp(email, otp, password);
+      if (user?.role === 'seller') {
+        navigation.reset({ index: 0, routes: [{ name: 'Seller' }] });
+      } else if (user?.role === 'admin') {
+        navigation.reset({ index: 0, routes: [{ name: 'Admin' }] });
+      } else {
+        navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+      }
     } catch (error) {
     } finally {
       setLoading(false);

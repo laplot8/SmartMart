@@ -6,7 +6,9 @@ import upload from '../../../config/multer';
 import {
   registerSchema,
   loginSchema,
+  googleAuthSchema,
   forgotPasswordSchema,
+  verifyResetOtpSchema,
   resetPasswordSchema,
   changePasswordSchema,
   updateProfileSchema,
@@ -18,11 +20,13 @@ import {
 import {
   register,
   login,
+  googleAuth,
   refreshToken,
   sendOtp,
   verifyEmail,
   forgotPassword,
   sendResetOtp,
+  verifyResetOtp,
   resetWithOtp,
   resetPassword,
   changePassword,
@@ -44,12 +48,14 @@ const router = Router();
 
 router.post('/register', authLimiter, validate(registerSchema), register);
 router.post('/login', authLimiter, validate(loginSchema), login);
+router.post('/google', authLimiter, validate(googleAuthSchema), googleAuth);
 router.post('/refresh', refreshToken);
 router.post('/send-otp', authLimiter, sendOtp);
 router.post('/verify-email', verifyEmail);
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), forgotPassword);
 router.post('/send-reset-otp', authLimiter, sendResetOtp);
-router.post('/reset-with-otp', validate(resetPasswordSchema), resetWithOtp);
+router.post('/verify-reset-otp', authLimiter, validate(verifyResetOtpSchema), verifyResetOtp);
+router.post('/reset-with-otp', authLimiter, validate(resetPasswordSchema), resetWithOtp);
 router.post('/reset-password', resetPassword);
 router.post('/change-password', authenticate, validate(changePasswordSchema), changePassword);
 router.post('/logout', authenticate, logout);

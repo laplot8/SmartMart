@@ -1,4 +1,11 @@
-import { Product } from '../../constants/Products';
+export interface FilterableProduct {
+  name: string;
+  brand: string;
+  category: string;
+  priceNum: number;
+  rating: number;
+  stock: number;
+}
 
 export interface SearchFilters {
   brands: string[];
@@ -46,11 +53,11 @@ export const countActive = (f: SearchFilters): number =>
   (f.inStockOnly ? 1 : 0) +
   (f.sort !== 'relevance' ? 1 : 0);
 
-export const applyFilters = (
-  products: Product[],
+export const applyFilters = <T extends FilterableProduct>(
+  products: T[],
   filters: SearchFilters,
   query = '',
-): Product[] => {
+): T[] => {
   let list = products.filter(p => {
     if (filters.brands.length && !filters.brands.includes(p.brand))
       return false;

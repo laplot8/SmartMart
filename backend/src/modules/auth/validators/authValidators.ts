@@ -14,14 +14,23 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const googleAuthSchema = z.object({
+  idToken: z.string().min(1, 'Google ID token is required'),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email format'),
+});
+
+export const verifyResetOtpSchema = z.object({
+  email: z.string().email('Invalid email format'),
+  otp: z.string().min(4).max(8),
 });
 
 export const resetPasswordSchema = z.object({
   email: z.string().email('Invalid email format'),
   otp: z.string().min(4).max(8),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
 export const changePasswordSchema = z.object({

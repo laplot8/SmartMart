@@ -234,16 +234,20 @@ export const notifyAdminRefundRequest = async (order: IOrder): Promise<void> => 
     .lean();
 
   await Promise.all(
-    admins.map((admin) =>
-      createNotification({
-        title,
-        body,
-        type: 'refund',
-        target: 'admin',
-        targetId: admin._id.toString(),
-        data,
-      }),
-    ),
+    admins.map((admin) => {
+      const targetId = admin._id.toString();
+      return Promise.all([
+        createNotification({
+          title,
+          body,
+          type: 'refund',
+          target: 'admin',
+          targetId,
+          data,
+        }),
+        sendPushToUser(targetId, title, body, data),
+      ]);
+    }),
   );
 };
 
@@ -257,16 +261,20 @@ export const notifyAdminWithdrawalRequest = async (withdrawal: IWithdrawal): Pro
     .lean();
 
   await Promise.all(
-    admins.map((admin) =>
-      createNotification({
-        title,
-        body,
-        type: 'withdrawal',
-        target: 'admin',
-        targetId: admin._id.toString(),
-        data,
-      }),
-    ),
+    admins.map((admin) => {
+      const targetId = admin._id.toString();
+      return Promise.all([
+        createNotification({
+          title,
+          body,
+          type: 'withdrawal',
+          target: 'admin',
+          targetId,
+          data,
+        }),
+        sendPushToUser(targetId, title, body, data),
+      ]);
+    }),
   );
 };
 
@@ -481,16 +489,20 @@ export const notifyAdminNewSellerApplication = async (user: IUser): Promise<void
     .select('_id')
     .lean();
   await Promise.all(
-    admins.map((admin) =>
-      createNotification({
-        title,
-        body,
-        type: 'seller',
-        target: 'admin',
-        targetId: admin._id.toString(),
-        data,
-      }),
-    ),
+    admins.map((admin) => {
+      const targetId = admin._id.toString();
+      return Promise.all([
+        createNotification({
+          title,
+          body,
+          type: 'seller',
+          target: 'admin',
+          targetId,
+          data,
+        }),
+        sendPushToUser(targetId, title, body, data),
+      ]);
+    }),
   );
 };
 
@@ -671,22 +683,26 @@ export const notifyAdminReportThreshold = async (
 ): Promise<void> => {
   const title = 'Seller Report Threshold Reached';
   const body = `A seller now has ${count} open reports against their products.`;
-  const data = { sellerId, count, type: 'report_threshold' };
+  const data = { sellerId, count: String(count), type: 'report_threshold' };
 
   const admins = await User.find({ role: 'admin', isDeleted: { $ne: true } })
     .select('_id')
     .lean();
   await Promise.all(
-    admins.map((admin) =>
-      createNotification({
-        title,
-        body,
-        type: 'report',
-        target: 'admin',
-        targetId: admin._id.toString(),
-        data,
-      }),
-    ),
+    admins.map((admin) => {
+      const targetId = admin._id.toString();
+      return Promise.all([
+        createNotification({
+          title,
+          body,
+          type: 'report',
+          target: 'admin',
+          targetId,
+          data,
+        }),
+        sendPushToUser(targetId, title, body, data),
+      ]);
+    }),
   );
 };
 
@@ -699,22 +715,26 @@ export const notifyAdminConsiderSuspension = async (
 ): Promise<void> => {
   const title = 'Consider Suspending This Seller';
   const body = `A seller has reached ${count} open reports. Consider reviewing their account for suspension.`;
-  const data = { sellerId, count, type: 'report_suspend_consideration' };
+  const data = { sellerId, count: String(count), type: 'report_suspend_consideration' };
 
   const admins = await User.find({ role: 'admin', isDeleted: { $ne: true } })
     .select('_id')
     .lean();
   await Promise.all(
-    admins.map((admin) =>
-      createNotification({
-        title,
-        body,
-        type: 'report',
-        target: 'admin',
-        targetId: admin._id.toString(),
-        data,
-      }),
-    ),
+    admins.map((admin) => {
+      const targetId = admin._id.toString();
+      return Promise.all([
+        createNotification({
+          title,
+          body,
+          type: 'report',
+          target: 'admin',
+          targetId,
+          data,
+        }),
+        sendPushToUser(targetId, title, body, data),
+      ]);
+    }),
   );
 };
 

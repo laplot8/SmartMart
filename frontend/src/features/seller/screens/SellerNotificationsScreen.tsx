@@ -19,10 +19,14 @@ type NavTarget =
 // whether the "View" button should show) as well as on the button's press.
 const resolveTarget = (data: Record<string, unknown> | undefined, type: string): NavTarget | null => {
   if (!data) return null;
-  // New-order notifications are typed 'seller' at the top level (with
-  // data.type: 'new_order'); order-received notifications are typed 'order'
-  // directly — both carry data.orderId.
-  if (data.orderId && (type === 'order' || data.type === 'new_order')) {
+  // New-order and order-cancelled notifications are typed 'seller' at the
+  // top level (with data.type: 'new_order' / 'order_cancelled_seller');
+  // order-received notifications are typed 'order' directly — all carry
+  // data.orderId.
+  if (
+    data.orderId &&
+    (type === 'order' || data.type === 'new_order' || data.type === 'order_cancelled_seller')
+  ) {
     return { screen: 'SellerOrderDetails', params: { orderId: String(data.orderId) } };
   }
   if (type === 'withdrawal') {

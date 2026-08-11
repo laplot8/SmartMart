@@ -38,17 +38,17 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: MAILTRAP_HOST
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
         sync: false
-      - key: MAILTRAP_PORT
-        sync: false
-      - key: MAILTRAP_USER
-        sync: false
-      - key: MAILTRAP_PASS
-        sync: false
-      - key: MAILTRAP_INBOX_API_TOKEN
+      - key: SMTP_PASS
         sync: false
       - key: MAIL_FROM
         sync: false
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: GOOGLE_WEB_CLIENT_ID
         sync: false

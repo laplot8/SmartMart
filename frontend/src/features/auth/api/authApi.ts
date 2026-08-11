@@ -64,6 +64,11 @@ export interface SendOtpData {
   email: string;
 }
 
+export interface VerifyResetOtpData {
+  email: string;
+  otp: string;
+}
+
 export interface ResetWithOtpData {
   email: string;
   otp: string;
@@ -102,6 +107,11 @@ export const authApi = {
     return response.data;
   },
 
+  googleSignIn: async (idToken: string): Promise<AuthResponse> => {
+    const response = await api.post<AuthResponse>('/auth/google', { idToken });
+    return response.data;
+  },
+
   register: async (data: RegisterData): Promise<RegisterResponse> => {
     const response = await api.post<RegisterResponse>('/auth/register', data);
     return response.data;
@@ -127,8 +137,15 @@ export const authApi = {
     return response.data;
   },
 
-  resetWithOtp: async (data: ResetWithOtpData): Promise<{ success: boolean; message: string }> => {
-    const response = await api.post('/auth/reset-with-otp', data);
+  verifyResetOtp: async (
+    data: VerifyResetOtpData,
+  ): Promise<{ success: boolean; message: string }> => {
+    const response = await api.post('/auth/verify-reset-otp', data);
+    return response.data;
+  },
+
+  resetWithOtp: async (data: ResetWithOtpData): Promise<AuthResponse> => {
+    const response = await api.post<AuthResponse>('/auth/reset-with-otp', data);
     return response.data;
   },
 

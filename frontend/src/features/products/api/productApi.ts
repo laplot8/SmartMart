@@ -44,6 +44,7 @@ export interface MappedProduct {
   reviewCount?: number;
   stock: number;
   brand: string;
+  totalSold: number;
 }
 
 export const mapProduct = (p: ApiProduct): MappedProduct => ({
@@ -62,6 +63,7 @@ export const mapProduct = (p: ApiProduct): MappedProduct => ({
   reviewCount: p.reviewCount ?? 0,
   stock: p.stock,
   brand: p.brand,
+  totalSold: p.totalSold ?? 0,
 });
 
 export interface ProductsResponse {

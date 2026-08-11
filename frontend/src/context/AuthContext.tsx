@@ -74,6 +74,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<User | null>;
+  googleSignIn: (idToken: string) => Promise<User | null>;
   register: (data: {
     email: string;
     password: string;
@@ -86,7 +87,8 @@ interface AuthContextType {
   forgotPassword: (email: string) => Promise<void>;
   sendOtp: (email: string) => Promise<void>;
   sendResetOtp: (email: string) => Promise<void>;
-  resetWithOtp: (email: string, otp: string, newPassword: string) => Promise<void>;
+  verifyResetOtp: (email: string, otp: string) => Promise<void>;
+  resetWithOtp: (email: string, otp: string, newPassword: string) => Promise<User | null>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -274,18 +276,70 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  // Checks the reset OTP without changing the password — lets the OTP
+  // screen give a real pass/fail result before ever navigating to the "set
+  // new password" screen, mirroring what verifyEmail does for registration.
+  const verifyResetOtp = useCallback(async (email: string, otp: string) => {
+    try {
+      const response = await authApi.verifyResetOtp({ email, otp });
+      if (!response.success) {
+        throw new Error('Verification failed');
+      }
+    } catch (error: any) {
+      const message = error.response?.data?.error?.message || error.message || 'Verification failed';
+      showToast.error(message);
+      throw error;
+    }
+  }, []);
+
   const resetWithOtp = useCallback(async (email: string, otp: string, newPassword: string) => {
     try {
       const response = await authApi.resetWithOtp({ email, otp, newPassword });
       if (response.success) {
+        await storeAuthData(response);
+        setUser(response.data.user);
         showToast.success('Password reset successfully!');
-      } else {
-        throw new Error('Password reset failed');
+        initPushNotifications();
+        return response.data.user;
       }
+      throw new Error('Password reset failed');
     } catch (error: any) {
       const message = error.response?.data?.error?.message || error.message || 'Password reset failed';
       showToast.error(message);
       throw error;
+    }
+  }, []);
+
+  const googleSignIn = useCallback(async (idToken: string) => {
+    setIsLoading(true);
+    try {
+      const response = await authApi.googleSignIn(idToken);
+      if (response.success) {
+        await storeAuthData(response);
+        setUser(response.data.user);
+        showToast.success('Welcome!');
+        initPushNotifications();
+        mergeGuestDataIntoAccount(response.data.user.id).catch((e) =>
+          logger.error('AuthContext: googleSignIn mergeGuestDataIntoAccount error', e),
+        );
+        return response.data.user;
+      }
+      throw new Error('Google Sign-In failed');
+    } catch (error: any) {
+      const errorCode = error.response?.data?.error?.code;
+      const message = error.response?.data?.error?.message || error.message || 'Google Sign-In failed';
+      if (errorCode === 'ACCOUNT_SUSPENDED' || errorCode === 'ACCOUNT_DELETED') {
+        showAlert({
+          title: errorCode === 'ACCOUNT_SUSPENDED' ? 'Account Suspended' : 'Account Unavailable',
+          message,
+          variant: 'warning',
+        });
+      } else {
+        showToast.error(message);
+      }
+      throw error;
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
@@ -478,11 +532,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoading,
       isAuthenticated,
       login,
+      googleSignIn,
       register,
       verifyEmail,
       forgotPassword,
       sendOtp,
       sendResetOtp,
+      verifyResetOtp,
       resetWithOtp,
       resetPassword,
       changePassword,
@@ -502,11 +558,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoading,
       isAuthenticated,
       login,
+      googleSignIn,
       register,
       verifyEmail,
       forgotPassword,
       sendOtp,
       sendResetOtp,
+      verifyResetOtp,
       resetWithOtp,
       resetPassword,
       changePassword,

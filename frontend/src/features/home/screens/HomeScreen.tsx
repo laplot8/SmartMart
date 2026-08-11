@@ -210,7 +210,7 @@ const HomeScreen = () => {
           </TouchableOpacity>
         );
       }
-      return <BestSellerCard product={item as any} rank={index + 1} />;
+      return <BestSellerCard product={item as MappedProduct} rank={index + 1} />;
     },
     [colors, navigation, styles],
   );

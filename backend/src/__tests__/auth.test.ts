@@ -168,3 +168,100 @@ describe('POST /auth/refresh', () => {
     expect(res.body.success).toBe(false);
   });
 });
+
+describe('POST /auth/google', () => {
+  it('fails gracefully (not a crash) when GOOGLE_WEB_CLIENT_ID is not configured', async () => {
+    const res = await request(app).post('/auth/google').send({ idToken: 'fake-token' });
+    expect(res.status).toBe(501);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('rejects a missing idToken', async () => {
+    const res = await request(app).post('/auth/google').send({}).expect(400);
+    expect(res.body.success).toBe(false);
+  });
+});
+
+describe('Forgot password OTP flow', () => {
+  it('uses a separate resetOtp field that never collides with the email-verification otp', async () => {
+    await request(app).post('/auth/register').send(testUser);
+    const registrationOtp = await getOtpForEmail(testUser.email);
+
+    await request(app).post('/auth/send-reset-otp').send({ email: testUser.email }).expect(200);
+
+    const user = await User.findOne({ email: testUser.email }).select('+otp +resetOtp');
+    expect(user!.otp).toBe(registrationOtp);
+    expect(user!.resetOtp).toBeDefined();
+    expect(user!.resetOtp).not.toBe(registrationOtp);
+
+    // The original registration OTP still works — requesting a password
+    // reset must not have touched it.
+    await request(app)
+      .post('/auth/verify-email')
+      .send({ email: testUser.email, otp: registrationOtp })
+      .expect(200);
+  });
+
+  it('rejects an incorrect reset OTP without consuming the real one', async () => {
+    await registerAndVerify(testUser);
+    await request(app).post('/auth/send-reset-otp').send({ email: testUser.email });
+
+    await request(app)
+      .post('/auth/verify-reset-otp')
+      .send({ email: testUser.email, otp: '000000' })
+      .expect(400);
+
+    const user = await User.findOne({ email: testUser.email }).select('+resetOtp');
+    const realOtp = user!.resetOtp;
+    expect(realOtp).toBeDefined();
+
+    // verify-reset-otp checks but doesn't consume — the real code still works.
+    await request(app)
+      .post('/auth/verify-reset-otp')
+      .send({ email: testUser.email, otp: realOtp })
+      .expect(200);
+  });
+
+  it('resets the password, logs the user in, and invalidates the old password', async () => {
+    await registerAndVerify(testUser);
+    await request(app).post('/auth/send-reset-otp').send({ email: testUser.email });
+    const user = await User.findOne({ email: testUser.email }).select('+resetOtp');
+    const otp = user!.resetOtp!;
+
+    const res = await request(app)
+      .post('/auth/reset-with-otp')
+      .send({ email: testUser.email, otp, newPassword: 'NewStrongPass456!' })
+      .expect(200);
+
+    expect(res.body.data.accessToken).toBeDefined();
+    expect(res.body.data.refreshToken).toBeDefined();
+    expect(res.body.data.user.email).toBe(testUser.email);
+
+    await request(app)
+      .post('/auth/login')
+      .send({ email: testUser.email, password: testUser.password })
+      .expect(401);
+
+    await request(app)
+      .post('/auth/login')
+      .send({ email: testUser.email, password: 'NewStrongPass456!' })
+      .expect(200);
+  });
+
+  it('rejects reusing the same reset OTP twice', async () => {
+    await registerAndVerify(testUser);
+    await request(app).post('/auth/send-reset-otp').send({ email: testUser.email });
+    const user = await User.findOne({ email: testUser.email }).select('+resetOtp');
+    const otp = user!.resetOtp!;
+
+    await request(app)
+      .post('/auth/reset-with-otp')
+      .send({ email: testUser.email, otp, newPassword: 'NewStrongPass456!' })
+      .expect(200);
+
+    await request(app)
+      .post('/auth/reset-with-otp')
+      .send({ email: testUser.email, otp, newPassword: 'AnotherPass789!' })
+      .expect(400);
+  });
+});

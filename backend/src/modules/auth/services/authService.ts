@@ -1,8 +1,9 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
 import { Types } from 'mongoose';
 import { AppError } from '../../../errors';
-import { OTP_EXPIRY_SECONDS } from '../../../config/auth';
+import { OTP_EXPIRY_SECONDS, GOOGLE_WEB_CLIENT_ID } from '../../../config/auth';
 import {
   hashPassword,
   comparePassword,
@@ -11,6 +12,7 @@ import {
   verifyRefreshToken,
   generateOtp,
   sendOtpEmail,
+  sendResetOtpEmail,
   sendResetPasswordEmail,
 } from '../../../auth';
 import * as authRepository from '../repositories/authRepository';
@@ -155,6 +157,88 @@ export const login = async (dto: LoginRequestDto): Promise<AuthResponseDto> => {
   return buildAuthResponse(user);
 };
 
+let googleClient: OAuth2Client | null = null;
+const getGoogleClient = (): OAuth2Client => {
+  if (!googleClient) googleClient = new OAuth2Client(GOOGLE_WEB_CLIENT_ID);
+  return googleClient;
+};
+
+// Verifies the ID token Google's SDK hands the app after a native sign-in —
+// the token itself is the proof of identity, so unlike login() there's no
+// password to check and no info-leak-ordering concern with the account
+// state checks below. Signs an existing account in, or silently creates a
+// new (already-verified, since Google already verified the email) customer
+// account on first sign-in — mirrors register()'s account shape but skips
+// the OTP step entirely.
+export const googleAuth = async (idToken: string): Promise<AuthResponseDto> => {
+  if (!idToken) {
+    throw new AppError('Google ID token is required', 400);
+  }
+  if (!GOOGLE_WEB_CLIENT_ID) {
+    throw new AppError('Google Sign-In is not configured on the server', 501);
+  }
+
+  let email: string | undefined;
+  let googleId: string | undefined;
+  let firstName: string | undefined;
+  let lastName: string | undefined;
+  let emailVerified = false;
+  try {
+    const ticket = await getGoogleClient().verifyIdToken({
+      idToken,
+      audience: GOOGLE_WEB_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    email = payload?.email;
+    googleId = payload?.sub;
+    firstName = payload?.given_name;
+    lastName = payload?.family_name;
+    emailVerified = !!payload?.email_verified;
+  } catch {
+    throw new AppError('Invalid Google sign-in token', 401);
+  }
+
+  if (!email || !googleId) {
+    throw new AppError('Could not read your Google account details', 400);
+  }
+
+  let user = await authRepository.findUserByEmail(email);
+
+  if (!user) {
+    const randomPassword = crypto.randomBytes(32).toString('hex');
+    const hashedPassword = await hashPassword(randomPassword);
+    user = await authRepository.createUser({
+      email,
+      password: hashedPassword,
+      firstName: firstName || 'SmartMart',
+      lastName: lastName || 'User',
+      role: 'customer',
+      isEmailVerified: true,
+      googleId,
+    });
+  } else {
+    if (user.status === 'suspended') {
+      throw new AppError('Account is suspended', 403);
+    }
+    if (user.isDeleted) {
+      throw new AppError('This account is no longer available', 403);
+    }
+    if (user.suspension?.active && new Date(user.suspension.endsAt) <= new Date()) {
+      await liftSuspension(user);
+    }
+    if (user.suspension?.active) {
+      throw new AppError(buildSuspensionMessage(user.suspension), 403, 'ACCOUNT_SUSPENDED');
+    }
+    if (!user.googleId) user.googleId = googleId;
+    if (!user.isEmailVerified && emailVerified) user.isEmailVerified = true;
+  }
+
+  user.lastLoginAt = new Date();
+  await authRepository.saveUser(user);
+
+  return buildAuthResponse(user);
+};
+
 export const refreshTokens = async (refreshToken: string): Promise<TokenResponseDto> => {
   if (!refreshToken) {
     throw new AppError('Refresh token required', 400);
@@ -265,55 +349,82 @@ export const sendResetOtp = async (email: string): Promise<MessageResponseDto> =
     throw new AppError('Email is required', 400);
   }
 
-  const user = await authRepository.findUserByEmail(email, { selectOtp: true });
+  const user = await authRepository.findUserByEmail(email, { selectResetOtp: true });
   if (!user) {
     throw new AppError('No account found with this email', 404);
   }
 
   const otp = generateOtp();
-  user.otp = otp;
-  user.otpExpiresAt = new Date(Date.now() + OTP_EXPIRY_SECONDS * 1000);
+  user.resetOtp = otp;
+  user.resetOtpExpiresAt = new Date(Date.now() + OTP_EXPIRY_SECONDS * 1000);
   await authRepository.saveUser(user);
 
-  sendOtpEmail(user.email, otp).catch((err) =>
+  sendResetOtpEmail(user.email, otp).catch((err) =>
     console.error('Failed to send reset OTP email:', err),
   );
 
   return { message: 'Reset code sent to your email' };
 };
 
+// Checked, not consumed — lets the OTP screen give a real pass/fail result
+// for the reset flow (mirroring verifyEmail's role for registration)
+// without spending the code, since resetWithOtp still does its own
+// authoritative check (and consumes it) at the moment the password
+// actually changes.
+export const verifyResetOtp = async (email: string, otp: string): Promise<MessageResponseDto> => {
+  if (!email || !otp) {
+    throw new AppError('Email and OTP are required', 400);
+  }
+
+  const user = await authRepository.findUserByEmail(email, { selectResetOtp: true });
+  if (!user) {
+    throw new AppError('User not found', 404);
+  }
+
+  if (!user.resetOtp || !user.resetOtpExpiresAt || user.resetOtpExpiresAt < new Date()) {
+    throw new AppError('OTP expired. Request a new one.', 400);
+  }
+
+  if (user.resetOtp !== otp) {
+    throw new AppError('Invalid OTP', 400);
+  }
+
+  return { message: 'OTP verified' };
+};
+
 export const resetWithOtp = async (
   email: string,
   otp: string,
   newPassword: string,
-): Promise<MessageResponseDto> => {
+): Promise<AuthResponseDto> => {
   if (!email || !otp || !newPassword) {
     throw new AppError('Email, OTP, and new password are required', 400);
   }
 
   const user = await authRepository.findUserByEmail(email, {
-    selectOtp: true,
+    selectResetOtp: true,
     selectPassword: true,
   });
   if (!user) {
     throw new AppError('User not found', 404);
   }
 
-  if (!user.otp || !user.otpExpiresAt || user.otpExpiresAt < new Date()) {
+  if (!user.resetOtp || !user.resetOtpExpiresAt || user.resetOtpExpiresAt < new Date()) {
     throw new AppError('OTP expired. Request a new one.', 400);
   }
 
-  if (user.otp !== otp) {
+  if (user.resetOtp !== otp) {
     throw new AppError('Invalid OTP', 400);
   }
 
   const hashedPassword = await hashPassword(newPassword);
   user.password = hashedPassword;
-  user.otp = undefined;
-  user.otpExpiresAt = undefined;
+  user.resetOtp = undefined;
+  user.resetOtpExpiresAt = undefined;
+  user.lastLoginAt = new Date();
   await authRepository.saveUser(user);
 
-  return { message: 'Password reset successfully' };
+  return buildAuthResponse(user);
 };
 
 export const getProfile = async (userId: string): Promise<UserProfileDto> => {

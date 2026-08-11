@@ -103,7 +103,7 @@ const SearchScreen = () => {
   const isIdle = searchQuery.trim() === '' && countActive(filters) === 0;
 
   const computeResults = useCallback(
-    () => (isIdle ? [] : applyFilters(allProducts as any, filters, searchQuery)),
+    () => (isIdle ? [] : applyFilters(allProducts, filters, searchQuery)),
     [isIdle, filters, searchQuery, allProducts],
   );
 

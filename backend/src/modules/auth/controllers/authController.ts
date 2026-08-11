@@ -21,6 +21,19 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
   }
 };
 
+export const googleAuth = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await authService.googleAuth(req.body.idToken);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const refreshToken = async (
   req: Request,
   res: Response,
@@ -82,14 +95,31 @@ export const sendResetOtp = async (
   }
 };
 
+export const verifyResetOtp = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await authService.verifyResetOtp(req.body.email, req.body.otp);
+    res.json({ success: true, ...result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const resetWithOtp = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const result = await authService.resetWithOtp(req.body.email, req.body.otp, req.body.password);
-    res.json({ success: true, ...result });
+    const result = await authService.resetWithOtp(
+      req.body.email,
+      req.body.otp,
+      req.body.newPassword,
+    );
+    res.json({ success: true, data: result });
   } catch (error) {
     next(error);
   }

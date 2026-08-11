@@ -7,5 +7,6 @@ export {
   verifyRefreshToken,
   generateOtp,
   sendOtpEmail,
+  sendResetOtpEmail,
   sendResetPasswordEmail,
 } from '../utils/auth';

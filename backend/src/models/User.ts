@@ -17,8 +17,14 @@ export interface IUser extends IBaseDocument {
   isEmailVerified: boolean;
   otp?: string;
   otpExpiresAt?: Date;
+  // Separate from `otp` above — a forgot-password request must never
+  // collide with (or be satisfiable by) an in-flight email-verification
+  // code, and vice versa.
+  resetOtp?: string;
+  resetOtpExpiresAt?: Date;
   resetPasswordToken?: string;
   resetPasswordExpiresAt?: Date;
+  googleId?: string;
   lastLoginAt?: Date;
   lastActiveAt?: Date;
   fcmTokens: string[];
@@ -235,6 +241,14 @@ const UserSchema = new Schema<IUser, IUserModel>(
       type: Date,
       select: false,
     },
+    resetOtp: {
+      type: String,
+      select: false,
+    },
+    resetOtpExpiresAt: {
+      type: Date,
+      select: false,
+    },
     resetPasswordToken: {
       type: String,
       select: false,
@@ -242,6 +256,9 @@ const UserSchema = new Schema<IUser, IUserModel>(
     resetPasswordExpiresAt: {
       type: Date,
       select: false,
+    },
+    googleId: {
+      type: String,
     },
     lastLoginAt: {
       type: Date,
@@ -314,6 +331,7 @@ UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ role: 1 });
 UserSchema.index({ status: 1 });
 UserSchema.index({ resetPasswordToken: 1 });
+UserSchema.index({ googleId: 1 });
 UserSchema.index({ isEmailVerified: 1 });
 UserSchema.index({ isDeleted: 1 });
 UserSchema.index({ purgeAt: 1 });

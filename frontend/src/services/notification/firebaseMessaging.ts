@@ -270,11 +270,26 @@ const handleSellerApplicationApproved = async (): Promise<void> => {
   navigate('SellerTerms', undefined);
 };
 
+// `navigateForNotificationData` has no React tree to read role from (it's
+// called from a background message handler), so for the couple of
+// notification types that exist on both the customer and seller side
+// (currently just report_reply) it reads the same cached profile
+// AuthContext already persists on login/refresh.
+const getCurrentUserRole = async (): Promise<string | null> => {
+  try {
+    const raw = await AsyncStorage.getItem('@user_data');
+    if (!raw) return null;
+    return (JSON.parse(raw) as { role?: string }).role ?? null;
+  } catch {
+    return null;
+  }
+};
+
 export const navigateForNotificationData = (
   data?: Record<string, string | undefined>,
 ): void => {
   if (!data) return;
-  const { orderId, type } = data;
+  const { orderId, type, productId, reportId } = data;
 
   if (orderId && type && CUSTOMER_ORDER_NOTIFICATION_TYPES.has(type)) {
     navigate('OrderTracking', { orderId });
@@ -282,10 +297,16 @@ export const navigateForNotificationData = (
     navigate('Seller', { screen: 'SellerOrderDetails', params: { orderId } });
   } else if (type === 'new_order') {
     navigate('Seller', undefined);
+  } else if ((type === 'order_cancelled_seller' || type === 'order_received') && orderId) {
+    navigate('Seller', { screen: 'SellerOrderDetails', params: { orderId } });
+  } else if ((type === 'new_review' || type === 'low_stock') && productId) {
+    navigate('Seller', { screen: 'EditProduct', params: { productId } });
   } else if (type === 'refund_request') {
     navigate('Admin', { screen: 'RefundRequests' });
   } else if (type === 'withdrawal_request') {
     navigate('Admin', { screen: 'AdminWithdrawals' });
+  } else if (type === 'seller_application_new') {
+    navigate('Admin', { screen: 'SellerApplications', params: undefined });
   } else if (type === 'seller_application_approved') {
     handleSellerApplicationApproved();
   } else if (type === 'report_suspend_consideration' && data.sellerId) {
@@ -293,7 +314,15 @@ export const navigateForNotificationData = (
   } else if (type === 'report_threshold') {
     navigate('Admin', { screen: 'AdminReports' });
   } else if (type === 'seller_strike_warning' || type === 'new_report') {
-    navigate('Seller', { screen: 'SellerReports' });
+    navigate('Seller', { screen: 'SellerReports', params: reportId ? { reportId } : undefined });
+  } else if (type === 'report_reply') {
+    getCurrentUserRole().then((role) => {
+      if (role === 'seller') {
+        navigate('Seller', { screen: 'SellerReports', params: reportId ? { reportId } : undefined });
+      } else {
+        navigate('MyReports', reportId ? { reportId } : undefined);
+      }
+    });
   }
 };
 

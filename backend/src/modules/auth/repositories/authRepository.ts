@@ -3,6 +3,7 @@ import { User, IUser } from '../../../models/User';
 interface FindOptions {
   selectPassword?: boolean;
   selectOtp?: boolean;
+  selectResetOtp?: boolean;
   selectResetToken?: boolean;
 }
 
@@ -10,6 +11,7 @@ const buildSelect = (options?: FindOptions): string => {
   const fields: string[] = [];
   if (options?.selectPassword) fields.push('+password');
   if (options?.selectOtp) fields.push('+otp +otpExpiresAt');
+  if (options?.selectResetOtp) fields.push('+resetOtp +resetOtpExpiresAt');
   if (options?.selectResetToken) fields.push('+resetPasswordToken +resetPasswordExpiresAt');
   return fields.join(' ');
 };
