@@ -25,7 +25,7 @@ const LAST_KNOWN_LAN_HOST_KEY = '@dev_api_lan_host';
 // running on someone's machine — a release build has no such machine to
 // probe, so it must point at the real deployed API instead.
 // Set this once the backend is deployed (see render.yaml at the repo root).
-const PROD_API_BASE_URL = 'https://REPLACE_WITH_RENDER_URL.onrender.com';
+const PROD_API_BASE_URL = 'https://smartmart-backend-5rw8.onrender.com';
 
 // ---------------------------------------------------------------------------
 // Offline resilience. A raw "AxiosError: Network Error" should never surface
