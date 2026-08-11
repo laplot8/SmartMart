@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -10,7 +10,10 @@ import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshContr
 import { useRefresh } from '../../../hooks/useRefresh';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
+import ModalSheet from '../../../components/layouts/ModalSheet';
+import Button from '../../../components/buttons/Button';
 import { adminApi, PendingDeletionData } from '../../../features/admin/api/adminApi';
+import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'PendingDeletions'>;
@@ -35,6 +38,8 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
   const [accounts, setAccounts] = useState<PendingDeletionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [selected, setSelected] = useState<PendingDeletionData | null>(null);
+  const [recovering, setRecovering] = useState(false);
 
   const fetchAccounts = useCallback(async () => {
     try {
@@ -59,12 +64,34 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
     }, [fetchAccounts]),
   );
 
+  const closeModal = () => setSelected(null);
+
+  const handleRecover = async () => {
+    if (!selected) return;
+    setRecovering(true);
+    try {
+      await adminApi.recoverPendingDeletion(selected._id);
+      showToast.success('Account recovered');
+      closeModal();
+      fetchAccounts();
+    } catch {
+      showToast.error('Failed to recover account');
+    } finally {
+      setRecovering(false);
+    }
+  };
+
   const renderRow = ({ item }: { item: PendingDeletionData }) => (
-    <View style={[rowStyles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <TouchableOpacity
+      style={[rowStyles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={() => setSelected(item)}
+      activeOpacity={0.7}
+    >
       <View style={rowStyles.rowLeft}>
         <Text style={[rowStyles.name, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
         <Text style={[rowStyles.email, { color: colors.textSecondary }]} numberOfLines={1}>{item.email}</Text>
         <Text style={[rowStyles.meta, { color: colors.textSecondary }]}>
+          {item.scope === 'shop' ? 'Shop deletion' : 'Account deletion'} ·{' '}
           {item.deletionInitiator === 'self' ? 'Requested by user' : 'Deleted by admin'}
         </Text>
       </View>
@@ -76,7 +103,7 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
           {daysRemaining(item.purgeAt)} day{daysRemaining(item.purgeAt) === 1 ? '' : 's'} left
         </Text>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
@@ -94,8 +121,9 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
           refreshControl={<ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           <Text style={[rowStyles.hint, { color: colors.textSecondary }]}>
-            These accounts are soft-deleted and hidden from customers/sellers, but their data is
-            still kept. Their products and images are permanently purged once the countdown ends.
+            These accounts (or shops) are scheduled for deletion and their products are already
+            hidden from customers, but nothing is permanently removed until the countdown ends —
+            tap one to see details or recover it.
           </Text>
 
           {loading ? (
@@ -113,6 +141,58 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
           )}
         </ModalScrollView>
       )}
+
+      <ModalSheet visible={!!selected} onClose={closeModal} title="Pending Deletion Details">
+        {selected && (
+          <ModalScrollView contentContainerStyle={rowStyles.modalContent} keyboardShouldPersistTaps="handled">
+            <View style={rowStyles.modalTopRow}>
+              <Text style={[rowStyles.modalName, { color: colors.text }]}>{selected.name}</Text>
+              <View style={[rowStyles.roleBadge, { backgroundColor: (roleColors[selected.role] ?? roleColors.customer).bg }]}>
+                <Text style={[rowStyles.roleText, { color: (roleColors[selected.role] ?? roleColors.customer).text }]}>{selected.role}</Text>
+              </View>
+            </View>
+            <Text style={[rowStyles.modalDetail, { color: colors.textSecondary }]}>{selected.email}</Text>
+
+            <View style={[rowStyles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[rowStyles.infoLabel, { color: colors.textSecondary }]}>Scope</Text>
+              <Text style={[rowStyles.infoValue, { color: colors.text }]}>
+                {selected.scope === 'shop' ? 'Shop only (account stays active)' : 'Whole account'}
+              </Text>
+              {selected.shopName ? (
+                <Text style={[rowStyles.infoSubValue, { color: colors.textSecondary }]}>{selected.shopName}</Text>
+              ) : null}
+            </View>
+
+            <View style={[rowStyles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[rowStyles.infoLabel, { color: colors.textSecondary }]}>Reason</Text>
+              <Text style={[rowStyles.infoValue, { color: colors.text }]}>
+                {selected.reason || 'No reason provided'}
+              </Text>
+            </View>
+
+            <View style={[rowStyles.infoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[rowStyles.infoLabel, { color: colors.textSecondary }]}>Timeline</Text>
+              <Text style={[rowStyles.infoValue, { color: colors.text }]}>
+                Requested: {new Date(selected.requestedAt).toLocaleDateString()}
+              </Text>
+              <Text style={[rowStyles.infoValue, { color: colors.text }]}>
+                Purges in {daysRemaining(selected.purgeAt)} day{daysRemaining(selected.purgeAt) === 1 ? '' : 's'} ({new Date(selected.purgeAt).toLocaleDateString()})
+              </Text>
+              <Text style={[rowStyles.infoValue, { color: colors.text }]}>
+                {selected.deletionInitiator === 'self' ? 'Requested by the user' : 'Deleted by an admin'}
+              </Text>
+            </View>
+
+            <Button
+              title="Recover Account"
+              onPress={handleRecover}
+              loading={recovering}
+              disabled={recovering}
+              style={rowStyles.recoverBtn}
+            />
+          </ModalScrollView>
+        )}
+      </ModalSheet>
     </SafeAreaView>
   );
 };
@@ -143,6 +223,15 @@ const createStyles = (_colors: ThemeColors) =>
     roleBadge: { paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xxs, borderRadius: RADIUS.pill },
     roleText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold },
     countdown: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold },
+    modalContent: { padding: SPACING.screen, paddingTop: 0 },
+    modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    modalName: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },
+    modalDetail: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs },
+    infoCard: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.md, marginTop: SPACING.md },
+    infoLabel: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold, textTransform: 'uppercase', letterSpacing: 0.5 },
+    infoValue: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs, lineHeight: 20 },
+    infoSubValue: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs, lineHeight: 18 },
+    recoverBtn: { marginTop: SPACING.xl },
   });
 
 export default PendingDeletionsScreen;

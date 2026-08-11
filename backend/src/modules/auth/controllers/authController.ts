@@ -295,11 +295,14 @@ export const deleteAccount = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    await authService.deleteOwnAccount(req.user.userId);
+    const scope = req.body.scope === 'shop' ? 'shop' : 'account';
+    await authService.deleteOwnAccount(req.user.userId, scope, req.body.reason);
     res.json({
       success: true,
       message:
-        'Your account is scheduled for deletion. Contact support within 2 days to recover it.',
+        scope === 'shop'
+          ? 'Your shop is scheduled for deletion. Email support within 2 days from your account email to recover it.'
+          : 'Your account is scheduled for deletion. Email support within 2 days from your account email to recover it.',
     });
   } catch (error) {
     next(error);

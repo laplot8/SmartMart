@@ -90,7 +90,7 @@ interface AuthContextType {
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
-  deleteAccount: () => Promise<void>;
+  deleteAccount: (scope: 'account' | 'shop', reason: string) => Promise<void>;
   updateUser: (userData: Partial<User>) => Promise<void>;
   updateAvatar: (image: { uri: string; name: string; type: string }) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -363,14 +363,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const deleteAccount = useCallback(async () => {
+  const deleteAccount = useCallback(async (scope: 'account' | 'shop', reason: string) => {
     try {
-      await authApi.deleteAccount();
+      await authApi.deleteAccount(scope, reason);
     } catch (error: any) {
       const message = error.response?.data?.error?.message || error.message || 'Failed to delete account';
       showToast.error(message);
       throw error;
     }
+
+    // Shop-only deletion keeps the person logged in as a customer — only a
+    // full account deletion ends the session.
+    if (scope !== 'account') return;
+
     try {
       await unregisterDeviceFromBackend();
     } catch (error) {

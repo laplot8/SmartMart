@@ -102,10 +102,12 @@ export const liftSuspension = async (
   }
 };
 
-// Locks only the seller dashboard (backend/src/modules/seller/routes
-// enforces this) — deliberately does not touch `suspension`, `status`, or
-// product visibility, so the person keeps logging in and shopping as a
-// customer while their store management access is on hold.
+// Locks the seller dashboard's product-management side (enforced in
+// sellerService's assertNotSuspended) and hides the storefront — but
+// deliberately does not touch `suspension`, `status`, or order/withdrawal
+// access, so the person keeps logging in, shopping as a customer, and
+// wrapping up orders/withdrawals already in flight while store management
+// is on hold.
 export const applySellerSuspension = async (
   user: SuspendableUser,
   reason?: string,
@@ -113,6 +115,10 @@ export const applySellerSuspension = async (
 ): Promise<void> => {
   user.sellerSuspension = { active: true, startedAt: new Date(), reason, reportId };
   await user.save();
+
+  const userId = (user._id as { toString(): string }).toString();
+  await Product.updateMany({ sellerId: userId }, { hiddenByAccountAction: true });
+
   await notifySellerDashboardSuspended(user, reason);
 };
 
@@ -120,6 +126,13 @@ export const liftSellerSuspension = async (user: SuspendableUser): Promise<void>
   if (!user.sellerSuspension?.active) return;
   user.sellerSuspension.active = false;
   await user.save();
+
+  const userId = (user._id as { toString(): string }).toString();
+  await Product.updateMany(
+    { sellerId: userId, hiddenByAccountAction: true },
+    { hiddenByAccountAction: false },
+  );
+
   await notifySellerDashboardLifted(user);
 };
 

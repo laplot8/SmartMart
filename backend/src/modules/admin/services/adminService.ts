@@ -16,7 +16,7 @@ import {
 } from '../../../services/notificationService';
 import * as adminRepository from '../repositories/adminRepository';
 import * as reportRepository from '../../reports/repositories/reportRepository';
-import { softDeleteUser } from '../../../utils/accountDeletion';
+import { softDeleteUser, recoverDeletion } from '../../../utils/accountDeletion';
 import {
   applySuspension,
   liftSuspension,
@@ -330,27 +330,48 @@ export const liftSellerDashboardSuspension = async (id: string) => {
 // recoverable. The one place that deliberately queries for isDeleted:true.
 export const getPendingDeletions = async (query: PaginationQuery) => {
   const { pageNum, limitNum, skip } = paginate(query);
-  const filter: Record<string, unknown> = { isDeleted: true, purgeAt: { $gt: new Date() } };
+  const now = new Date();
+  const filter: Record<string, unknown> = {
+    $or: [{ isDeleted: true, purgeAt: { $gt: now } }, { 'sellerDeletion.active': true }],
+  };
 
   const [users, total] = await Promise.all([
     adminRepository.findUsers(filter, skip, limitNum),
     adminRepository.countUsers(filter),
   ]);
 
-  const mapped = users.map((u) => ({
-    _id: u._id,
-    name: `${u.firstName} ${u.lastName}`,
-    email: u.originalEmail || u.email,
-    role: u.role,
-    deletedAt: u.deletedAt,
-    purgeAt: u.purgeAt,
-    deletionInitiator: u.deletionInitiator,
-  }));
+  const mapped = users.map((u) => {
+    const scope: 'account' | 'shop' = u.isDeleted ? 'account' : 'shop';
+    return {
+      _id: u._id,
+      name: `${u.firstName} ${u.lastName}`,
+      email: u.originalEmail || u.email,
+      role: u.role,
+      scope,
+      shopName: u.shopProfile?.name ?? null,
+      reason: scope === 'account' ? u.deletionReason || null : u.sellerDeletion?.reason || null,
+      requestedAt: scope === 'account' ? u.deletedAt : u.sellerDeletion?.requestedAt,
+      purgeAt: scope === 'account' ? u.purgeAt : u.sellerDeletion?.purgeAt,
+      deletionInitiator: scope === 'account' ? u.deletionInitiator : 'self',
+    };
+  });
 
   return {
     users: mapped,
     pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
   };
+};
+
+export const recoverPendingDeletion = async (id: string) => {
+  const user = await adminRepository.findUserByIdRaw(id);
+  if (!user) throw new AppError('User not found', 404);
+  if (!user.isDeleted && !user.sellerDeletion?.active) {
+    throw new AppError('This account has no pending deletion to recover', 400);
+  }
+
+  await recoverDeletion(user);
+
+  return { user: mapUserRow(user as unknown as LeanUserRow) };
 };
 
 export const getSellers = async (query: AdminListQuery) => {

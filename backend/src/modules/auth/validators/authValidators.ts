@@ -51,6 +51,11 @@ export const addressSchema = z.object({
 
 export const updateAddressSchema = addressSchema.partial();
 
+export const deleteAccountSchema = z.object({
+  scope: z.enum(['account', 'shop']).optional().default('account'),
+  reason: z.string().min(1, 'Please tell us why you are deleting this').max(1000),
+});
+
 export const sellerApplicationSchema = z.object({
   shopName: z.string().min(1, 'Shop name is required').max(150),
   phone: z.string().min(1, 'Phone number is required').max(30),

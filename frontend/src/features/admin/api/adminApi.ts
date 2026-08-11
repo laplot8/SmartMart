@@ -58,7 +58,10 @@ export interface PendingDeletionData {
   name: string;
   email: string;
   role: string;
-  deletedAt: string;
+  scope: 'account' | 'shop';
+  shopName: string | null;
+  reason: string | null;
+  requestedAt: string;
   purgeAt: string;
   deletionInitiator: 'admin' | 'self';
 }
@@ -270,6 +273,11 @@ export const adminApi = {
 
   getPendingDeletions: async (params?: { page?: number; limit?: number }) => {
     const response = await api.get('/admin/pending-deletions', { params });
+    return response.data;
+  },
+
+  recoverPendingDeletion: async (id: string) => {
+    const response = await api.post(`/admin/pending-deletions/${id}/recover`);
     return response.data;
   },
 

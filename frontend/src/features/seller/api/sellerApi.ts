@@ -152,6 +152,14 @@ export interface SellerStatusData {
   suspended: boolean;
   reason: string | null;
   startedAt: string | null;
+  deletionPending: boolean;
+  deletionReason: string | null;
+  deletionPurgeAt: string | null;
+}
+
+export interface ShopDeletionEligibility {
+  canDelete: boolean;
+  blockReason?: string;
 }
 
 export interface SellerDashboardData {
@@ -317,6 +325,14 @@ export const sellerApi = {
 
   getStatus: async (): Promise<{ success: boolean; data: SellerStatusData }> => {
     const response = await api.get('/seller/status');
+    return response.data;
+  },
+
+  getShopDeletionEligibility: async (): Promise<{
+    success: boolean;
+    data: ShopDeletionEligibility;
+  }> => {
+    const response = await api.get('/seller/shop-deletion-eligibility');
     return response.data;
   },
 

@@ -186,8 +186,11 @@ export const authApi = {
     return response.data;
   },
 
-  deleteAccount: async (): Promise<{ success: boolean; message: string }> => {
-    const response = await api.delete('/auth/account');
+  deleteAccount: async (
+    scope: 'account' | 'shop',
+    reason: string,
+  ): Promise<{ success: boolean; message: string }> => {
+    const response = await api.delete('/auth/account', { data: { scope, reason } });
     return response.data;
   },
 };

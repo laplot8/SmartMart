@@ -25,6 +25,7 @@ import {
   getChurnedCustomers,
   sendChurnCouponOffer,
   getPendingDeletions,
+  recoverPendingDeletion,
   getSellers,
   updateSeller,
   deleteSeller,
@@ -69,6 +70,7 @@ router.use(authenticate, authorize('admin'), strictLimiter);
 
 router.get('/users', getUsers);
 router.get('/pending-deletions', getPendingDeletions);
+router.post('/pending-deletions/:id/recover', recoverPendingDeletion);
 router.get('/users/:id', getUserById);
 router.put('/users/:id', validate(updateUserSchema), updateUser);
 router.delete('/users/:id', deleteUser);

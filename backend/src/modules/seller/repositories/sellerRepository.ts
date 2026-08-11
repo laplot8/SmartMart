@@ -5,11 +5,11 @@ import { User, IShopProfile } from '../../../models/User';
 import { Withdrawal, IWithdrawal } from '../../../models/Withdrawal';
 
 export const findUserSuspension = async (userId: string) => {
-  return User.findById(userId).select('suspension').lean();
+  return User.findById(userId).select('suspension sellerSuspension sellerDeletion').lean();
 };
 
 export const findUserSellerSuspension = async (userId: string) => {
-  return User.findById(userId).select('sellerSuspension').lean();
+  return User.findById(userId).select('sellerSuspension sellerDeletion').lean();
 };
 
 export const findSellerProducts = async (

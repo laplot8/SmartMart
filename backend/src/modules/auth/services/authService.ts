@@ -15,7 +15,8 @@ import {
 } from '../../../auth';
 import * as authRepository from '../repositories/authRepository';
 import cloudinary from '../../../config/cloudinary';
-import { softDeleteUser } from '../../../utils/accountDeletion';
+import { softDeleteUser, requestSellerShopDeletion } from '../../../utils/accountDeletion';
+import { assertSellerCanDeleteShop } from '../../seller/services/sellerService';
 import { liftSuspension, buildSuspensionMessage } from '../../../utils/suspensionService';
 import {
   notifySellerApplicationReceived,
@@ -530,12 +531,29 @@ export const getSellerApplicationStatus = async (
   return { role: user.role, application: user.sellerApplication ?? null };
 };
 
-export const deleteOwnAccount = async (userId: string): Promise<void> => {
+export const deleteOwnAccount = async (
+  userId: string,
+  scope: 'account' | 'shop',
+  reason: string,
+): Promise<void> => {
   const user = await authRepository.findUserById(userId);
   if (!user) throw new AppError('User not found', 404);
   if (user.isDeleted) throw new AppError('Account already scheduled for deletion', 400);
 
-  await softDeleteUser(user, 'self');
+  if (scope === 'shop') {
+    if (user.role !== 'seller') throw new AppError('You do not have a shop to delete', 400);
+    if (user.sellerDeletion?.active) {
+      throw new AppError('Shop deletion is already scheduled', 400);
+    }
+    await assertSellerCanDeleteShop(userId);
+    await requestSellerShopDeletion(user, reason);
+    return;
+  }
+
+  if (user.role === 'seller') {
+    await assertSellerCanDeleteShop(userId);
+  }
+  await softDeleteUser(user, 'self', reason);
 };
 
 export const changePassword = async (

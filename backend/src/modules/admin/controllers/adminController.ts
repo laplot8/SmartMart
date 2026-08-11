@@ -145,6 +145,19 @@ export const getPendingDeletions = async (
   }
 };
 
+export const recoverPendingDeletion = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.recoverPendingDeletion(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getSellers = async (
   req: AuthenticatedRequest,
   res: Response,

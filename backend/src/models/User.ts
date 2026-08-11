@@ -30,10 +30,12 @@ export interface IUser extends IBaseDocument {
   purgeAt?: Date;
   purgedAt?: Date;
   deletionInitiator?: 'admin' | 'self';
+  deletionReason?: string;
   originalEmail?: string;
   suspension?: ISuspension;
   sellerApplication?: ISellerApplication;
   sellerSuspension?: ISellerSuspension;
+  sellerDeletion?: ISellerDeletion;
 }
 
 export interface ISuspension {
@@ -52,6 +54,17 @@ export interface ISellerSuspension {
   startedAt: Date;
   reason?: string;
   reportId?: mongoose.Types.ObjectId;
+}
+
+// A "shop only" deletion request — the person keeps their customer account
+// and login, but their seller-ness (role, shopProfile, products) is on a
+// grace-period countdown to being wiped, same shape/lifecycle as the
+// full-account `isDeleted`/`purgeAt` pair but scoped to just the shop.
+export interface ISellerDeletion {
+  active: boolean;
+  reason?: string;
+  requestedAt: Date;
+  purgeAt: Date;
 }
 
 export type SellerApplicationStatus = 'pending' | 'approved' | 'rejected';
@@ -137,6 +150,16 @@ const sellerSuspensionSchema = new Schema<ISellerSuspension>(
     startedAt: { type: Date, required: true },
     reason: { type: String },
     reportId: { type: Schema.Types.ObjectId, ref: 'Report' },
+  },
+  { _id: false },
+);
+
+const sellerDeletionSchema = new Schema<ISellerDeletion>(
+  {
+    active: { type: Boolean, required: true },
+    reason: { type: String },
+    requestedAt: { type: Date, required: true },
+    purgeAt: { type: Date, required: true },
   },
   { _id: false },
 );
@@ -265,6 +288,9 @@ const UserSchema = new Schema<IUser, IUserModel>(
       type: String,
       enum: ['admin', 'self'],
     },
+    deletionReason: {
+      type: String,
+    },
     originalEmail: {
       type: String,
     },
@@ -276,6 +302,9 @@ const UserSchema = new Schema<IUser, IUserModel>(
     },
     sellerSuspension: {
       type: sellerSuspensionSchema,
+    },
+    sellerDeletion: {
+      type: sellerDeletionSchema,
     },
   },
   { timestamps: true },
@@ -291,6 +320,7 @@ UserSchema.index({ purgeAt: 1 });
 UserSchema.index({ 'suspension.active': 1, 'suspension.endsAt': 1 });
 UserSchema.index({ 'sellerApplication.status': 1 });
 UserSchema.index({ 'sellerSuspension.active': 1 });
+UserSchema.index({ 'sellerDeletion.active': 1 });
 UserSchema.index({ role: 1, lastActiveAt: 1 });
 
 const findByEmail = async function (this: IUserModel, email: string): Promise<IUser | null> {

@@ -1,32 +1,40 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../app/theme/ThemeContext';
 import { sellerApi, SellerStatusData } from '../features/seller/api/sellerApi';
-import Button from '../components/buttons/Button';
 import { logger } from '../utils/logger';
-import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../app/theme/design';
+import { SPACING, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../app/theme/design';
 import SellerNavigator from './SellerNavigator';
 
+const DEFAULT_STATUS: SellerStatusData = {
+  suspended: false,
+  reason: null,
+  startedAt: null,
+  deletionPending: false,
+  deletionReason: null,
+  deletionPurgeAt: null,
+};
+
 // Re-checked every time the "Seller" route gains focus (not just on first
-// mount) — React Navigation keeps nested-stack state alive across
-// navigating away and back, so a seller who was deep inside e.g.
-// SellerProductList when an admin locked their dashboard would otherwise
-// never see this gate on their next visit. Wrapping the whole navigator
-// (rather than gating only SellerDashboardScreen) closes that gap.
+// mount) so a seller who was deep inside e.g. SellerProductList when an
+// admin locked their dashboard (or they requested shop deletion) sees the
+// banner on their next visit without needing to relaunch the app.
+//
+// Unlike the old version of this gate, a locked/deletion-pending seller
+// still gets the full SellerNavigator — orders and withdrawals must stay
+// reachable so they can wind down existing business. Only product create/
+// edit is actually blocked, enforced server-side (assertNotSuspended in
+// sellerService.ts); this banner is purely informational.
 const SellerAccessGate = () => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const navigation = useNavigation();
-  const [status, setStatus] = useState<SellerStatusData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<SellerStatusData>(DEFAULT_STATUS);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setLoading(true);
       sellerApi
         .getStatus()
         .then((res) => {
@@ -34,12 +42,9 @@ const SellerAccessGate = () => {
         })
         .catch((e) => {
           logger.error('SellerAccessGate: getStatus error', e);
-          // Fail open on a network hiccup rather than locking out a seller
-          // who simply has no connectivity right now.
-          if (active) setStatus({ suspended: false, reason: null, startedAt: null });
-        })
-        .finally(() => {
-          if (active) setLoading(false);
+          // Fail open on a network hiccup rather than showing a stale lock
+          // banner for a seller who simply has no connectivity right now.
+          if (active) setStatus(DEFAULT_STATUS);
         });
       return () => {
         active = false;
@@ -47,100 +52,42 @@ const SellerAccessGate = () => {
     }, []),
   );
 
-  if (loading || !status) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
-        <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
-      </SafeAreaView>
-    );
-  }
-
-  if (!status.suspended) {
-    return <SellerNavigator />;
-  }
+  const locked = status.suspended || status.deletionPending;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
-      <View style={styles.content}>
-        <View style={[styles.iconBox, { backgroundColor: SEMANTIC.dangerBg }]}>
-          <Ionicons name="lock-closed" size={40} color={SEMANTIC.danger} />
-        </View>
-        <Text style={[styles.title, { color: colors.text }]}>Seller Account Locked</Text>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          Your seller dashboard has been locked by SmartMart's team following a review of reports
-          against your store. You cannot manage products, orders, or withdrawals while it is locked.
-        </Text>
-
-        {status.reason ? (
-          <View style={[styles.detailCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Reason</Text>
-            <Text style={[styles.detailValue, { color: colors.text }]}>{status.reason}</Text>
-          </View>
-        ) : null}
-        {status.startedAt ? (
-          <View style={[styles.detailCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Locked Since</Text>
-            <Text style={[styles.detailValue, { color: colors.text }]}>
-              {new Date(status.startedAt).toLocaleDateString()}
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={[styles.noteBox, { backgroundColor: colors.primary + '12' }]}>
-          <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
-          <Text style={[styles.noteText, { color: colors.primary }]}>
-            You can still browse and buy as a customer — only your seller account is affected.
+    <View style={styles.container}>
+      {locked && (
+        <View style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Ionicons name="lock-closed-outline" size={16} color={SEMANTIC.danger} />
+          <Text style={[styles.bannerText, { color: colors.text }]} numberOfLines={2}>
+            {status.suspended
+              ? `Your seller dashboard is locked${status.reason ? `: ${status.reason}` : ''}. You can still manage orders and withdraw earnings.`
+              : `Your shop is scheduled for deletion${status.deletionPurgeAt ? ` on ${new Date(status.deletionPurgeAt).toLocaleDateString()}` : ''}. Email support from your account email to cancel this.`}
           </Text>
         </View>
-
-        <Button title="Go Back" onPress={() => navigation.goBack()} variant="secondary" style={styles.backBtn} />
-      </View>
-    </SafeAreaView>
+      )}
+      <SellerNavigator />
+    </View>
   );
 };
 
 const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    loader: { flex: 1 },
-    content: { flex: 1, padding: SPACING.xl, alignItems: 'center', justifyContent: 'center' },
-    iconBox: {
-      width: 84,
-      height: 84,
-      borderRadius: RADIUS.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: SPACING.lg,
-    },
-    title: { fontSize: FONT_SIZE.hero, fontWeight: FONT_WEIGHT.bold, textAlign: 'center' },
-    body: {
-      fontSize: FONT_SIZE.md,
-      textAlign: 'center',
-      lineHeight: 20,
-      marginTop: SPACING.sm,
-      marginBottom: SPACING.lg,
-    },
-    detailCard: {
-      width: '100%',
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-      padding: SPACING.md,
-      marginBottom: SPACING.md,
-    },
-    detailLabel: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold, textTransform: 'uppercase', letterSpacing: 0.5 },
-    detailValue: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs, lineHeight: 20 },
-    noteBox: {
+    banner: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       gap: SPACING.sm,
-      borderRadius: RADIUS.md,
-      padding: SPACING.md,
-      marginTop: SPACING.sm,
-      marginBottom: SPACING.xl,
-      width: '100%',
+      borderBottomWidth: 1,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.sm,
     },
-    noteText: { flex: 1, fontSize: FONT_SIZE.sm, lineHeight: 18, fontWeight: FONT_WEIGHT.medium },
-    backBtn: { width: '100%' },
+    bannerText: {
+      flex: 1,
+      fontSize: FONT_SIZE.xs,
+      fontWeight: FONT_WEIGHT.medium,
+      lineHeight: 15,
+    },
   });
 
 export default SellerAccessGate;

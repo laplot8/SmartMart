@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../../permissions';
-import { assertSellerDashboardActive } from '../../../middlewares/assertSellerDashboardActive';
 import upload from '../../../config/multer';
 import { validate } from '../../../middlewares/validate';
 import {
@@ -33,17 +32,21 @@ import {
   getMyWithdrawals,
   getMyReports,
   replyToReport,
+  getShopDeletionEligibility,
 } from '../controllers/sellerController';
 
 const router = Router();
 
 router.use(authenticate, authorize('seller'));
 
-// Left reachable even while sellerSuspension.active — everything below the
-// gate is not, so the app can still load enough to show a "locked" screen.
 router.get('/status', getStatus);
+router.get('/shop-deletion-eligibility', getShopDeletionEligibility);
 
-router.use(assertSellerDashboardActive);
+// No blanket dashboard-lock gate here — a locked/deletion-pending seller
+// still needs orders/withdrawals/dashboard reachable to wind down their
+// business. Product create/edit is blocked at the service layer instead
+// (assertNotSuspended, called from createProduct/updateProduct/
+// uploadProductImages/removeProductImage in sellerService.ts).
 
 router.get('/products', getMyProducts);
 router.post('/products', upload.array('images', 5), validate(createProductSchema), createProduct);

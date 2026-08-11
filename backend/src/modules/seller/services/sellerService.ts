@@ -52,14 +52,27 @@ const computeFinalPrice = (retailPrice: number, discountPercent: number): number
 };
 
 // Deliberately narrow: only product create/update/image mutation calls this
-// — order management and withdrawals must keep working for a suspended
-// seller (they're still allowed to fulfil orders already placed).
+// — order management and withdrawals must keep working for a suspended (or
+// shop-deletion-pending) seller, they're still allowed to fulfil orders
+// already placed and withdraw earnings already made.
 const assertNotSuspended = async (userId: string): Promise<void> => {
   const user = await sellerRepository.findUserSuspension(userId);
   if (user?.suspension?.active && new Date(user.suspension.endsAt) > new Date()) {
     const until = new Date(user.suspension.endsAt).toLocaleDateString();
     throw new AppError(
       `Your account is suspended until ${until}. You can't add or edit products right now.`,
+      403,
+    );
+  }
+  if (user?.sellerSuspension?.active) {
+    throw new AppError(
+      "Your seller dashboard is locked. You can't add or edit products right now.",
+      403,
+    );
+  }
+  if (user?.sellerDeletion?.active) {
+    throw new AppError(
+      "Your shop is scheduled for deletion. You can't add or edit products right now.",
       403,
     );
   }
@@ -324,6 +337,37 @@ export const computeAvailableBalance = async (userId: string) => {
   return { totalPaid, totalWithdrawn, availableBalance };
 };
 
+// A seller with unfinished business can't delete their shop (or their whole
+// account, since that ends their seller-ness too) without leaving orders
+// stranded or money unrecoverable — reuses the exact same primitives the
+// earnings/withdrawal screens are built on. Exported for authService's
+// account-deletion flow (both shop-only and full-account scopes).
+export const assertSellerCanDeleteShop = async (userId: string): Promise<void> => {
+  const activeOrders = await sellerRepository.countActiveOrders(userId);
+  if (activeOrders > 0) {
+    throw new AppError(
+      `You have ${activeOrders} order(s) still in progress. Complete or cancel them before deleting your shop.`,
+      400,
+    );
+  }
+
+  const pendingWithdrawal = await sellerRepository.findPendingWithdrawal(userId);
+  if (pendingWithdrawal) {
+    throw new AppError(
+      'You have a withdrawal request awaiting processing. Wait for it to be paid out before deleting your shop.',
+      400,
+    );
+  }
+
+  const { availableBalance } = await computeAvailableBalance(userId);
+  if (availableBalance > 0) {
+    throw new AppError(
+      `You have $${availableBalance.toFixed(2)} in unwithdrawn earnings. Withdraw it before deleting your shop.`,
+      400,
+    );
+  }
+};
+
 export const getSellerEarnings = async (userId: string, query: ListQuery) => {
   const { page = '1', limit = '20', status: earningFilter } = query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -394,16 +438,31 @@ const trendPct = (current: number, previous: number): number => {
   return Math.round(((current - previous) / previous) * 1000) / 10;
 };
 
-// The one seller endpoint left reachable while the dashboard gate
-// (assertSellerDashboardActive) blocks everything else — lets the app load
-// enough to render a "your dashboard is locked" screen instead of erroring.
+// Drives the seller-area status banner: dashboard suspension and/or a
+// pending shop deletion, both of which leave orders/withdrawals reachable
+// but lock product create/edit (see assertNotSuspended).
 export const getStatus = async (sellerId: string) => {
   const user = await sellerRepository.findUserSellerSuspension(sellerId);
   return {
     suspended: !!user?.sellerSuspension?.active,
     reason: user?.sellerSuspension?.reason ?? null,
     startedAt: user?.sellerSuspension?.startedAt ?? null,
+    deletionPending: !!user?.sellerDeletion?.active,
+    deletionReason: user?.sellerDeletion?.reason ?? null,
+    deletionPurgeAt: user?.sellerDeletion?.purgeAt ?? null,
   };
+};
+
+export const getShopDeletionEligibility = async (
+  sellerId: string,
+): Promise<{ canDelete: boolean; blockReason?: string }> => {
+  try {
+    await assertSellerCanDeleteShop(sellerId);
+    return { canDelete: true };
+  } catch (err) {
+    if (err instanceof AppError) return { canDelete: false, blockReason: err.message };
+    throw err;
+  }
 };
 
 export const getDashboard = async (sellerId: string) => {

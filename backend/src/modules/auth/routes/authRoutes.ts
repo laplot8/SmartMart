@@ -13,6 +13,7 @@ import {
   addressSchema,
   updateAddressSchema,
   sellerApplicationSchema,
+  deleteAccountSchema,
 } from '../validators/authValidators';
 import {
   register,
@@ -59,7 +60,7 @@ router.post(
   submitSellerApplication,
 );
 router.get('/seller-application', authenticate, getSellerApplicationStatus);
-router.delete('/account', authenticate, deleteAccount);
+router.delete('/account', authenticate, validate(deleteAccountSchema), deleteAccount);
 router.get('/profile', authenticate, getProfile);
 router.put('/profile', authenticate, validate(updateProfileSchema), updateProfile);
 router.post('/avatar', authenticate, upload.single('avatar'), uploadAvatar);

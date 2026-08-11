@@ -160,6 +160,23 @@ export const getStatus = async (
   }
 };
 
+export const getShopDeletionEligibility = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await sellerService.getShopDeletionEligibility(req.user.userId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getDashboard = async (
   req: AuthenticatedRequest,
   res: Response,
