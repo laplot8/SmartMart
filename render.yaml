@@ -4,7 +4,10 @@ services:
     runtime: node
     plan: free
     rootDir: backend
-    buildCommand: npm install && npm run build
+    # --include=dev: NODE_ENV=production (set below, for the running server)
+    # also applies during the build step, and npm skips devDependencies
+    # under that env — but @types/* packages the tsc build needs live there.
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /health
     autoDeploy: false # deploys are triggered only by .github/workflows/ci.yml, after lint/build/test pass
