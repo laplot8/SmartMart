@@ -1,4 +1,23 @@
 import 'dotenv/config';
+
+// The upload path calls the real Cloudinary API, which needs live account
+// credentials this test suite doesn't (and shouldn't) depend on — CI has no
+// CLOUDINARY_* secrets configured, so this stands in a fake upload result
+// shaped like Cloudinary's response, keeping the rest of the flow (auth,
+// product creation, DB persistence, response shape) exercised for real.
+jest.mock('../config/cloudinary', () => ({
+  __esModule: true,
+  default: {
+    uploader: {
+      upload: jest.fn().mockResolvedValue({
+        secure_url: 'https://res.cloudinary.com/demo/image/upload/test-upload.png',
+        public_id: 'smartmart/products/test-upload',
+      }),
+      destroy: jest.fn().mockResolvedValue({ result: 'ok' }),
+    },
+  },
+}));
+
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { app } from '../app';
