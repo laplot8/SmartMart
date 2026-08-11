@@ -56,7 +56,7 @@ SmartMart/
 | Validation | Zod 4 |
 | Auth | JWT (access 15m / refresh 7d), bcrypt, OTP (email) |
 | Uploads | Multer (memory, 5 MB, images only) → Cloudinary |
-| Email | Nodemailer → Brevo SMTP |
+| Email | Brevo transactional email API (HTTPS, not SMTP) |
 | Push | firebase-admin FCM |
 | Scheduling | node-cron (hourly) |
 | Security | helmet, cors, express-rate-limit |
@@ -233,7 +233,7 @@ index.js
 - `backend/docker-compose.yml` — `mongo:7` (volume `mongo_data`, healthcheck) + `api` (env from `.env`, depends on healthy mongo, `NODE_ENV=production`)
 
 ### 5.2 Environment (backend `.env.example`)
-`PORT`, `MONGODB_URI`, `NODE_ENV`, JWT secrets/expiry, OTP settings, `APP_URL`, `BCRYPT_SALT_ROUNDS`, Cloudinary (cloud name/key/secret), Brevo SMTP credentials + `MAIL_FROM`, Firebase service account (path or JSON).
+`PORT`, `MONGODB_URI`, `NODE_ENV`, JWT secrets/expiry, OTP settings, `APP_URL`, `BCRYPT_SALT_ROUNDS`, Cloudinary (cloud name/key/secret), `BREVO_API_KEY` + `MAIL_FROM`, Firebase service account (path or JSON).
 
 ### 5.3 Release readiness
 - `frontend/RELEASE_CHECKLIST.md` — detailed Android (keystore/Gradle/Play) + iOS (certificates/Xcode/TestFlight) steps
@@ -249,7 +249,7 @@ index.js
 | `tsc --noEmit` | ✅ 0 errors | ✅ 0 errors |
 | `npm test` | ✅ 37/37 (5 suites: auth, product, order, review, upload) | ⚠️ 33/34 (1 failure in `AuthContext.test.tsx`) |
 | ESLint | ❌ 77 errors — **all `prettier/prettier` formatting**, auto-fixable | ❌ 2 errors (unused import, exhaustive-deps) + 17 warnings (inline styles) |
-| Live services | MongoDB, Cloudinary, Brevo SMTP, Firebase FCM wired | — |
+| Live services | MongoDB, Cloudinary, Brevo API, Firebase FCM wired | — |
 
 ---
 

@@ -1,5 +1,4 @@
-import nodemailer from 'nodemailer';
-import { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM } from '../config/email';
+import { BREVO_API_KEY, MAIL_FROM } from '../config/email';
 
 export interface EmailOptions {
   to: string;
@@ -7,39 +6,40 @@ export interface EmailOptions {
   body: string;
 }
 
-let transporter: nodemailer.Transporter | null = null;
-
-const getTransporter = (): nodemailer.Transporter | null => {
-  if (!SMTP_PASS) {
-    return null;
+const parseSender = (mailFrom: string): { name: string; email: string } => {
+  const match = mailFrom.match(/^(.*?)\s*<(.+)>$/);
+  if (match) {
+    return { name: match[1].trim(), email: match[2].trim() };
   }
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      host: SMTP_HOST,
-      port: SMTP_PORT,
-      secure: SMTP_PORT === 465,
-      auth: {
-        user: SMTP_USER,
-        pass: SMTP_PASS,
-      },
-    });
-  }
-  return transporter;
+  return { name: 'SmartMart', email: mailFrom.trim() };
 };
 
 export const sendEmail = async (options: EmailOptions): Promise<void> => {
-  const transport = getTransporter();
-  if (!transport) {
+  if (!BREVO_API_KEY) {
     console.log(`[EMAIL] To: ${options.to}`);
     console.log(`[EMAIL] Subject: ${options.subject}`);
     console.log(`[EMAIL] Body: ${options.body}`);
-    console.log('[EMAIL] Note: SMTP not configured. Email is logged to console only.');
+    console.log('[EMAIL] Note: BREVO_API_KEY not configured. Email is logged to console only.');
     return;
   }
-  await transport.sendMail({
-    from: MAIL_FROM,
-    to: options.to,
-    subject: options.subject,
-    text: options.body,
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': BREVO_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: parseSender(MAIL_FROM),
+      to: [{ email: options.to }],
+      subject: options.subject,
+      textContent: options.body,
+    }),
   });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(`Brevo API error (${response.status}): ${errorBody}`);
+  }
 };

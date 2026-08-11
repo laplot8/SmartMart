@@ -113,7 +113,7 @@ cd backend && npm test
 
 - **Backend**: `npx tsc --noEmit` → 0 errors; `npm test` → 23/23 tests pass (3/3 suites)
 - **Frontend**: `npx tsc --noEmit` → 0 errors; `npm test` → 21/21 tests pass (App.test.tsx fails separately — pre-existing, imports legacy root `App.tsx`)
-- **Live services**: MongoDB (local), Cloudinary (upload/delete), Brevo SMTP (transactional email), Firebase (FCM init + Android package match)
+- **Live services**: MongoDB (local), Cloudinary (upload/delete), Brevo API (transactional email), Firebase (FCM init + Android package match)
 - **Docker**: `docker compose -f backend/docker-compose.yml up -d` starts MongoDB 7 + API service
 
 ## Tech Stack
