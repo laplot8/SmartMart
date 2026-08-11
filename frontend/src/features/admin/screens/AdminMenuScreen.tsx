@@ -34,6 +34,7 @@ const AdminMenuScreen = ({ navigation }: Props) => {
             { icon: 'people-outline', label: 'Manage Users', onPress: () => navigation.navigate('Users') },
             { icon: 'time-outline', label: 'Pending Deletions', onPress: () => navigation.navigate('PendingDeletions') },
             { icon: 'clipboard-outline', label: 'View Orders', onPress: () => navigation.navigate('AdminOrders') },
+            { icon: 'close-circle-outline', label: 'Cancelled Orders', onPress: () => navigation.navigate('CancelledOrders') },
             { icon: 'cash-back-outline', label: 'Refund Requests', onPress: () => navigation.navigate('RefundRequests') },
             { icon: 'cash-outline', label: 'Withdrawal Requests', onPress: () => navigation.navigate('AdminWithdrawals') },
             { icon: 'storefront-outline', label: 'Sellers', onPress: () => navigation.navigate('Sellers') },

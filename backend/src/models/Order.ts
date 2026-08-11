@@ -11,6 +11,8 @@ export type RefundCategory =
   | 'quality'
   | 'late_delivery'
   | 'other';
+export type CancelCategory =
+  'changed_mind' | 'found_better_price' | 'ordered_by_mistake' | 'shipping_too_slow' | 'other';
 
 export interface IOrderItem {
   productId: mongoose.Types.ObjectId;
@@ -38,6 +40,8 @@ export interface IOrder extends IBaseDocument {
   refundRequestCount?: number;
   refundCategory?: RefundCategory;
   refundReason?: string;
+  cancelCategory?: CancelCategory;
+  cancelReason?: string;
   shippingAddress: IShippingAddress;
   paymentMethod: string;
   paymentStatus: 'pending' | 'paid' | 'refunded' | 'failed';
@@ -145,6 +149,17 @@ const OrderSchema = new Schema<IOrder, IOrderModel>(
       ],
     },
     refundReason: { type: String },
+    cancelCategory: {
+      type: String,
+      enum: [
+        'changed_mind',
+        'found_better_price',
+        'ordered_by_mistake',
+        'shipping_too_slow',
+        'other',
+      ],
+    },
+    cancelReason: { type: String },
     shippingAddress: { type: shippingAddressSchema, required: true },
     paymentMethod: { type: String, required: true },
     paymentStatus: {

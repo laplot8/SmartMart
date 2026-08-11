@@ -34,6 +34,7 @@ import {
   updateAdminProduct,
   deleteAdminProduct,
   getAdminOrders,
+  getCancelledOrders,
   getCategories,
   createCategory,
   updateCategory,
@@ -103,6 +104,7 @@ router.delete('/products/:id', deleteAdminProduct);
 // belongs to the seller who's actually packing/shipping it; admin's only
 // order-level actions are the separate refund-approval flow below.
 router.get('/orders', getAdminOrders);
+router.get('/orders/cancelled', getCancelledOrders);
 
 router.get('/categories', getCategories);
 router.post('/categories', upload.single('image'), validate(createCategorySchema), createCategory);

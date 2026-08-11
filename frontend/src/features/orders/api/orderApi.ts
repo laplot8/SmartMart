@@ -9,6 +9,13 @@ export type RefundCategory =
   | 'late_delivery'
   | 'other';
 
+export type CancelCategory =
+  | 'changed_mind'
+  | 'found_better_price'
+  | 'ordered_by_mistake'
+  | 'shipping_too_slow'
+  | 'other';
+
 export interface ApiOrderItem {
   productId: string;
   name: string;
@@ -159,8 +166,12 @@ export const orderApi = {
     return response.data;
   },
 
-  cancel: async (id: string): Promise<{ success: boolean; data: { order: ApiOrder } }> => {
-    const response = await api.patch(`/orders/${id}/cancel`);
+  cancel: async (
+    id: string,
+    category: CancelCategory,
+    reason: string,
+  ): Promise<{ success: boolean; data: { order: ApiOrder } }> => {
+    const response = await api.patch(`/orders/${id}/cancel`, { category, reason });
     return response.data;
   },
 

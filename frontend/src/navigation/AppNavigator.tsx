@@ -35,6 +35,7 @@ import WishlistScreen from '../features/wishlist/screens/WishlistScreen';
 import OrderTrackingScreen from '../features/orders/screens/OrderTrackingScreen';
 import OrderDetailsScreen from '../features/orders/screens/OrderDetailsScreen';
 import RefundRequestScreen from '../features/orders/screens/RefundRequestScreen';
+import CancelOrderScreen from '../features/orders/screens/CancelOrderScreen';
 import ReviewsScreen from '../features/reviews/screens/ReviewsScreen';
 import MyReviewsScreen from '../features/reviews/screens/MyReviewsScreen';
 import ReportProductScreen from '../features/reports/screens/ReportProductScreen';
@@ -78,6 +79,7 @@ export type RootStackParamList = {
   OrderTracking: { orderId: string };
   OrderDetails: { orderId: string };
   RefundRequest: { orderId: string };
+  CancelOrder: { orderId: string };
   Reviews: { productId: string; productName: string };
   MyReviews: undefined;
   ReportProduct: { productId: string; productName: string };
@@ -167,6 +169,7 @@ const AppNavigator = () => {
           <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} />
           <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
           <Stack.Screen name="RefundRequest" component={RefundRequestScreen} />
+          <Stack.Screen name="CancelOrder" component={CancelOrderScreen} />
           <Stack.Screen name="Reviews" component={ReviewsScreen} />
           <Stack.Screen name="MyReviews" component={MyReviewsScreen} />
           <Stack.Screen name="ReportProduct" component={ReportProductScreen} />

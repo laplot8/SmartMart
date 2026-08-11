@@ -9,6 +9,7 @@ import AdminProductsScreen from '../features/admin/screens/AdminProductsScreen';
 import AdminOrdersScreen from '../features/admin/screens/AdminOrdersScreen';
 import CategoriesScreen from '../features/admin/screens/CategoriesScreen';
 import RefundRequestsScreen from '../features/admin/screens/RefundRequestsScreen';
+import CancelledOrdersScreen from '../features/admin/screens/CancelledOrdersScreen';
 import AdminWithdrawalsScreen from '../features/admin/screens/AdminWithdrawalsScreen';
 import CouponsScreen from '../features/admin/screens/CouponsScreen';
 import AdminAnalyticsScreen from '../features/admin/screens/AdminAnalyticsScreen';
@@ -35,6 +36,7 @@ export type AdminStackParamList = {
   AdminOrders: undefined;
   Categories: undefined;
   RefundRequests: undefined;
+  CancelledOrders: undefined;
   AdminWithdrawals: undefined;
   Coupons: undefined;
   AdminAnalytics: undefined;
@@ -67,6 +69,7 @@ const AdminNavigator = () => {
       <Stack.Screen name="AdminOrders" component={AdminOrdersScreen} options={{ title: 'Orders' }} />
       <Stack.Screen name="Categories" component={CategoriesScreen} options={{ title: 'Categories' }} />
       <Stack.Screen name="RefundRequests" component={RefundRequestsScreen} options={{ title: 'Refund Requests' }} />
+      <Stack.Screen name="CancelledOrders" component={CancelledOrdersScreen} options={{ title: 'Cancelled Orders' }} />
       <Stack.Screen name="AdminWithdrawals" component={AdminWithdrawalsScreen} options={{ title: 'Withdrawal Requests' }} />
       <Stack.Screen name="Coupons" component={CouponsScreen} options={{ title: 'Coupons' }} />
       <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} options={{ title: 'Analytics' }} />

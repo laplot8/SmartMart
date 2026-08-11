@@ -133,6 +133,63 @@ describe('POST /orders', () => {
   });
 });
 
+describe('PATCH /orders/:id/cancel', () => {
+  it('cancels an order with a reason and restores stock', async () => {
+    const token = await registerAndGetToken(`cancel-${Date.now()}@example.com`);
+    const product = await createProduct({ stock: 10 });
+
+    const createRes = await request(app)
+      .post('/orders')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        items: [{ productId: product._id.toString(), quantity: 2 }],
+        shippingAddress,
+        paymentMethod: 'card',
+      });
+    const orderId = createRes.body.data.order._id;
+
+    const cancelRes = await request(app)
+      .patch(`/orders/${orderId}/cancel`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ category: 'changed_mind', reason: 'No longer need it' });
+
+    expect(cancelRes.status).toBe(200);
+    expect(cancelRes.body.data.order.status).toBe('cancelled');
+    expect(cancelRes.body.data.order.cancelCategory).toBe('changed_mind');
+    expect(cancelRes.body.data.order.cancelReason).toBe('No longer need it');
+
+    const restockedProduct = await Product.findById(product._id);
+    expect(restockedProduct!.stock).toBe(10);
+  });
+
+  it('rejects cancellation with no reason', async () => {
+    const token = await registerAndGetToken(`cancel-noreason-${Date.now()}@example.com`);
+    const product = await createProduct({ stock: 10 });
+
+    const createRes = await request(app)
+      .post('/orders')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        items: [{ productId: product._id.toString(), quantity: 1 }],
+        shippingAddress,
+        paymentMethod: 'card',
+      });
+    const orderId = createRes.body.data.order._id;
+
+    const cancelRes = await request(app)
+      .patch(`/orders/${orderId}/cancel`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    expect(cancelRes.status).toBe(400);
+
+    const order = await request(app)
+      .get(`/orders/${orderId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(order.body.data.order.status).toBe('placed');
+  });
+});
+
 describe('GET /orders', () => {
   it('returns user orders', async () => {
     const token = await registerAndGetToken(`listbuyer-${Date.now()}@example.com`);

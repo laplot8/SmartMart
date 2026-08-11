@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { AppError } from '../../../errors';
 import { escapeRegex } from '../../../utils/escape';
-import { restoreStockForOrder } from '../../../utils/orderStatus';
+import { reverseSaleForOrder } from '../../../utils/orderStatus';
 import {
   notifyRefundStatusChange,
   notifyWithdrawalStatusChange,
@@ -30,6 +30,7 @@ import { ICategory } from '../../../models/Category';
 import { ICoupon, CouponDiscountType, CouponStatus } from '../../../models/Coupon';
 import { IProduct } from '../../../models/Product';
 import { refundCategoryLabel } from '../../../utils/refundCategory';
+import { cancelCategoryLabel } from '../../../utils/cancelCategory';
 import { generateUniqueCouponCode } from '../../../utils/couponService';
 
 interface PaginationQuery {
@@ -781,6 +782,43 @@ export const getRefundRequests = async (query: AdminListQuery) => {
   };
 };
 
+export const getCancelledOrders = async (query: AdminListQuery) => {
+  const { page = '1', limit = '20' } = query;
+  const { pageNum, limitNum, skip } = paginate({ page, limit });
+
+  const filter: Record<string, unknown> = { status: 'cancelled' };
+
+  const [orders, total] = await Promise.all([
+    adminRepository.findOrders(filter, skip, limitNum),
+    adminRepository.countOrders(filter),
+  ]);
+
+  const mapped = orders.map((o) => {
+    const customer = o.userId as unknown as
+      Pick<IUser, 'firstName' | 'lastName' | 'email'> | undefined;
+    const seller = o.sellerId as unknown as Pick<IUser, 'firstName' | 'lastName'> | undefined;
+    return {
+      _id: o._id,
+      orderId: o.orderNumber || o._id,
+      customerName: customer ? `${customer.firstName} ${customer.lastName}` : 'Unknown',
+      customerEmail: customer?.email || '',
+      sellerName: seller ? `${seller.firstName} ${seller.lastName}` : 'Unknown',
+      items: o.items.map((i) => ({ name: i.name, quantity: i.quantity, total: i.total })),
+      amount: o.total,
+      category: o.cancelCategory ?? null,
+      categoryLabel: cancelCategoryLabel(o.cancelCategory),
+      reason: o.cancelReason || 'No details provided',
+      placedAt: o.createdAt,
+      cancelledAt: o.updatedAt,
+    };
+  });
+
+  return {
+    orders: mapped,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  };
+};
+
 export const updateRefundRequest = async (id: string, body: { action?: string }) => {
   const { action } = body;
   if (!action || !['approve', 'reject'].includes(action))
@@ -793,7 +831,7 @@ export const updateRefundRequest = async (id: string, body: { action?: string })
   order.refundStatus = action === 'approve' ? 'approved' : 'rejected';
   if (action === 'approve') {
     order.paymentStatus = 'refunded';
-    await restoreStockForOrder(order);
+    await reverseSaleForOrder(order);
   }
   order.notes = `${order.notes ? order.notes + '\n' : ''}Admin ${action === 'approve' ? 'approved' : 'rejected'} refund on ${new Date().toISOString()}`;
   await adminRepository.saveOrder(order);

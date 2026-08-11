@@ -227,6 +227,16 @@ const MyOrdersScreen = ({ navigation, route }: NativeStackScreenProps<
   }, [orders, filter]);
 
   const handleCancelOrder = async (order: Order) => {
+    // Real backend-tracked orders collect a reason on a dedicated screen
+    // (so the seller notification has something meaningful to say) —
+    // local/guest mock orders keep the old inline-confirm flow below since
+    // there's no seller to notify for those.
+    if (isAuthenticated && currentUserId && currentUserId !== 'guest') {
+      setSelectedOrder(null);
+      navigation.navigate('CancelOrder', { orderId: order.id });
+      return;
+    }
+
     showAlert({
       title: 'Cancel Order',
       message: 'Cancel this order? The items will be returned to stock.',
@@ -239,15 +249,6 @@ const MyOrdersScreen = ({ navigation, route }: NativeStackScreenProps<
           onPress: async () => {
             setCancelLoading(true);
             try {
-              if (isAuthenticated && currentUserId && currentUserId !== 'guest') {
-                await orderApi.cancel(order.id);
-                await loadOrders();
-                const refreshed = orders.find(o => o.id === order.id);
-                setSelectedOrder(refreshed ? { ...refreshed, status: 'Cancelled' } : null);
-                showToast.success('Order cancelled. Stock has been updated.');
-                return;
-              }
-
               const userId = currentUserId || 'guest';
               const now = new Date();
               const cancelDate = now.toLocaleDateString('en-US', {

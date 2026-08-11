@@ -417,6 +417,19 @@ export const getRefundRequests = async (
   }
 };
 
+export const getCancelledOrders = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getCancelledOrders(req.query);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateRefundRequest = async (
   req: AuthenticatedRequest,
   res: Response,

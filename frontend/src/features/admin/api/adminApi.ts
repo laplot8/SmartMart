@@ -165,6 +165,21 @@ export interface AdminRefundData {
   createdAt: string;
 }
 
+export interface AdminCancelledOrderData {
+  _id: string;
+  orderId: string;
+  customerName: string;
+  customerEmail: string;
+  sellerName: string;
+  items: { name: string; quantity: number; total: number }[];
+  amount: number;
+  category: string | null;
+  categoryLabel: string;
+  reason: string;
+  placedAt: string;
+  cancelledAt: string;
+}
+
 export interface AdminWithdrawalData {
   _id: string;
   sellerName: string;
@@ -401,6 +416,10 @@ export const adminApi = {
   },
   updateRefundRequest: async (id: string, action: 'approve' | 'reject') => {
     const response = await api.put(`/admin/refund-requests/${id}`, { action });
+    return response.data;
+  },
+  getCancelledOrders: async (params?: { page?: number; limit?: number }) => {
+    const response = await api.get('/admin/orders/cancelled', { params });
     return response.data;
   },
   getDashboard: async (): Promise<{ success: boolean; data: AdminDashboardData }> => {

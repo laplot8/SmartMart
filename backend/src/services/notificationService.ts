@@ -5,6 +5,7 @@ import { IReview } from '../models/Review';
 import { IReport, ReportCategory } from '../models/Report';
 import { IProduct } from '../models/Product';
 import { IUser, User } from '../models/User';
+import { cancelCategoryLabel } from '../utils/cancelCategory';
 import { sendPushNotification, initializeFirebase } from './fcm';
 import {
   createNotification as createNotificationDoc,
@@ -130,6 +131,36 @@ export const notifyOrderCancelled = async (order: IOrder): Promise<void> => {
       data,
     }),
     sendPushToUser(order.userId.toString(), title, body, data),
+  ]);
+};
+
+const dateTimeLabel = (date: Date | string): string =>
+  new Date(date).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+export const notifySellerOrderCancelled = async (order: IOrder): Promise<void> => {
+  const title = 'Order Cancelled by Customer';
+  const body =
+    `Order #${order.orderNumber}, placed on ${dateTimeLabel(order.createdAt)}, ` +
+    `was cancelled by the customer on ${dateTimeLabel(new Date())}. ` +
+    `Reason: ${cancelCategoryLabel(order.cancelCategory)}.`;
+  const data = { orderId: order._id.toString(), type: 'order_cancelled_seller' };
+
+  await Promise.all([
+    createNotification({
+      title,
+      body,
+      type: 'seller',
+      target: 'seller',
+      targetId: order.sellerId.toString(),
+      data,
+    }),
+    sendPushToUser(order.sellerId.toString(), title, body, data),
   ]);
 };
 

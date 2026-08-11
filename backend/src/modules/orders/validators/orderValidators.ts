@@ -40,3 +40,14 @@ export const requestRefundSchema = z.object({
   ]),
   reason: z.string().min(1).max(1000),
 });
+
+export const cancelOrderSchema = z.object({
+  category: z.enum([
+    'changed_mind',
+    'found_better_price',
+    'ordered_by_mistake',
+    'shipping_too_slow',
+    'other',
+  ]),
+  reason: z.string().min(1).max(1000),
+});

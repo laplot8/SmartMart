@@ -84,7 +84,12 @@ export const cancelOrder = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    const result = await orderService.cancelOrder(req.user.userId, req.params.id);
+    const result = await orderService.cancelOrder(
+      req.user.userId,
+      req.params.id,
+      req.body.category,
+      req.body.reason,
+    );
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

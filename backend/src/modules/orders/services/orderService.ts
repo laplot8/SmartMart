@@ -13,11 +13,12 @@ import {
   notifyAdminRefundRequest,
   notifyRefundRequested,
   notifyOrderCancelled,
+  notifySellerOrderCancelled,
   notifyOrderReceived,
 } from '../../../services/notificationService';
 import { Types } from 'mongoose';
 import type { ShippingAddressDto } from '../dto/orderDto';
-import type { IOrder, RefundCategory } from '../../../models/Order';
+import type { IOrder, RefundCategory, CancelCategory } from '../../../models/Order';
 import { refundCategoryLabel } from '../../../utils/refundCategory';
 import { validateCoupon, redeemCoupon, computeDiscount } from '../../../utils/couponService';
 
@@ -190,7 +191,12 @@ export const updateOrderStatus = async (orderId: string, newStatus: string): Pro
   }
 };
 
-export const cancelOrder = async (userId: string, orderId: string) => {
+export const cancelOrder = async (
+  userId: string,
+  orderId: string,
+  category: CancelCategory,
+  reason: string,
+) => {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new AppError('Order not found', 404);
   if (order.userId.toString() !== userId) throw new AppError('Unauthorized', 403);
@@ -199,11 +205,14 @@ export const cancelOrder = async (userId: string, orderId: string) => {
   }
 
   order.status = 'cancelled';
+  order.cancelCategory = category;
+  order.cancelReason = reason;
   order.notes = `${order.notes ? order.notes + '\n' : ''}Cancelled by customer on ${new Date().toISOString()}`;
   await orderRepository.saveOrder(order);
   await restoreStockForOrder(order);
 
   notifyOrderCancelled(order);
+  notifySellerOrderCancelled(order);
 
   return { order };
 };
