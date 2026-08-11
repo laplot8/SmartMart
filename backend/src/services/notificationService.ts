@@ -9,6 +9,7 @@ import { sendPushNotification, initializeFirebase } from './fcm';
 import {
   createNotification as createNotificationDoc,
   findUserFcmTokens,
+  removeFcmToken,
 } from '../modules/notifications/repositories/notificationRepository';
 
 initializeFirebase();
@@ -47,8 +48,14 @@ const sendPushToUser = async (
 ): Promise<void> => {
   try {
     const user = await findUserFcmTokens(userId);
-    if (!user || !user.fcmTokens?.length) return;
-    await sendPushNotification(user.fcmTokens, title, body, data);
+    if (!user || !user.fcmTokens?.length) {
+      console.log(`NotificationService: User ${userId} has no registered device — skipping push`);
+      return;
+    }
+    const { invalidTokens } = await sendPushNotification(user.fcmTokens, title, body, data);
+    if (invalidTokens.length) {
+      await Promise.all(invalidTokens.map((token) => removeFcmToken(userId, token)));
+    }
   } catch (err) {
     console.error('NotificationService: Failed to send push to user', err);
   }

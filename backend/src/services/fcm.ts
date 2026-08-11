@@ -71,22 +71,43 @@ export const initializeFirebase = (): void => {
   }
 };
 
+// sendEachForMulticast hard-caps at 500 tokens per call and throws above
+// that, which a broadcast to a large user base would eventually hit.
+const FCM_BATCH_SIZE = 500;
+
+const INVALID_TOKEN_ERROR_CODES = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+  'messaging/invalid-argument',
+]);
+
+/**
+ * Sends to every token, returning the ones FCM reported as permanently dead
+ * (app uninstalled, token rotated, etc.) so the caller can prune them from
+ * the user's fcmTokens — otherwise the same dead token fails silently on
+ * every future notification forever.
+ */
 export const sendPushNotification = async (
   tokens: string[],
   title: string,
   body: string,
   data?: Record<string, string>,
-): Promise<void> => {
+): Promise<{ invalidTokens: string[] }> => {
   if (!firebaseApp) {
     console.warn('FCM: Not initialized. Skipping push notification.');
-    return;
+    return { invalidTokens: [] };
   }
 
-  if (!tokens.length) return;
+  if (!tokens.length) return { invalidTokens: [] };
 
-  try {
+  const invalidTokens: string[] = [];
+  let successCount = 0;
+  let failureCount = 0;
+
+  for (let i = 0; i < tokens.length; i += FCM_BATCH_SIZE) {
+    const batch = tokens.slice(i, i + FCM_BATCH_SIZE);
     const message: MulticastMessage = {
-      tokens,
+      tokens: batch,
       notification: { title, body },
       data: data || {},
       android: {
@@ -104,11 +125,22 @@ export const sendPushNotification = async (
       },
     };
 
-    const response = await getMessaging(firebaseApp).sendEachForMulticast(message);
-    console.log(
-      `FCM: Sent to ${tokens.length} devices. Success: ${response.successCount}, Failure: ${response.failureCount}`,
-    );
-  } catch (err) {
-    console.error('FCM: Failed to send push notification', err);
+    try {
+      const response = await getMessaging(firebaseApp).sendEachForMulticast(message);
+      successCount += response.successCount;
+      failureCount += response.failureCount;
+      response.responses.forEach((r, idx) => {
+        if (!r.success && r.error && INVALID_TOKEN_ERROR_CODES.has(r.error.code)) {
+          invalidTokens.push(batch[idx]);
+        }
+      });
+    } catch (err) {
+      console.error('FCM: Failed to send push notification batch', err);
+    }
   }
+
+  console.log(
+    `FCM: Sent to ${tokens.length} devices. Success: ${successCount}, Failure: ${failureCount}`,
+  );
+  return { invalidTokens };
 };
