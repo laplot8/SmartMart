@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required at runtime (Android 13+) for push notifications to display. -->
@@ -6,10 +7,15 @@
     <!-- Gallery / media access for saving receipt images (Android 13+). -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
-    <!-- Legacy external storage write (Android 9 and below). -->
+    <!-- Legacy external storage write (Android 10 and below) — maxSdkVersion=29 to
+         match react-native-image-crop-picker's own manifest declaration (it needs
+         write access through Android 10, before scoped storage tightened further);
+         tools:replace resolves the manifest-merge conflict that otherwise occurs
+         since our two declarations previously disagreed (28 vs 29). -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+        android:maxSdkVersion="29"
+        tools:replace="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <application
       android:name=".MainApplication"

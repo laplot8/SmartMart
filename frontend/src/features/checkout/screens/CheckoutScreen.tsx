@@ -29,6 +29,8 @@ import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import { addressApi, ApiAddress } from '../../addresses/api/addressApi';
 import { orderApi, CouponPreview } from '../../orders/api/orderApi';
+import { productApi, mapProduct, MappedProduct } from '../../products/api/productApi';
+import ProductCard from '../../../components/cards/ProductCard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '../../../utils/logger';
 import {
@@ -150,6 +152,41 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
       subtotal: item.product.priceNum * item.quantity,
     }));
   }, [params, cartItemsFromContext]);
+
+  // "Suggested Products" — ranked by category overlap with what's already in
+  // the cart (plus the user's own interests, blended server-side), excluding
+  // anything already being bought and anything out-of-stock. Fetched once
+  // per distinct cart contents, not on every render.
+  const [suggestedProducts, setSuggestedProducts] = useState<MappedProduct[]>([]);
+  const cartCategoriesKey = useMemo(
+    () => [...new Set(checkoutItems.map(i => i.product.category).filter(Boolean))].join(','),
+    [checkoutItems],
+  );
+  const cartProductIdsKey = useMemo(
+    () => checkoutItems.map(i => i.product.id).filter(Boolean).join(','),
+    [checkoutItems],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!cartCategoriesKey && !cartProductIdsKey) {
+      setSuggestedProducts([]);
+      return;
+    }
+    productApi
+      .suggested({
+        categories: cartCategoriesKey ? cartCategoriesKey.split(',') : [],
+        excludeIds: cartProductIdsKey ? cartProductIdsKey.split(',') : [],
+        limit: 8,
+      })
+      .then(res => {
+        if (!cancelled) setSuggestedProducts(res.data.products.map(mapProduct));
+      })
+      .catch(e => logger.error('CheckoutScreen: suggested products fetch error', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [cartCategoriesKey, cartProductIdsKey]);
 
   const totalQuantity = checkoutItems.reduce(
     (sum, item) => sum + item.quantity,
@@ -397,11 +434,13 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
         time={placedOrder.time}
         customerName={placedOrder.customerName}
         paymentMethod={paymentMethod}
+        orderType={params?.mode === 'buynow' ? 'Buy Now' : 'Checkout'}
         items={checkoutItems.map(item => ({
           name: item.product.name,
           quantity: item.quantity,
           price: item.product.priceNum,
           lineTotal: item.subtotal,
+          color: (item.product as any).selectedColor,
         }))}
         subtotal={totalBill}
         discounts={appliedCoupon ? [{ label: `Coupon ${appliedCoupon.code}`, amount: discount }] : []}
@@ -637,6 +676,26 @@ const CheckoutScreen = ({ navigation, route }: Props) => {
             </TouchableOpacity>
           );
         })}
+
+        {suggestedProducts.length > 0 && (
+          <>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              You Might Also Like
+            </Text>
+            <FlatList
+              data={suggestedProducts}
+              keyExtractor={item => item.id}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.suggestedRow}
+              renderItem={({ item }) => (
+                <View style={styles.suggestedCard}>
+                  <ProductCard product={item as any} compact />
+                </View>
+              )}
+            />
+          </>
+        )}
       </ModalScrollView>
 
       <View style={styles.footer}>
@@ -839,6 +898,13 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: FONT_WEIGHT.bold,
       marginTop: SPACING.md,
       marginBottom: SPACING.sm,
+    },
+    suggestedRow: {
+      gap: SPACING.sm,
+      paddingBottom: SPACING.md,
+    },
+    suggestedCard: {
+      width: 150,
     },
     orderList: {
       paddingBottom: SPACING.lg,

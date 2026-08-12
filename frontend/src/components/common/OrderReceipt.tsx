@@ -16,6 +16,7 @@ export interface OrderReceiptItem {
   quantity: number;
   price: number;
   lineTotal: number;
+  color?: string;
 }
 
 export interface OrderReceiptDiscount {
@@ -39,6 +40,8 @@ export interface OrderReceiptProps {
   time: string;
   customerName?: string;
   paymentMethod?: string;
+  /** "Checkout" or "Buy Now" — only known at the moment an order is freshly placed. */
+  orderType?: string;
   items: OrderReceiptItem[];
   subtotal: number;
   discounts?: OrderReceiptDiscount[];
@@ -58,6 +61,7 @@ const OrderReceipt = ({
   time,
   customerName,
   paymentMethod,
+  orderType,
   items,
   subtotal,
   discounts = [],
@@ -110,6 +114,12 @@ const OrderReceipt = ({
           <Text style={styles.metaLabel}>Payment Method</Text>
           <Text style={styles.metaValue}>{getPaymentMethodLabel(paymentMethod)}</Text>
         </View>
+        {orderType ? (
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Order Type</Text>
+            <Text style={styles.metaValue}>{orderType}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.rule} />
@@ -123,7 +133,9 @@ const OrderReceipt = ({
 
       {items.map((item, idx) => (
         <View key={idx} style={styles.tableRow}>
-          <Text style={[styles.td, styles.colName]}>{item.name}</Text>
+          <Text style={[styles.td, styles.colName]}>
+            {item.color ? `${item.name} (${item.color})` : item.name}
+          </Text>
           <Text style={[styles.td, styles.colQty]}>{item.quantity}</Text>
           <Text style={[styles.td, styles.colPrice]}>{formatPrice(item.price)}</Text>
           <Text style={[styles.td, styles.colTotal]}>

@@ -22,6 +22,15 @@ export const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email format'),
 });
 
+export const sendOtpSchema = z.object({
+  email: z.string().email('Invalid email format'),
+});
+
+export const verifyEmailSchema = z.object({
+  email: z.string().email('Invalid email format'),
+  otp: z.string().min(4).max(8),
+});
+
 export const verifyResetOtpSchema = z.object({
   email: z.string().email('Invalid email format'),
   otp: z.string().min(4).max(8),
@@ -30,6 +39,14 @@ export const verifyResetOtpSchema = z.object({
 export const resetPasswordSchema = z.object({
   email: z.string().email('Invalid email format'),
   otp: z.string().min(4).max(8),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128),
+});
+
+// Legacy link-based reset flow (POST /auth/reset-password) — distinct from
+// the OTP-based resetPasswordSchema above, which despite the name shares
+// nothing with this one except "resets a password."
+export const resetPasswordTokenSchema = z.object({
+  token: z.string().min(10, 'Invalid reset token'),
   newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 

@@ -4,6 +4,13 @@ import { Platform, NativeModules } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { showToast } from '../../utils/toast';
 import { DEV_LAN_HOST } from './devLanHost.generated';
+import {
+  setAuthTokensSecure,
+  setAccessTokenSecure,
+  getAccessTokenSecure,
+  getRefreshTokenSecure,
+  clearAuthTokensSecure,
+} from './secureTokenStorage';
 
 const isAndroidEmulator = (): boolean => {
   if (Platform.OS !== 'android') return false;
@@ -239,7 +246,7 @@ const invalidateResolvedDevHost = (): void => {
 };
 
 export interface ForceLogoutPayload {
-  code: 'ACCOUNT_SUSPENDED' | 'ACCOUNT_DELETED';
+  code: 'ACCOUNT_SUSPENDED' | 'ACCOUNT_DELETED' | 'SESSION_EXPIRED';
   message: string;
 }
 
@@ -310,7 +317,7 @@ class ApiService {
         // network is back instead of firing a request that is doomed to fail.
         await waitForConnectivity();
         config.baseURL = await getApiBaseUrl();
-        const accessToken = await AsyncStorage.getItem('@access_token');
+        const accessToken = await getAccessTokenSecure();
         if (accessToken && config.headers) {
           config.headers.Authorization = `Bearer ${accessToken}`;
         }
@@ -430,6 +437,15 @@ class ApiService {
             this.isRefreshing = false;
             this.refreshTokenPromise = null;
             await this.clearAuthData();
+            // Clears the in-memory React auth state (not just on-device
+            // storage) and redirects to Login immediately — without this,
+            // AuthContext.user stayed populated with stale data until
+            // something else happened to reset it, even though the tokens
+            // backing it were already gone.
+            forceLogoutHandler?.({
+              code: 'SESSION_EXPIRED',
+              message: 'Your session has expired. Please log in again.',
+            });
             showToast.error('Session expired. Please log in again.');
             return Promise.reject(err);
           }
@@ -441,14 +457,14 @@ class ApiService {
   }
 
   private async refreshAccessToken(): Promise<string> {
-    const refreshToken = await AsyncStorage.getItem('@refresh_token');
+    const refreshToken = await getRefreshTokenSecure();
     if (!refreshToken) {
       throw new Error('No refresh token');
     }
 
     const response = await this.client.post('/auth/refresh', { refreshToken });
     const { accessToken } = response.data.data;
-    await AsyncStorage.setItem('@access_token', accessToken);
+    await setAccessTokenSecure(accessToken);
     return accessToken;
   }
 
@@ -468,7 +484,7 @@ class ApiService {
   }
 
   private async clearAuthData(): Promise<void> {
-    await AsyncStorage.multiRemove(['@access_token', '@refresh_token', '@user_data']);
+    await Promise.all([clearAuthTokensSecure(), AsyncStorage.removeItem('@user_data')]);
   }
 
   getClient(): AxiosInstance {
@@ -479,22 +495,19 @@ class ApiService {
 export const api = new ApiService().getClient();
 
 export const setAuthTokens = async (accessToken: string, refreshToken: string): Promise<void> => {
-  await AsyncStorage.multiSet([
-    ['@access_token', accessToken],
-    ['@refresh_token', refreshToken],
-  ]);
+  await setAuthTokensSecure(accessToken, refreshToken);
 };
 
 export const clearAuthTokens = async (): Promise<void> => {
-  await AsyncStorage.multiRemove(['@access_token', '@refresh_token', '@user_data']);
+  await Promise.all([clearAuthTokensSecure(), AsyncStorage.removeItem('@user_data')]);
 };
 
 export const getStoredAccessToken = async (): Promise<string | null> => {
-  return AsyncStorage.getItem('@access_token');
+  return getAccessTokenSecure();
 };
 
 export const getStoredRefreshToken = async (): Promise<string | null> => {
-  return AsyncStorage.getItem('@refresh_token');
+  return getRefreshTokenSecure();
 };
 
 export const setUserData = async (user: any): Promise<void> => {

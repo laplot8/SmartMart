@@ -50,6 +50,59 @@ const getStatusColor = (status: string) => {
   }
 };
 
+// Honor score bands: 85+ good standing, 60-84 fair (worth keeping an eye
+// on), below 60 flagged — mirrors the thresholds admin sees on the same
+// score in Manage Users, so a seller and an admin looking at the same
+// number always read the same "temperature" from it.
+const honorScoreBand = (score: number): { label: string; color: string } => {
+  if (score >= 85) return { label: 'Good standing', color: '#16A34A' };
+  if (score >= 60) return { label: 'Fair standing', color: '#D68910' };
+  return { label: 'Needs attention', color: '#EF4444' };
+};
+
+const HonorScoreBanner: React.FC<{ score: number; colors: ThemeColors }> = ({ score, colors }) => {
+  const band = honorScoreBand(score);
+  return (
+    <View style={[bannerStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={[bannerStyles.iconBox, { backgroundColor: band.color + '1A' }]}>
+        <Ionicons name="shield-checkmark-outline" size={22} color={band.color} />
+      </View>
+      <View style={bannerStyles.info}>
+        <Text style={[bannerStyles.title, { color: colors.textSecondary }]}>Honor Score</Text>
+        <Text style={[bannerStyles.value, { color: colors.text }]}>{score}/100</Text>
+      </View>
+      <View style={[bannerStyles.badge, { backgroundColor: band.color + '1A' }]}>
+        <Text style={[bannerStyles.badgeText, { color: band.color }]}>{band.label}</Text>
+      </View>
+    </View>
+  );
+};
+
+const bannerStyles = StyleSheet.create({
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    gap: SPACING.md,
+    ...shadow(1),
+  },
+  iconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  info: { flex: 1 },
+  title: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.medium },
+  value: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.xxs },
+  badge: { paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xxs, borderRadius: RADIUS.pill },
+  badgeText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold },
+});
+
 const SellerDashboardScreen = ({ navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -98,7 +151,11 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
   const customersTrend = formatTrend(data.customersTrend);
   const productsTrend = formatTrend(data.productsTrend);
 
-  const statCards = [
+  // Each card deep-links into the matching section of SellerAnalytics.
+  const statCards: Array<{
+    title: string; value: string; subtitle: string; icon: string; iconBgColor: string;
+    trend: 'up' | 'down' | 'neutral'; trendValue: string; scrollTo: string;
+  }> = [
     {
       title: 'Revenue',
       value: formatPrice(data.totalRevenue),
@@ -106,6 +163,7 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
       icon: 'cash-outline',
       iconBgColor: '#E8F5E9',
       ...revenueTrend,
+      scrollTo: 'revenue',
     },
     {
       title: 'Orders',
@@ -114,6 +172,7 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
       icon: 'cart-outline',
       iconBgColor: '#E3F2FD',
       ...ordersTrend,
+      scrollTo: 'orders',
     },
     {
       title: 'Products',
@@ -122,6 +181,7 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
       icon: 'cube-outline',
       iconBgColor: '#F3E5F5',
       ...productsTrend,
+      scrollTo: 'products',
     },
     {
       title: 'Customers',
@@ -130,6 +190,7 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
       icon: 'people-outline',
       iconBgColor: '#FFF3E0',
       ...customersTrend,
+      scrollTo: 'customers',
     },
   ];
 
@@ -143,6 +204,8 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
           <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
+        <HonorScoreBanner score={data.honorScore} colors={colors} />
+
         <View style={styles.statGrid}>
           {statCards.map((item, i) => (
             <View key={i} style={styles.statCardWrapper}>
@@ -154,6 +217,7 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
                 iconBgColor={item.iconBgColor}
                 trend={item.trend}
                 trendValue={item.trendValue}
+                onPress={() => navigation.navigate('SellerAnalytics', { scrollTo: item.scrollTo })}
               />
             </View>
           ))}

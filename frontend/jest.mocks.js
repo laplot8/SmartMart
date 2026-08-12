@@ -46,6 +46,17 @@ jest.mock('react-native-image-picker', () => ({
   launchImageLibrary: () => Promise.resolve({ didCancel: true }),
   launchCamera: () => Promise.resolve({ didCancel: true }),
 }));
+jest.mock('react-native-image-crop-picker', () => ({
+  openPicker: () => Promise.reject({ code: 'E_PICKER_CANCELLED' }),
+  openCropper: () => Promise.reject({ code: 'E_PICKER_CANCELLED' }),
+  clean: () => Promise.resolve(),
+  cleanSingle: () => Promise.resolve(),
+}));
+jest.mock('react-native-keychain', () => ({
+  setGenericPassword: () => Promise.resolve(true),
+  getGenericPassword: () => Promise.resolve(false),
+  resetGenericPassword: () => Promise.resolve(true),
+}));
 jest.mock('@react-native-camera-roll/camera-roll', () => ({
   CameraRoll: { save: () => Promise.resolve('') },
 }));

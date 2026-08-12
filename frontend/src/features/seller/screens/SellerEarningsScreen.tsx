@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
-import StatusBadge from '../../../components/common/StatusBadge';
 import Button from '../../../components/buttons/Button';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
@@ -21,7 +20,7 @@ const SellerEarningsScreen = ({ navigation }: Props) => {
   const styles = createStyles(colors);
   const [filter, setFilter] = useState<'all' | 'paid' | 'pending' | 'withdrawn'>('all');
   const [earnings, setEarnings] = useState<SellerEarningItem[]>([]);
-  const [summary, setSummary] = useState({ totalPaid: 0, totalPending: 0, totalWithdrawn: 0, availableBalance: 0 });
+  const [summary, setSummary] = useState({ totalPaid: 0, totalPending: 0, totalHeld: 0, totalWithdrawn: 0, availableBalance: 0 });
   const [loading, setLoading] = useState(true);
 
   const fetchEarnings = useCallback(async () => {
@@ -71,6 +70,14 @@ const SellerEarningsScreen = ({ navigation }: Props) => {
           </View>
         </View>
 
+        {summary.totalHeld > 0 ? (
+          <View style={[styles.heldNotice, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.heldText, { color: colors.textSecondary }]}>
+              {formatPrice(summary.totalHeld)} is still inside its refund window and isn't withdrawable yet.
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.withdrawRow}>
           <View>
             <Text style={[styles.availableLabel, { color: colors.textSecondary }]}>Available Balance</Text>
@@ -109,7 +116,27 @@ const SellerEarningsScreen = ({ navigation }: Props) => {
                 <Text style={[styles.earningOrderId, { color: colors.text }]}>Order #{earning.orderNumber?.slice(-6) || earning._id.slice(-6)}</Text>
                 <Text style={[styles.earningDate, { color: colors.textSecondary }]}>{new Date(earning.date).toLocaleDateString()}</Text>
               </View>
-              <StatusBadge status={earning.earningStatus === 'paid' ? 'Paid' : earning.earningStatus === 'pending' ? 'Pending' : 'Withdrawn'} size="sm" />
+              {/* Deliberately not a StatusBadge pill here: this reflects this
+                  order's delivery state, not a withdrawal-request status —
+                  rendering it as a colored pill (like the Paid/Pending/
+                  Approved/Rejected withdrawal-status pills used elsewhere)
+                  would make the two easy to mistake for one another. */}
+              <View style={styles.deliveryStatusRow}>
+                <View
+                  style={[
+                    styles.deliveryStatusDot,
+                    { backgroundColor: earning.deliveryStatus === 'delivered' ? SEMANTIC.success : colors.textSecondary },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.deliveryStatusText,
+                    { color: earning.deliveryStatus === 'delivered' ? SEMANTIC.success : colors.textSecondary },
+                  ]}
+                >
+                  {earning.deliveryStatus === 'delivered' ? 'Order Delivered' : 'Awaiting Delivery'}
+                </Text>
+              </View>
             </View>
             <Text style={[styles.earningAmount, { color: colors.primary }]}>{formatPrice(earning.amount)}</Text>
           </View>
@@ -129,6 +156,8 @@ const createStyles = (_colors: ThemeColors) =>
     miniStatCard: { flex: 1, borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.md, alignItems: 'center' },
     miniStatLabel: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.medium },
     miniStatValue: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.xs },
+    heldNotice: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.sm, marginBottom: SPACING.lg },
+    heldText: { fontSize: FONT_SIZE.sm, lineHeight: 18 },
     withdrawRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
     availableLabel: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.medium },
     availableValue: { fontSize: FONT_SIZE['2xl'], fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.xxs },
@@ -141,6 +170,9 @@ const createStyles = (_colors: ThemeColors) =>
     earningHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.xs },
     earningOrderId: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
     earningDate: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
+    deliveryStatusRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs, marginTop: SPACING.xxs },
+    deliveryStatusDot: { width: 6, height: 6, borderRadius: RADIUS.pill },
+    deliveryStatusText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.medium },
     earningAmount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
     bottomSpacing: { height: SPACING.xl },
   });

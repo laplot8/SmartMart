@@ -14,6 +14,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { showToast } from '../../../utils/toast';
+import Divider from '../../../components/common/Divider';
 import { adminApi, AdminProductData } from '../../../features/admin/api/adminApi';
 import { formatPrice } from '../../../utils/format';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
@@ -21,15 +22,6 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/desi
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminProducts'>;
 
 const STATUS_MAP: Record<string, string> = { active: 'Active', inactive: 'Inactive', out_of_stock: 'Out of Stock' };
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const AdminProductsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -156,7 +148,7 @@ const AdminProductsScreen = ({ navigation: _navigation }: Props) => {
           ) : products.length === 0 ? (
             <EmptyState icon="cube-outline" title="No products found" />
           ) : (
-            <FlatList data={products} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
+            <FlatList data={products} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
           )}
         </ModalScrollView>
       )}

@@ -43,6 +43,19 @@ export const verifyRefreshToken = (token: string): jwt.JwtPayload | string => {
   return jwt.verify(token, JWT_REFRESH_SECRET);
 };
 
+// Plain `===`/`!==` on secrets short-circuits at the first differing byte,
+// so response time leaks how many leading digits an attacker has guessed
+// right. `crypto.timingSafeEqual` always compares in constant time — the
+// length check first is safe because OTP length isn't itself a secret (it's
+// a fixed, publicly-known config value, OTP_LENGTH).
+export const otpMatches = (stored: string | undefined, candidate: string): boolean => {
+  if (!stored) return false;
+  const storedBuf = Buffer.from(stored);
+  const candidateBuf = Buffer.from(candidate);
+  if (storedBuf.length !== candidateBuf.length) return false;
+  return crypto.timingSafeEqual(storedBuf, candidateBuf);
+};
+
 // crypto.randomInt is CSPRNG-backed (unlike Math.random) — worth it for a
 // code that gates account access, and it's a drop-in swap.
 export const generateOtp = (): string => {

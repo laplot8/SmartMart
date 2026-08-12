@@ -37,10 +37,12 @@ const PushNotificationListener: React.FC<{ children: React.ReactNode }> = ({ chi
     });
 
     const unsubOpened = setupNotificationOpenedHandler((remoteMessage) => {
-      navigateForNotificationData(remoteMessage.data as Record<string, string | undefined>);
+      navigateForNotificationData(remoteMessage.data as Record<string, string | undefined>).then(
+        reloadNotifications,
+      );
     });
 
-    const unsubNotifeePress = setupNotifeeForegroundPressHandler();
+    const unsubNotifeePress = setupNotifeeForegroundPressHandler(reloadNotifications);
 
     const unsubTokenRefresh = onTokenRefreshHandler();
 

@@ -49,6 +49,7 @@ const AdminMenuScreen = ({ navigation }: Props) => {
             { icon: 'stats-chart-outline', label: 'Analytics', onPress: () => navigation.navigate('AdminAnalytics') },
             { icon: 'megaphone-outline', label: 'Send Notification', onPress: () => navigation.navigate('AdminBroadcast') },
             { icon: 'trending-down-outline', label: 'Customer Churn', onPress: () => navigation.navigate('CustomerChurn') },
+            { icon: 'heart-outline', label: 'User Interests', onPress: () => navigation.navigate('UserInterests') },
           ]}
         />
       </ModalScrollView>

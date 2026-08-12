@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, Image, TextInput, ActivityIndicator } from 'react-native';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { pickAndCropImages } from '../../../utils/imageCropPicker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useRoute } from '@react-navigation/native';
@@ -50,6 +50,13 @@ const EditProductScreen = ({ navigation }: Props) => {
   const [removingImage, setRemovingImage] = useState<string | null>(null);
   const [newImages, setNewImages] = useState<SelectedImage[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const [refundPeriodDays, setRefundPeriodDays] = useState('7');
+  const [hasVariantPricing, setHasVariantPricing] = useState(false);
+  const [variantColors, setVariantColors] = useState<
+    Array<{ color: string; price: string; imageCount: number }>
+  >([]);
+  const [newColor, setNewColor] = useState('');
+  const [uploadingColorImages, setUploadingColorImages] = useState<string | null>(null);
   const brandRef = useRef<TextInput>(null);
   const costPriceRef = useRef<TextInput>(null);
   const retailPriceRef = useRef<TextInput>(null);
@@ -86,6 +93,15 @@ const EditProductScreen = ({ navigation }: Props) => {
           setCategory(product.category);
           setDescription(product.description || '');
           setExistingImages((product.images || []).map((img) => img.url));
+          setRefundPeriodDays(product.refundPeriodDays ? String(product.refundPeriodDays) : '7');
+          setHasVariantPricing(!!product.hasVariantPricing);
+          setVariantColors(
+            (product.variants || []).map((v) => ({
+              color: v.color,
+              price: v.priceOverride != null ? String(v.priceOverride) : '',
+              imageCount: v.images?.length ?? 0,
+            })),
+          );
         }
       } catch {
         showToast.error('Failed to load product');
@@ -135,6 +151,12 @@ const EditProductScreen = ({ navigation }: Props) => {
         stock: parseInt(stock, 10),
         category,
         description,
+        refundPeriodDays: refundPeriodDays ? parseInt(refundPeriodDays, 10) : 7,
+        hasVariantPricing,
+        variants: variantColors.map((c) => ({
+          color: c.color,
+          ...(hasVariantPricing && c.price ? { priceOverride: Number(c.price) } : {}),
+        })),
       });
 
       if (newImages.length > 0) {
@@ -178,19 +200,16 @@ const EditProductScreen = ({ navigation }: Props) => {
   };
 
   const pickImages = async () => {
-    const result = await launchImageLibrary({
-      mediaType: 'photo',
-      maxWidth: 1200,
-      maxHeight: 1200,
-      quality: 0.8,
-      selectionLimit: 5,
+    const remaining = 5 - (existingImages.length + newImages.length);
+    if (remaining <= 0) return;
+    const picked = await pickAndCropImages({
+      width: 1080,
+      height: 1080,
+      maxImages: remaining,
+      toolbarTitle: 'Adjust Product Photo',
+      accentColor: colors.primary,
     });
-    if (!result.didCancel && result.assets) {
-      const picked: SelectedImage[] = result.assets.map((asset) => ({
-        uri: asset.uri ?? '',
-        name: asset.fileName ?? `photo_${Date.now()}.jpg`,
-        type: asset.type ?? 'image/jpeg',
-      }));
+    if (picked.length > 0) {
       setNewImages((prev) => [...prev, ...picked].slice(0, 5));
       setErrors(e => ({ ...e, images: '' }));
     }
@@ -219,6 +238,63 @@ const EditProductScreen = ({ navigation }: Props) => {
         },
       },
     ]);
+  };
+
+  const addColor = () => {
+    const trimmed = newColor.trim();
+    if (!trimmed) return;
+    if (variantColors.some((c) => c.color.toLowerCase() === trimmed.toLowerCase())) {
+      showToast.error('That color is already added');
+      return;
+    }
+    setVariantColors((prev) => [...prev, { color: trimmed, price: '', imageCount: 0 }]);
+    setNewColor('');
+  };
+
+  const removeColor = (color: string) => {
+    setVariantColors((prev) => prev.filter((c) => c.color !== color));
+  };
+
+  const updateColorPrice = (color: string, price: string) => {
+    setVariantColors((prev) => prev.map((c) => (c.color === color ? { ...c, price } : c)));
+  };
+
+  // Uploaded immediately (not on Save) since it's its own sub-resource —
+  // matches how the main gallery's existing photos are removed immediately
+  // rather than staged until Save. Only works for a color already saved to
+  // the product (a brand-new, unsaved color has no variant to attach to
+  // yet — Save the color first, then add its photos).
+  const addColorImages = async (color: string) => {
+    const picked = await pickAndCropImages({
+      width: 1080,
+      height: 1080,
+      maxImages: 5,
+      toolbarTitle: `Adjust ${color} Photo`,
+      accentColor: colors.primary,
+    });
+    if (picked.length === 0) return;
+
+    setUploadingColorImages(color);
+    try {
+      const formData = new FormData();
+      picked.forEach((image) => {
+        formData.append('images', {
+          uri: image.uri,
+          type: image.type,
+          name: image.name,
+        } as any);
+      });
+      const res = await sellerApi.addVariantImages(productId, color, formData);
+      const updatedVariant = res.data.product.variants?.find((v) => v.color === color);
+      setVariantColors((prev) =>
+        prev.map((c) => (c.color === color ? { ...c, imageCount: updatedVariant?.images.length ?? c.imageCount } : c)),
+      );
+      showToast.success(`Photos added to ${color}`);
+    } catch {
+      showToast.error('Failed to upload photos');
+    } finally {
+      setUploadingColorImages(null);
+    }
   };
 
   if (loading) {
@@ -431,6 +507,16 @@ const EditProductScreen = ({ navigation }: Props) => {
               />
             </View>
           </View>
+
+          <InputField
+            label="Refund Window (days)"
+            placeholder="7"
+            value={refundPeriodDays}
+            onChangeText={setRefundPeriodDays}
+            type="number"
+            returnKeyType="done"
+            compact
+          />
         </FormSectionCard>
 
         <FormSectionCard
@@ -485,6 +571,84 @@ const EditProductScreen = ({ navigation }: Props) => {
           {errors.images ? (
             <Text style={[styles.errorText, { color: SEMANTIC.danger }]}>{errors.images}</Text>
           ) : null}
+        </FormSectionCard>
+
+        <FormSectionCard
+          icon="color-palette-outline"
+          title="Colors (Optional)"
+          subtitle="Save the color first, then tap it to add photos"
+        >
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <InputField
+                label="Color name"
+                placeholder="e.g. Blue"
+                value={newColor}
+                onChangeText={setNewColor}
+                type="text"
+                returnKeyType="done"
+                onSubmitEditing={addColor}
+                compact
+              />
+            </View>
+            <TouchableOpacity style={[styles.addColorBtn, { borderColor: colors.primary }]} onPress={addColor} activeOpacity={0.7}>
+              <Ionicons name="add" size={20} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+
+          {variantColors.length > 0 && (
+            <>
+              <TouchableOpacity
+                style={styles.variantPricingRow}
+                onPress={() => setHasVariantPricing((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={hasVariantPricing ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={hasVariantPricing ? colors.primary : colors.textSecondary}
+                />
+                <Text style={[styles.variantPricingText, { color: colors.text }]}>
+                  Different prices for different colors
+                </Text>
+              </TouchableOpacity>
+
+              {variantColors.map((c) => (
+                <View key={c.color} style={[styles.colorRow, { borderColor: colors.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.colorName, { color: colors.text }]}>{c.color}</Text>
+                    <Text style={[styles.colorImageCount, { color: colors.textSecondary }]}>
+                      {c.imageCount} photo{c.imageCount === 1 ? '' : 's'}
+                    </Text>
+                  </View>
+                  {hasVariantPricing && (
+                    <TextInput
+                      style={[styles.colorPriceInput, { color: colors.text, borderColor: colors.border }]}
+                      placeholder={retailPrice || '0.00'}
+                      placeholderTextColor={colors.textSecondary}
+                      value={c.price}
+                      onChangeText={(text) => updateColorPrice(c.color, text)}
+                      keyboardType="decimal-pad"
+                    />
+                  )}
+                  <TouchableOpacity
+                    onPress={() => addColorImages(c.color)}
+                    disabled={uploadingColorImages === c.color}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    {uploadingColorImages === c.color ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <Ionicons name="camera-outline" size={20} color={colors.primary} />
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => removeColor(c.color)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={20} color={SEMANTIC.danger} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </>
+          )}
         </FormSectionCard>
 
         <Button title="Save Changes" onPress={handleSubmit} loading={submitting} disabled={submitting} />
@@ -566,6 +730,41 @@ const createStyles = (_colors: ThemeColors) =>
     deleteBtn: { marginTop: SPACING.md },
     loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.md },
     loadingText: { fontSize: FONT_SIZE.md },
+    addColorBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      borderWidth: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'flex-end',
+      marginBottom: SPACING.xs,
+    },
+    variantPricingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      marginTop: SPACING.sm,
+      marginBottom: SPACING.xs,
+    },
+    variantPricingText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.medium },
+    colorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      paddingVertical: SPACING.sm,
+      borderBottomWidth: 1,
+    },
+    colorName: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.medium },
+    colorImageCount: { fontSize: FONT_SIZE.xs, marginTop: SPACING.xxs },
+    colorPriceInput: {
+      width: 80,
+      borderWidth: 1,
+      borderRadius: RADIUS.sm,
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: SPACING.xs,
+      fontSize: FONT_SIZE.sm,
+    },
   });
 
 export default EditProductScreen;

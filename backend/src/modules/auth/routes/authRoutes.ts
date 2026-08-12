@@ -8,8 +8,11 @@ import {
   loginSchema,
   googleAuthSchema,
   forgotPasswordSchema,
+  sendOtpSchema,
+  verifyEmailSchema,
   verifyResetOtpSchema,
   resetPasswordSchema,
+  resetPasswordTokenSchema,
   changePasswordSchema,
   updateProfileSchema,
   addressSchema,
@@ -49,15 +52,15 @@ const router = Router();
 router.post('/register', authLimiter, validate(registerSchema), register);
 router.post('/login', authLimiter, validate(loginSchema), login);
 router.post('/google', authLimiter, validate(googleAuthSchema), googleAuth);
-router.post('/refresh', refreshToken);
-router.post('/send-otp', authLimiter, sendOtp);
-router.post('/verify-email', verifyEmail);
+router.post('/refresh', authLimiter, refreshToken);
+router.post('/send-otp', authLimiter, validate(sendOtpSchema), sendOtp);
+router.post('/verify-email', authLimiter, validate(verifyEmailSchema), verifyEmail);
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), forgotPassword);
-router.post('/send-reset-otp', authLimiter, sendResetOtp);
+router.post('/send-reset-otp', authLimiter, validate(sendOtpSchema), sendResetOtp);
 router.post('/verify-reset-otp', authLimiter, validate(verifyResetOtpSchema), verifyResetOtp);
 router.post('/reset-with-otp', authLimiter, validate(resetPasswordSchema), resetWithOtp);
-router.post('/reset-password', resetPassword);
-router.post('/change-password', authenticate, validate(changePasswordSchema), changePassword);
+router.post('/reset-password', authLimiter, validate(resetPasswordTokenSchema), resetPassword);
+router.post('/change-password', authenticate, authLimiter, validate(changePasswordSchema), changePassword);
 router.post('/logout', authenticate, logout);
 router.post(
   '/seller-application',

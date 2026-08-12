@@ -321,6 +321,17 @@ const RefundRequestScreen = ({ route, navigation }: Props) => {
           </Text>
         </View>
 
+        <TouchableOpacity
+          onPress={() => navigation.navigate('RefundPolicy')}
+          activeOpacity={0.7}
+          style={styles.policyLinkRow}
+        >
+          <Text style={[styles.policyLinkText, { color: colors.primary }]}>
+            Read our Refund Policy
+          </Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+        </TouchableOpacity>
+
         <Button
           title={isReRequest ? 'Submit Refund Request Again' : 'Submit Refund Request'}
           onPress={handleSubmit}
@@ -406,6 +417,14 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: SPACING.sm,
     },
     reRequestNoteText: { flex: 1, fontSize: FONT_SIZE.sm, lineHeight: 18, fontWeight: FONT_WEIGHT.medium },
+    policyLinkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: SPACING.xxs,
+      marginBottom: SPACING.lg,
+    },
+    policyLinkText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
   });
 
 export default RefundRequestScreen;

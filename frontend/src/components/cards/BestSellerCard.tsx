@@ -86,9 +86,11 @@ const BestSellerCard = ({ product, rank, width = DEFAULT_WIDTH }: Props) => {
         )}
       </View>
       <View style={styles.info}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-          {product.name}
-        </Text>
+        <View style={styles.nameBox}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+            {product.name}
+          </Text>
+        </View>
         <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={11} showCount={false} />
         {product.totalSold > 0 && (
           <Text style={[styles.soldText, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -176,10 +178,19 @@ const styles = StyleSheet.create({
     padding: SPACING.sm,
     gap: SPACING.xxs,
   },
+  nameBox: {
+    // Reserve exactly 2 lines of height so every card in the horizontal
+    // row is the same total height regardless of name length, but
+    // bottom-align the text within that box so a short 1-line name sits
+    // directly above the rating row instead of leaving a gap beneath it
+    // (any slack collapses to padding between the image and the name
+    // instead, which reads as intentional rather than a layout bug).
+    height: FONT_SIZE.sm * 2.6,
+    justifyContent: 'flex-end',
+  },
   name: {
     fontSize: FONT_SIZE.sm,
     fontWeight: FONT_WEIGHT.semibold,
-    minHeight: FONT_SIZE.sm * 2.6,
   },
   soldText: {
     fontSize: FONT_SIZE.xs,

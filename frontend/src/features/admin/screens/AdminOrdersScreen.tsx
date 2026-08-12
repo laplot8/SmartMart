@@ -12,21 +12,13 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
+import Divider from '../../../components/common/Divider';
 import { mapOrderStatus } from '../../../features/seller/api/sellerApi';
 import { adminApi, AdminOrderData } from '../../../features/admin/api/adminApi';
 import { formatPrice } from '../../../utils/format';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC } from '../../../app/theme/design';
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminOrders'>;
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const formatDate = (iso: string) => (iso ? iso.split('T')[0] : '');
 
@@ -114,7 +106,7 @@ const AdminOrdersScreen = ({ navigation: _navigation }: Props) => {
           ) : orders.length === 0 ? (
             <EmptyState icon="receipt-outline" title="No orders found" />
           ) : (
-            <FlatList data={orders} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
+            <FlatList data={orders} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
           )}
         </ModalScrollView>
       )}
@@ -194,6 +186,7 @@ const createStyles = (colors: ThemeColors) =>
     colDate: { fontSize: FONT_SIZE.sm, color: colors.textSecondary, flex: 1, textAlign: 'center' },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: SPACING.md, borderRadius: RADIUS.md, borderWidth: 1, marginBottom: SPACING.xs, gap: SPACING.sm },
     separator: { height: 1, marginVertical: SPACING.xxs },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     modalOrderId: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },

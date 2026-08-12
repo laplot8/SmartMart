@@ -98,6 +98,9 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     paddingHorizontal: SPACING.lg,
+    // Default top spacing so body content never sits flush against the
+    // handle/header above it, mirroring ModalSheet's body default.
+    paddingTop: SPACING.md,
   },
 });
 

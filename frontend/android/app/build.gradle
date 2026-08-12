@@ -92,6 +92,21 @@ android {
         versionCode 1
         versionName "1.0"
     }
+    // Real release signing, per RELEASE_CHECKLIST.md step 2: create
+    // android/keystore.properties (gitignored — never commit it) pointing at
+    // your real upload keystore. Until that file exists, release builds fall
+    // back to the debug keystore, same as the previous unconditional
+    // default — so this is a strict improvement, not a breaking requirement
+    // for local/CI builds that don't need a real signature yet. A release
+    // APK/AAB signed with the debug keystore cannot be published to Google
+    // Play.
+    def keystorePropertiesFile = rootProject.file('keystore.properties')
+    def keystoreProperties = new Properties()
+    def hasReleaseSigning = keystorePropertiesFile.exists()
+    if (hasReleaseSigning) {
+        keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    }
+
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -99,15 +114,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"

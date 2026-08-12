@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
-import { FlatList, Text, View, TouchableOpacity, StyleSheet, BackHandler, ActivityIndicator } from 'react-native';
+import { FlatList, Text, View, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -11,6 +11,8 @@ import BestSellerCard from '../../../components/cards/BestSellerCard';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import Skeleton from '../../../components/skeletons/Skeleton';
+import ProductCardSkeleton from '../../../components/skeletons/ProductCardSkeleton';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { useRefresh } from '../../../hooks/useRefresh';
@@ -229,7 +231,14 @@ const HomeScreen = () => {
         Categories
       </Text>
       {loading ? (
-        <ActivityIndicator style={{ padding: SPACING.xl }} color={colors.primary} />
+        <View style={[styles.categoryScroll, styles.skeletonRow]}>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <View key={i} style={styles.categorySkeletonItem}>
+              <Skeleton width={60} height={60} borderRadius={30} />
+              <Skeleton width={50} height={10} style={{ marginTop: SPACING.xs }} />
+            </View>
+          ))}
+        </View>
       ) : (
         <FlatList
           horizontal
@@ -254,7 +263,11 @@ const HomeScreen = () => {
             Best Selling Products
           </Text>
           {loading ? (
-            <ActivityIndicator style={{ padding: SPACING.xl }} color={colors.primary} />
+            <View style={[styles.bestSellerScroll, styles.skeletonRow]}>
+              {Array.from({ length: 3 }).map((_, i) => (
+                <ProductCardSkeleton key={i} width={140} imageHeight={130} />
+              ))}
+            </View>
           ) : (
             <FlatList
               horizontal
@@ -289,9 +302,13 @@ const HomeScreen = () => {
         renderItem={renderProduct}
         ListHeaderComponent={HomeHeader}
         ListEmptyComponent={
-          loading
-            ? null
-            : hasError ? (
+          loading ? (
+            <View>
+              {Array.from({ length: 3 }).map((_, i) => (
+                <ProductCardSkeleton key={i} imageHeight={180} />
+              ))}
+            </View>
+          ) : hasError ? (
               <ErrorState
                 title={t('connectivity.loadFailed')}
                 onRetry={fetchData}
@@ -324,6 +341,8 @@ const createStyles = (colors: ThemeColors) =>
     sectionTitle: { marginTop: SPACING.sm },
     categoryScroll: { paddingLeft: 0, paddingRight: 0 },
     bestSellerScroll: { paddingLeft: 0, paddingRight: 0, gap: SPACING.sm },
+    skeletonRow: { flexDirection: 'row' },
+    categorySkeletonItem: { width: 92, alignItems: 'center' },
     viewAllCard: {
       width: 100,
       height: 229,

@@ -4,7 +4,7 @@ import { Product, IProduct } from '../../../models/Product';
 import { Order, IOrder } from '../../../models/Order';
 import { Category, ICategory } from '../../../models/Category';
 import { Coupon, ICoupon } from '../../../models/Coupon';
-import { Withdrawal, IWithdrawal } from '../../../models/Withdrawal';
+import { Withdrawal, IWithdrawal, WithdrawalStatus } from '../../../models/Withdrawal';
 import { Banner, IBanner } from '../../../models/Banner';
 
 export const findUsers = async (filter: FilterQuery<IUser>, skip: number, limitNum: number) => {
@@ -19,12 +19,67 @@ export const findUserById = async (id: string) => {
   return User.findById(id).lean();
 };
 
+// `interests` is a Mixed map (category -> weight), so "has interest data" is
+// "the object has at least one key" — $expr + $gt against $objectToArray's
+// size is the standard Mongo idiom for that, since Mixed fields aren't
+// individually indexed keys we can query directly.
+export const findUsersWithInterests = async (
+  filter: FilterQuery<IUser>,
+  skip: number,
+  limitNum: number,
+) => {
+  const query = {
+    ...filter,
+    $expr: { $gt: [{ $size: { $objectToArray: { $ifNull: ['$interests', {}] } } }, 0] },
+  };
+  return User.find(query)
+    .select('firstName lastName email role interests createdAt')
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limitNum)
+    .lean();
+};
+
+export const countUsersWithInterests = async (filter: FilterQuery<IUser>): Promise<number> => {
+  const query = {
+    ...filter,
+    $expr: { $gt: [{ $size: { $objectToArray: { $ifNull: ['$interests', {}] } } }, 0] },
+  };
+  return User.countDocuments(query);
+};
+
 export const updateUserById = async (id: string, data: Partial<IUser>) => {
   return User.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
 
 export const findUserByIdRaw = async (id: string) => {
   return User.findById(id).exec();
+};
+
+// Same atomic-claim pattern as claimRefundTransition/claimWithdrawalTransition
+// — guards on the current sub-document status so a double-click (or two
+// admins) can't both approve/reject the same pending application. Only the
+// status/reviewedAt/rejectionReason fields are set atomically here; the
+// caller (approveSellerApplication) still does a follow-up save() for
+// role/shopProfile, which is safe because by that point this document
+// instance is the sole owner of the (now non-'pending') transition.
+export const claimSellerApplicationTransition = async (
+  id: string,
+  nextStatus: 'approved' | 'rejected',
+  rejectionReason?: string,
+): Promise<IUser | null> => {
+  const setFields: Record<string, unknown> = {
+    'sellerApplication.status': nextStatus,
+    'sellerApplication.reviewedAt': new Date(),
+  };
+  if (rejectionReason !== undefined) {
+    setFields['sellerApplication.rejectionReason'] = rejectionReason;
+  }
+  return User.findOneAndUpdate(
+    { _id: id, 'sellerApplication.status': 'pending' },
+    { $set: setFields },
+    { new: true },
+  ).exec();
 };
 
 export const findProducts = async (
@@ -72,6 +127,22 @@ export const findOrderByIdRaw = async (id: string) => {
 
 export const saveOrder = async (order: { save: () => Promise<unknown> }) => {
   return order.save();
+};
+
+// Atomically claims a refund decision: the `refundStatus: 'requested'` guard
+// lives in the filter, not a separate read-then-check, so two concurrent
+// approve/reject calls on the same order can't both succeed — the loser's
+// filter simply matches nothing and gets null back. Only the winner (a
+// non-null result) should go on to run side effects like reverseSaleForOrder.
+export const claimRefundTransition = async (
+  id: string,
+  nextStatus: 'approved' | 'rejected',
+): Promise<IOrder | null> => {
+  return Order.findOneAndUpdate(
+    { _id: id, refundStatus: 'requested' },
+    { $set: { refundStatus: nextStatus } },
+    { new: true },
+  ).exec();
 };
 
 export const findCategories = async (
@@ -122,6 +193,10 @@ export const findCouponByCode = async (code: string) => {
   return Coupon.findOne({ code }).lean();
 };
 
+export const findCouponById = async (id: string) => {
+  return Coupon.findById(id).lean();
+};
+
 export const updateCouponById = async (id: string, data: Partial<ICoupon>) => {
   return Coupon.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).exec();
 };
@@ -146,72 +221,8 @@ export const deleteBannerById = async (id: string) => {
   return Banner.findByIdAndDelete(id).exec();
 };
 
-export const sumRevenueAndCount = async (
-  from?: Date,
-  to?: Date,
-): Promise<{ revenue: number; count: number }> => {
-  const match: FilterQuery<IOrder> = { status: { $in: ['delivered', 'received'] } };
-  if (from || to) {
-    match.createdAt = {};
-    if (from) (match.createdAt as Record<string, Date>).$gte = from;
-    if (to) (match.createdAt as Record<string, Date>).$lt = to;
-  }
-  const result = await Order.aggregate([
-    { $match: match },
-    { $group: { _id: null, revenue: { $sum: '$total' }, count: { $sum: 1 } } },
-  ]);
-  return result[0]
-    ? { revenue: result[0].revenue, count: result[0].count }
-    : { revenue: 0, count: 0 };
-};
-
 export const countPendingRefunds = async (): Promise<number> => {
   return Order.countDocuments({ refundStatus: 'requested' });
-};
-
-export const getDailyRevenue = async (days: number) => {
-  const from = new Date();
-  from.setDate(from.getDate() - (days - 1));
-  from.setHours(0, 0, 0, 0);
-
-  return Order.aggregate([
-    { $match: { status: { $in: ['delivered', 'received'] }, createdAt: { $gte: from } } },
-    {
-      $group: {
-        _id: {
-          year: { $year: '$createdAt' },
-          month: { $month: '$createdAt' },
-          day: { $dayOfMonth: '$createdAt' },
-        },
-        revenue: { $sum: '$total' },
-        firstDate: { $min: '$createdAt' },
-      },
-    },
-    { $sort: { '_id.year': 1, '_id.month': 1, '_id.day': 1 } },
-  ]);
-};
-
-export const getCategoryRevenue = async () => {
-  return Order.aggregate([
-    { $match: { status: { $in: ['delivered', 'received'] } } },
-    { $unwind: '$items' },
-    {
-      $lookup: {
-        from: 'products',
-        localField: 'items.productId',
-        foreignField: '_id',
-        as: 'product',
-      },
-    },
-    { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
-    {
-      $group: {
-        _id: { $ifNull: ['$product.category', 'Other'] },
-        revenue: { $sum: '$items.total' },
-      },
-    },
-    { $sort: { revenue: -1 } },
-  ]);
 };
 
 export const findWithdrawals = async (
@@ -237,6 +248,22 @@ export const findWithdrawalByIdRaw = async (id: string) => {
 
 export const saveWithdrawal = async (withdrawal: { save: () => Promise<unknown> }) => {
   return withdrawal.save();
+};
+
+// Same atomic-claim pattern as claimRefundTransition above — the
+// `status: fromStatus` guard is what actually prevents double-approval /
+// double-payout under concurrent admin requests, not the caller's earlier
+// read.
+export const claimWithdrawalTransition = async (
+  id: string,
+  fromStatus: WithdrawalStatus,
+  toStatus: WithdrawalStatus,
+): Promise<IWithdrawal | null> => {
+  return Withdrawal.findOneAndUpdate(
+    { _id: id, status: fromStatus },
+    { $set: { status: toStatus, processedAt: new Date() } },
+    { new: true },
+  ).exec();
 };
 
 export const aggregateProductCounts = async (sellerIds: Types.ObjectId[]) => {

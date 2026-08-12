@@ -12,6 +12,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
+import Divider from '../../../components/common/Divider';
 import { adminApi, PendingDeletionData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
@@ -26,11 +27,6 @@ const roleColors: Record<string, { bg: string; text: string }> = {
 
 const daysRemaining = (purgeAt: string): number =>
   Math.max(0, Math.ceil((new Date(purgeAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[styles.separator, { backgroundColor: colors.border }]} />;
-};
 
 const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -135,7 +131,7 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
               data={accounts}
               keyExtractor={item => item._id}
               renderItem={renderRow}
-              ItemSeparatorComponent={RowSeparator}
+              ItemSeparatorComponent={Divider}
               scrollEnabled={false}
             />
           )}
@@ -197,10 +193,6 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
   );
 };
 
-const styles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
-
 const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
@@ -223,6 +215,7 @@ const createStyles = (_colors: ThemeColors) =>
     roleBadge: { paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xxs, borderRadius: RADIUS.pill },
     roleText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold },
     countdown: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     modalName: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },

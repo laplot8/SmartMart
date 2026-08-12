@@ -285,7 +285,9 @@ const createStyles = (_colors: ThemeColors) =>
     rowProduct: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
     rowMeta: { fontSize: FONT_SIZE.xs, marginTop: SPACING.xxs },
     rowReason: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
-    modalContent: { padding: SPACING.screen, paddingTop: SPACING.md },
+    // ModalSheet already applies a default top padding to its body; no
+    // additional top padding here, or the two would stack.
+    modalContent: { padding: SPACING.screen, paddingTop: 0 },
     statusCard: {
       flexDirection: 'row',
       alignItems: 'center',

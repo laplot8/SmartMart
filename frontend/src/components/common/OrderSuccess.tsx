@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import LottieView from 'lottie-react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { OrderReceiptItem, OrderReceiptDiscount } from './OrderReceipt';
 import ReceiptCapture, {
@@ -27,6 +27,7 @@ export interface OrderSuccessProps {
   time: string;
   customerName?: string;
   paymentMethod?: string;
+  orderType?: string;
   items: OrderReceiptItem[];
   subtotal: number;
   discounts?: OrderReceiptDiscount[];
@@ -45,6 +46,7 @@ const OrderSuccess = ({
   time,
   customerName,
   paymentMethod,
+  orderType,
   items,
   subtotal,
   discounts,
@@ -67,10 +69,12 @@ const OrderSuccess = ({
     time,
     customerName,
     paymentMethod,
+    orderType,
     products: items.map(i => ({
       name: i.name,
       quantity: i.quantity,
       subtotal: i.lineTotal,
+      color: i.color,
     })),
     totalBill: grandTotal,
     subtotal,
@@ -102,7 +106,12 @@ const OrderSuccess = ({
       >
         <View style={styles.header}>
           <View style={[styles.iconCircle, { backgroundColor: SEMANTIC.successBg }]}>
-            <Ionicons name="checkmark-circle" size={72} color={SEMANTIC.success} />
+            <LottieView
+              source={require('../../../assets/animations/success.json')}
+              autoPlay
+              loop={false}
+              style={styles.successLottie}
+            />
           </View>
           <Text style={[styles.title, { color: colors.text }]}>
             Order Placed Successfully!
@@ -161,6 +170,10 @@ const makeStyles = (colors: any) =>
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: SPACING.md,
+    },
+    successLottie: {
+      width: 96,
+      height: 96,
     },
     title: {
       fontSize: FONT_SIZE['3xl'],

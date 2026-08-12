@@ -11,19 +11,27 @@ import {
   generateRefreshToken,
   verifyRefreshToken,
   generateOtp,
+  otpMatches,
   sendOtpEmail,
   sendResetOtpEmail,
   sendResetPasswordEmail,
 } from '../../../auth';
 import * as authRepository from '../repositories/authRepository';
 import cloudinary from '../../../config/cloudinary';
+import { toImageDataUri } from '../../../utils/imageUpload';
 import { softDeleteUser, requestSellerShopDeletion } from '../../../utils/accountDeletion';
 import { assertSellerCanDeleteShop } from '../../seller/services/sellerService';
 import { liftSuspension, buildSuspensionMessage } from '../../../utils/suspensionService';
 import {
   notifySellerApplicationReceived,
   notifyAdminNewSellerApplication,
+  notifyWelcome,
+  notifyWelcomeBack,
 } from '../../../services/notificationService';
+
+// A login only counts as a "welcome back" moment, not routine daily use,
+// once the account has been dormant this long.
+const WELCOME_BACK_DORMANCY_DAYS = 14;
 import { IUser, IAddress } from '../../../models/User';
 import type {
   RegisterRequestDto,
@@ -151,10 +159,21 @@ export const login = async (dto: LoginRequestDto): Promise<AuthResponseDto> => {
     throw new AppError(buildSuspensionMessage(user.suspension), 403, 'ACCOUNT_SUSPENDED');
   }
 
+  const previousLoginAt = user.lastLoginAt;
   user.lastLoginAt = new Date();
   await authRepository.saveUser(user);
 
+  if (isDormantReturn(previousLoginAt)) {
+    notifyWelcomeBack(user).catch((err) => console.error('Failed to send welcome-back notification:', err));
+  }
+
   return buildAuthResponse(user);
+};
+
+const isDormantReturn = (previousLoginAt: Date | undefined | null): boolean => {
+  if (!previousLoginAt) return false;
+  const dormantSince = Date.now() - new Date(previousLoginAt).getTime();
+  return dormantSince >= WELCOME_BACK_DORMANCY_DAYS * 24 * 60 * 60 * 1000;
 };
 
 let googleClient: OAuth2Client | null = null;
@@ -203,8 +222,10 @@ export const googleAuth = async (idToken: string): Promise<AuthResponseDto> => {
   }
 
   let user = await authRepository.findUserByEmail(email);
+  let isNewUser = false;
 
   if (!user) {
+    isNewUser = true;
     const randomPassword = crypto.randomBytes(32).toString('hex');
     const hashedPassword = await hashPassword(randomPassword);
     user = await authRepository.createUser({
@@ -233,8 +254,15 @@ export const googleAuth = async (idToken: string): Promise<AuthResponseDto> => {
     if (!user.isEmailVerified && emailVerified) user.isEmailVerified = true;
   }
 
+  const previousLoginAt = user.lastLoginAt;
   user.lastLoginAt = new Date();
   await authRepository.saveUser(user);
+
+  if (isNewUser) {
+    notifyWelcome(user).catch((err) => console.error('Failed to send welcome notification:', err));
+  } else if (isDormantReturn(previousLoginAt)) {
+    notifyWelcomeBack(user).catch((err) => console.error('Failed to send welcome-back notification:', err));
+  }
 
   return buildAuthResponse(user);
 };
@@ -309,7 +337,7 @@ export const verifyEmail = async (email: string, otp: string): Promise<AuthRespo
     throw new AppError('OTP expired. Request a new one.', 400);
   }
 
-  if (user.otp !== otp) {
+  if (!otpMatches(user.otp, otp)) {
     throw new AppError('Invalid OTP', 400);
   }
 
@@ -318,6 +346,8 @@ export const verifyEmail = async (email: string, otp: string): Promise<AuthRespo
   user.otpExpiresAt = undefined;
   user.lastLoginAt = new Date();
   await authRepository.saveUser(user);
+
+  notifyWelcome(user).catch((err) => console.error('Failed to send welcome notification:', err));
 
   return buildAuthResponse(user);
 };
@@ -385,7 +415,7 @@ export const verifyResetOtp = async (email: string, otp: string): Promise<Messag
     throw new AppError('OTP expired. Request a new one.', 400);
   }
 
-  if (user.resetOtp !== otp) {
+  if (!otpMatches(user.resetOtp, otp)) {
     throw new AppError('Invalid OTP', 400);
   }
 
@@ -413,7 +443,7 @@ export const resetWithOtp = async (
     throw new AppError('OTP expired. Request a new one.', 400);
   }
 
-  if (user.resetOtp !== otp) {
+  if (!otpMatches(user.resetOtp, otp)) {
     throw new AppError('Invalid OTP', 400);
   }
 
@@ -464,8 +494,7 @@ export const uploadAvatar = async (
     throw new AppError('User not found', 404);
   }
 
-  const base64 = file.buffer.toString('base64');
-  const dataUri = `data:${file.mimetype};base64,${base64}`;
+  const dataUri = await toImageDataUri(file);
   const result = await cloudinary.uploader.upload(dataUri, {
     resource_type: 'image',
     folder: 'smartmart/avatars',

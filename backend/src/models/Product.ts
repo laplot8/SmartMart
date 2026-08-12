@@ -8,6 +8,17 @@ export interface IProductImage {
   publicId: string;
 }
 
+export interface IProductVariant {
+  color: string;
+  // Only meaningful when the product's own `hasVariantPricing` is true —
+  // otherwise every color shares the product's base `price`.
+  priceOverride?: number;
+  images: IProductImage[];
+  // Optional per-color stock. When unset, the variant shares the product's
+  // base `stock` (i.e. color is purely cosmetic/image selection).
+  stock?: number;
+}
+
 // Common units of measurement a seller can sell a product by.
 export const PRODUCT_UNITS = [
   'pcs',
@@ -61,6 +72,22 @@ export interface IProduct extends IBaseDocument {
   // Hidden by an account-level suspend/delete action, independent of the
   // seller's own `status` choice — never touch `status` when toggling this.
   hiddenByAccountAction: boolean;
+  // Set the moment stock first hits 0 (status auto-transitions to
+  // 'out_of_stock' at the same time — see utils/stockStatus.ts), cleared the
+  // moment it's restocked. Drives the 10-day auto-deactivation job
+  // (jobs/productLifecycleJob.ts) — never touched for products the seller
+  // manually set to 'inactive', since those were never "out of stock" in
+  // the sense this field tracks.
+  outOfStockSince: Date | null;
+  // Color variants — fully optional/additive. A product with no `variants`
+  // behaves exactly as before (flat price/images/stock). See
+  // IProductVariant above.
+  variants?: IProductVariant[];
+  hasVariantPricing: boolean;
+  // How many days after delivery a refund can be requested for this
+  // product — dynamic per product, never hard-coded elsewhere (see
+  // orderService.requestRefund and sellerService.computeAvailableBalance).
+  refundPeriodDays: number;
 }
 
 interface IProductModel extends Model<IProduct> {
@@ -72,6 +99,16 @@ const productImageSchema = new Schema<IProductImage>(
   {
     url: { type: String, required: true },
     publicId: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+const productVariantSchema = new Schema<IProductVariant>(
+  {
+    color: { type: String, required: true, trim: true },
+    priceOverride: { type: Number, min: 0 },
+    images: { type: [productImageSchema], default: [] },
+    stock: { type: Number, min: 0 },
   },
   { _id: false },
 );
@@ -109,6 +146,10 @@ const ProductSchema = new Schema<IProduct, IProductModel>(
     totalRevenue: { type: Number, default: 0 },
     isDeleted: { type: Boolean, default: false },
     hiddenByAccountAction: { type: Boolean, default: false },
+    outOfStockSince: { type: Date, default: null },
+    variants: { type: [productVariantSchema], default: undefined },
+    hasVariantPricing: { type: Boolean, default: false },
+    refundPeriodDays: { type: Number, default: 7, min: 1, max: 365 },
   },
   { timestamps: true },
 );
@@ -123,6 +164,7 @@ ProductSchema.index({ price: 1 });
 ProductSchema.index({ createdAt: -1 });
 ProductSchema.index({ isFeatured: 1, status: 1 });
 ProductSchema.index({ isDeleted: 1 });
+ProductSchema.index({ status: 1, outOfStockSince: 1 });
 
 export const Product =
   (mongoose.models.Product as IProductModel) ||

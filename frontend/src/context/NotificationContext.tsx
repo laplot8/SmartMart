@@ -9,8 +9,22 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationApi, mapNotification, MappedNotification, ApiNotification } from '../features/notifications/api/notificationApi';
+import { resolveNotificationTarget } from '../features/notifications/utils/resolveNotificationTarget';
 import { logger } from '../utils/logger';
 import { useAuth } from './AuthContext';
+
+// Fire-and-forget with bounded retries, mirroring NotificationsListView's
+// callWithRetry — a markRead call that fails on a flaky connection is
+// retried a few times so the server (and therefore the badge count on next
+// fetch) converges with the optimistic local state set immediately below.
+const callWithRetry = (call: () => Promise<unknown>, attempts = 3): void => {
+  call().catch((e) => {
+    logger.error('NotificationContext: notification update failed', e);
+    if (attempts > 1) {
+      setTimeout(() => callWithRetry(call, attempts - 1), 2000);
+    }
+  });
+};
 
 export interface NotificationAction {
   label: string;
@@ -125,6 +139,11 @@ const DATA_TYPE_CATEGORY: Record<string, string> = {
   low_stock: 'Stock',
   seller_status: 'Seller',
   report_reply: 'Report',
+  report_rejected: 'Report',
+  welcome: 'Welcome',
+  welcome_back: 'Welcome',
+  seller_application_rejected: 'Seller',
+  seller_application_received: 'Seller',
 };
 const TOP_LEVEL_TYPE_CATEGORY: Record<string, string> = {
   order: 'Order',
@@ -142,9 +161,7 @@ const apiToOrderNotification = (n: MappedNotification): OrderNotification => {
     | { orderId?: string; type?: string; reportId?: string }
     | undefined;
   const orderId = typeof data?.orderId === 'string' ? data.orderId : undefined;
-  const reportId = typeof data?.reportId === 'string' ? data.reportId : undefined;
   const canTrack = !!orderId && !!data?.type && TRACKABLE_ORDER_DATA_TYPES.has(data.type);
-  const canViewReport = !!reportId && data?.type === 'report_reply';
   const category =
     (data?.type && DATA_TYPE_CATEGORY[data.type]) ||
     TOP_LEVEL_TYPE_CATEGORY[n.raw.type] ||
@@ -156,9 +173,16 @@ const apiToOrderNotification = (n: MappedNotification): OrderNotification => {
       { label: 'Track Order', screen: 'OrderTracking', params: { orderId } },
       { label: 'View Order', screen: 'MyOrders', params: { orderId } },
     );
-  }
-  if (canViewReport) {
-    actions.push({ label: 'View Report', screen: 'MyReports', params: { reportId } });
+  } else {
+    // Every other type this account can receive (report replies/rejections,
+    // seller application updates, etc.) is routed through the same
+    // resolver the push handler and admin/seller lists use, so the "View"
+    // CTA here never silently disappears just because this type wasn't
+    // special-cased for the order-tracking pair above.
+    const resolved = resolveNotificationTarget(data as Record<string, unknown>, { role: 'customer' });
+    if (resolved && resolved.stack === 'root' && resolved.screen) {
+      actions.push({ label: 'View', screen: resolved.screen, params: resolved.params });
+    }
   }
 
   return {
@@ -317,14 +341,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       setNotifications(prev =>
         prev.map(n => (n.id === id ? { ...n, read: true } : n)),
       );
-      if (isAuthenticated) notificationApi.markRead(id, 'user').catch(() => {});
+      if (isAuthenticated) callWithRetry(() => notificationApi.markRead(id, 'user'));
     },
     [isAuthenticated],
   );
 
   const markAllAsRead = useCallback(() => {
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-    if (isAuthenticated) notificationApi.markAllRead('user').catch(() => {});
+    if (isAuthenticated) callWithRetry(() => notificationApi.markAllRead('user'));
   }, [isAuthenticated]);
 
   // Called when a guest reaches the Login screen (however they got there) —

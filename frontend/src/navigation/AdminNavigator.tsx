@@ -21,6 +21,7 @@ import AdminReportsScreen from '../features/admin/screens/AdminReportsScreen';
 import AdminReportCategoryScreen from '../features/admin/screens/AdminReportCategoryScreen';
 import SellerApplicationsScreen from '../features/admin/screens/SellerApplicationsScreen';
 import CustomerChurnScreen from '../features/admin/screens/CustomerChurnScreen';
+import UserInterestsScreen from '../features/admin/screens/UserInterestsScreen';
 import { ReportCategory } from '../features/reports/api/reportApi';
 
 export type AdminStackParamList = {
@@ -39,11 +40,12 @@ export type AdminStackParamList = {
   CancelledOrders: undefined;
   AdminWithdrawals: undefined;
   Coupons: undefined;
-  AdminAnalytics: undefined;
+  AdminAnalytics: { scrollTo?: string } | undefined;
   AdminNotifications: undefined;
   AdminBanners: undefined;
   AdminBroadcast: undefined;
   CustomerChurn: undefined;
+  UserInterests: undefined;
 };
 
 const Stack = createNativeStackNavigator<AdminStackParamList>();
@@ -77,6 +79,7 @@ const AdminNavigator = () => {
       <Stack.Screen name="AdminBanners" component={AdminBannersScreen} options={{ title: 'Home Banners' }} />
       <Stack.Screen name="AdminBroadcast" component={AdminBroadcastScreen} options={{ title: 'Send Notification' }} />
       <Stack.Screen name="CustomerChurn" component={CustomerChurnScreen} options={{ title: 'Customer Churn' }} />
+      <Stack.Screen name="UserInterests" component={UserInterestsScreen} options={{ title: 'User Interests' }} />
       <Stack.Screen name="AdminReports" component={AdminReportsScreen} options={{ title: 'Reports' }} />
       <Stack.Screen name="AdminReportCategory" component={AdminReportCategoryScreen} options={{ title: 'Reports' }} />
       <Stack.Screen name="SellerApplications" component={SellerApplicationsScreen} options={{ title: 'Seller Applications' }} />

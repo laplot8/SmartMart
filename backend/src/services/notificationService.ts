@@ -1,4 +1,4 @@
-import { NotificationType, NotificationTarget } from '../models/Notification';
+import { NotificationType, NotificationTarget, INotification } from '../models/Notification';
 import { IOrder } from '../models/Order';
 import { IWithdrawal } from '../models/Withdrawal';
 import { IReview } from '../models/Review';
@@ -25,9 +25,11 @@ interface CreateNotificationParams {
   data?: Record<string, unknown>;
 }
 
-export const createNotification = async (params: CreateNotificationParams): Promise<void> => {
+export const createNotification = async (
+  params: CreateNotificationParams,
+): Promise<INotification | null> => {
   try {
-    await createNotificationDoc({
+    return await createNotificationDoc({
       title: params.title,
       body: params.body,
       type: params.type,
@@ -38,6 +40,7 @@ export const createNotification = async (params: CreateNotificationParams): Prom
     });
   } catch (err) {
     console.error('NotificationService: Failed to create notification', err);
+    return null;
   }
 };
 
@@ -62,76 +65,64 @@ const sendPushToUser = async (
   }
 };
 
-export const notifyOrderPlaced = async (order: IOrder): Promise<void> => {
-  const title = 'Order Confirmed';
-  const body = `Order #${order.orderNumber} has been placed successfully.`;
-  const data = { orderId: order._id.toString(), type: 'order_placed' };
+// Creates the DB notification first, then sends the push carrying that same
+// document's own _id (as `notificationId`) in its data payload. Without this,
+// a push-tap has no way to mark the specific notification read — it can only
+// navigate — which is what forced a second, in-app tap to actually clear it.
+const dispatch = async (params: CreateNotificationParams): Promise<INotification | null> => {
+  const doc = await createNotification(params);
+  const pushData: Record<string, string> = {
+    ...((params.data as Record<string, string> | undefined) ?? {}),
+  };
+  if (doc?._id) {
+    pushData.notificationId = (doc._id as { toString(): string }).toString();
+  }
+  await sendPushToUser(params.targetId, params.title, params.body, pushData);
+  return doc;
+};
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'order',
-      target: 'user',
-      targetId: order.userId.toString(),
-      data,
-    }),
-    sendPushToUser(order.userId.toString(), title, body, data),
-  ]);
+export const notifyOrderPlaced = async (order: IOrder): Promise<void> => {
+  await dispatch({
+    title: 'Order Confirmed',
+    body: `Order #${order.orderNumber} has been placed successfully.`,
+    type: 'order',
+    target: 'user',
+    targetId: order.userId.toString(),
+    data: { orderId: order._id.toString(), type: 'order_placed' },
+  });
 };
 
 export const notifyOrderShipped = async (order: IOrder): Promise<void> => {
-  const title = 'Order Shipped';
-  const body = `Order #${order.orderNumber} has been shipped!${order.trackingNumber ? ` Tracking: ${order.trackingNumber}` : ''}`;
-  const data = { orderId: order._id.toString(), type: 'order_shipped' };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'shipping',
-      target: 'user',
-      targetId: order.userId.toString(),
-      data,
-    }),
-    sendPushToUser(order.userId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Order Shipped',
+    body: `Order #${order.orderNumber} has been shipped!${order.trackingNumber ? ` Tracking: ${order.trackingNumber}` : ''}`,
+    type: 'shipping',
+    target: 'user',
+    targetId: order.userId.toString(),
+    data: { orderId: order._id.toString(), type: 'order_shipped' },
+  });
 };
 
 export const notifyOrderDelivered = async (order: IOrder): Promise<void> => {
-  const title = 'Order Delivered';
-  const body = `Order #${order.orderNumber} has been delivered. Enjoy your purchase!`;
-  const data = { orderId: order._id.toString(), type: 'order_delivered' };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'order',
-      target: 'user',
-      targetId: order.userId.toString(),
-      data,
-    }),
-    sendPushToUser(order.userId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Order Delivered',
+    body: `Order #${order.orderNumber} has been delivered. Enjoy your purchase!`,
+    type: 'order',
+    target: 'user',
+    targetId: order.userId.toString(),
+    data: { orderId: order._id.toString(), type: 'order_delivered' },
+  });
 };
 
 export const notifyOrderCancelled = async (order: IOrder): Promise<void> => {
-  const title = 'Order Cancelled';
-  const body = `Order #${order.orderNumber} has been cancelled.`;
-  const data = { orderId: order._id.toString(), type: 'order_cancelled' };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'order',
-      target: 'user',
-      targetId: order.userId.toString(),
-      data,
-    }),
-    sendPushToUser(order.userId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Order Cancelled',
+    body: `Order #${order.orderNumber} has been cancelled.`,
+    type: 'order',
+    target: 'user',
+    targetId: order.userId.toString(),
+    data: { orderId: order._id.toString(), type: 'order_cancelled' },
+  });
 };
 
 const dateTimeLabel = (date: Date | string): string =>
@@ -144,42 +135,30 @@ const dateTimeLabel = (date: Date | string): string =>
   });
 
 export const notifySellerOrderCancelled = async (order: IOrder): Promise<void> => {
-  const title = 'Order Cancelled by Customer';
   const body =
     `Order #${order.orderNumber}, placed on ${dateTimeLabel(order.createdAt)}, ` +
     `was cancelled by the customer on ${dateTimeLabel(new Date())}. ` +
     `Reason: ${cancelCategoryLabel(order.cancelCategory)}.`;
-  const data = { orderId: order._id.toString(), type: 'order_cancelled_seller' };
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'seller',
-      target: 'seller',
-      targetId: order.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(order.sellerId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Order Cancelled by Customer',
+    body,
+    type: 'seller',
+    target: 'seller',
+    targetId: order.sellerId.toString(),
+    data: { orderId: order._id.toString(), type: 'order_cancelled_seller' },
+  });
 };
 
 export const notifyRefundRequested = async (order: IOrder): Promise<void> => {
-  const title = 'Refund Request Submitted';
-  const body = `Your refund request for order #${order.orderNumber} has been submitted. Our team will review it shortly.`;
-  const data = { orderId: order._id.toString(), type: 'refund', refundStatus: 'requested' };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'refund',
-      target: 'user',
-      targetId: order.userId.toString(),
-      data,
-    }),
-    sendPushToUser(order.userId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Refund Request Submitted',
+    body: `Your refund request for order #${order.orderNumber} has been submitted. Our team will review it shortly.`,
+    type: 'refund',
+    target: 'user',
+    targetId: order.userId.toString(),
+    data: { orderId: order._id.toString(), type: 'refund', refundStatus: 'requested' },
+  });
 };
 
 export const notifyRefundStatusChange = async (
@@ -191,37 +170,26 @@ export const notifyRefundStatusChange = async (
   const body = approved
     ? `Great news! Your refund for order #${order.orderNumber} has been approved. The amount will be returned to you soon.`
     : `Your refund request for order #${order.orderNumber} was not approved. You can submit a new request from the order tracking page.`;
-  const data = { orderId: order._id.toString(), type: 'refund', refundStatus: order.refundStatus };
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'refund',
-      target: 'user',
-      targetId: order.userId.toString(),
-      data,
-    }),
-    sendPushToUser(order.userId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title,
+    body,
+    type: 'refund',
+    target: 'user',
+    targetId: order.userId.toString(),
+    data: { orderId: order._id.toString(), type: 'refund', refundStatus: order.refundStatus },
+  });
 };
 
 export const notifySellerNewOrder = async (order: IOrder): Promise<void> => {
-  const title = 'New Order';
-  const body = `New order #${order.orderNumber} has been placed. Total: $${order.total.toFixed(2)}`;
-  const data = { orderId: order._id.toString(), type: 'new_order' };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'seller',
-      target: 'seller',
-      targetId: order.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(order.sellerId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'New Order',
+    body: `New order #${order.orderNumber} has been placed. Total: $${order.total.toFixed(2)}`,
+    type: 'seller',
+    target: 'seller',
+    targetId: order.sellerId.toString(),
+    data: { orderId: order._id.toString(), type: 'new_order' },
+  });
 };
 
 export const notifyAdminRefundRequest = async (order: IOrder): Promise<void> => {
@@ -234,20 +202,16 @@ export const notifyAdminRefundRequest = async (order: IOrder): Promise<void> => 
     .lean();
 
   await Promise.all(
-    admins.map((admin) => {
-      const targetId = admin._id.toString();
-      return Promise.all([
-        createNotification({
-          title,
-          body,
-          type: 'refund',
-          target: 'admin',
-          targetId,
-          data,
-        }),
-        sendPushToUser(targetId, title, body, data),
-      ]);
-    }),
+    admins.map((admin) =>
+      dispatch({
+        title,
+        body,
+        type: 'refund',
+        target: 'admin',
+        targetId: admin._id.toString(),
+        data,
+      }),
+    ),
   );
 };
 
@@ -261,20 +225,16 @@ export const notifyAdminWithdrawalRequest = async (withdrawal: IWithdrawal): Pro
     .lean();
 
   await Promise.all(
-    admins.map((admin) => {
-      const targetId = admin._id.toString();
-      return Promise.all([
-        createNotification({
-          title,
-          body,
-          type: 'withdrawal',
-          target: 'admin',
-          targetId,
-          data,
-        }),
-        sendPushToUser(targetId, title, body, data),
-      ]);
-    }),
+    admins.map((admin) =>
+      dispatch({
+        title,
+        body,
+        type: 'withdrawal',
+        target: 'admin',
+        targetId: admin._id.toString(),
+        data,
+      }),
+    ),
   );
 };
 
@@ -283,32 +243,35 @@ export const notifyAccountSuspended = async (
   endsAt: Date,
   reason?: string,
 ): Promise<void> => {
-  const title = 'Account Suspended';
   const untilStr = endsAt.toLocaleDateString();
   const body = reason
     ? `Your account has been suspended until ${untilStr}. Reason: ${reason}`
     : `Your account has been suspended until ${untilStr}.`;
-  const data = { type: 'account_suspended', endsAt: endsAt.toISOString() };
   const target: NotificationTarget = user.role === 'seller' ? 'seller' : 'user';
   const userId = (user._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({ title, body, type: 'suspension', target, targetId: userId, data }),
-    sendPushToUser(userId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Account Suspended',
+    body,
+    type: 'suspension',
+    target,
+    targetId: userId,
+    data: { type: 'account_suspended', endsAt: endsAt.toISOString() },
+  });
 };
 
 export const notifySuspensionLifted = async (user: IUser): Promise<void> => {
-  const title = 'Suspension Lifted';
-  const body = 'Your account suspension has ended. You have full access again.';
-  const data = { type: 'suspension_lifted' };
   const target: NotificationTarget = user.role === 'seller' ? 'seller' : 'user';
   const userId = (user._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({ title, body, type: 'suspension', target, targetId: userId, data }),
-    sendPushToUser(userId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Suspension Lifted',
+    body: 'Your account suspension has ended. You have full access again.',
+    type: 'suspension',
+    target,
+    targetId: userId,
+    data: { type: 'suspension_lifted' },
+  });
 };
 
 // Distinct from notifyAccountSuspended: the seller can still log in and
@@ -318,191 +281,141 @@ export const notifySellerDashboardSuspended = async (
   user: IUser,
   reason?: string,
 ): Promise<void> => {
-  const title = 'Seller Account Locked';
   const body = reason
     ? `Your seller dashboard has been locked. Reason: ${reason}`
     : 'Your seller dashboard has been locked pending review.';
-  const data = { type: 'seller_dashboard_suspended' };
   const userId = (user._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'suspension',
-      target: 'seller',
-      targetId: userId,
-      data,
-    }),
-    sendPushToUser(userId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Seller Account Locked',
+    body,
+    type: 'suspension',
+    target: 'seller',
+    targetId: userId,
+    data: { type: 'seller_dashboard_suspended' },
+  });
 };
 
 export const notifySellerDashboardLifted = async (user: IUser): Promise<void> => {
-  const title = 'Seller Account Reinstated';
-  const body = 'Your seller dashboard has been unlocked. You have full access again.';
-  const data = { type: 'seller_dashboard_lifted' };
   const userId = (user._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'suspension',
-      target: 'seller',
-      targetId: userId,
-      data,
-    }),
-    sendPushToUser(userId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Seller Account Reinstated',
+    body: 'Your seller dashboard has been unlocked. You have full access again.',
+    type: 'suspension',
+    target: 'seller',
+    targetId: userId,
+    data: { type: 'seller_dashboard_lifted' },
+  });
 };
 
 export const notifyWithdrawalAutoFiled = async (withdrawal: IWithdrawal): Promise<void> => {
-  const title = 'Withdrawal Filed Automatically';
-  const body = `We've filed a withdrawal request for your available balance ($${withdrawal.amount.toFixed(2)}) since your account was suspended. Our team will process it shortly.`;
-  const data = { withdrawalId: withdrawal._id.toString(), type: 'withdrawal_auto_filed' };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'withdrawal',
-      target: 'seller',
-      targetId: withdrawal.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(withdrawal.sellerId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Withdrawal Filed Automatically',
+    body: `We've filed a withdrawal request for your available balance ($${withdrawal.amount.toFixed(2)}) since your account was suspended. Our team will process it shortly.`,
+    type: 'withdrawal',
+    target: 'seller',
+    targetId: withdrawal.sellerId.toString(),
+    data: { withdrawalId: withdrawal._id.toString(), type: 'withdrawal_auto_filed' },
+  });
 };
 
 export const notifyPendingWithdrawalReminder = async (withdrawal: IWithdrawal): Promise<void> => {
-  const title = 'Withdrawal Pending';
-  const body = `You have a pending withdrawal request of $${withdrawal.amount.toFixed(2)}. Please confirm your payout details so our team can process it.`;
-  const data = { withdrawalId: withdrawal._id.toString(), type: 'withdrawal_reminder' };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'withdrawal',
-      target: 'seller',
-      targetId: withdrawal.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(withdrawal.sellerId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Withdrawal Pending',
+    body: `You have a pending withdrawal request of $${withdrawal.amount.toFixed(2)}. Please confirm your payout details so our team can process it.`,
+    type: 'withdrawal',
+    target: 'seller',
+    targetId: withdrawal.sellerId.toString(),
+    data: { withdrawalId: withdrawal._id.toString(), type: 'withdrawal_reminder' },
+  });
 };
 
 export const notifyWithdrawalStatusChange = async (
   withdrawal: IWithdrawal,
   statusLabel: string,
 ): Promise<void> => {
-  const title = 'Withdrawal Update';
-  const body = `Your withdrawal of $${withdrawal.amount.toFixed(2)} was ${statusLabel}.`;
-  const data = {
-    withdrawalId: withdrawal._id.toString(),
+  await dispatch({
+    title: 'Withdrawal Update',
+    body: `Your withdrawal of $${withdrawal.amount.toFixed(2)} was ${statusLabel}.`,
     type: 'withdrawal',
-    status: withdrawal.status,
-  };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
+    target: 'seller',
+    targetId: withdrawal.sellerId.toString(),
+    data: {
+      withdrawalId: withdrawal._id.toString(),
       type: 'withdrawal',
-      target: 'seller',
-      targetId: withdrawal.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(withdrawal.sellerId.toString(), title, body, data),
-  ]);
+      status: withdrawal.status,
+    },
+  });
 };
 
 export const notifyNewReview = async (
   review: IReview,
   product: { _id: { toString(): string }; name: string },
 ): Promise<void> => {
-  const title = 'New Review';
-  const body = `${product.name} received a ${review.rating}-star review.`;
-  const data = {
-    productId: product._id.toString(),
-    reviewId: review._id.toString(),
-    type: 'new_review',
-  };
-
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'seller',
-      target: 'seller',
-      targetId: review.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(review.sellerId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'New Review',
+    body: `${product.name} received a ${review.rating}-star review.`,
+    type: 'seller',
+    target: 'seller',
+    targetId: review.sellerId.toString(),
+    data: {
+      productId: product._id.toString(),
+      reviewId: review._id.toString(),
+      type: 'new_review',
+    },
+  });
 };
 
 export const notifySellerApprovalStatus = async (
   seller: IUser,
   statusLabel: string,
 ): Promise<void> => {
-  const title = 'Seller Account Update';
-  const body = `Your seller account was ${statusLabel}.`;
-  const data = { type: 'seller_status', status: statusLabel };
+  const userId = (seller._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'seller',
-      target: 'seller',
-      targetId: (seller._id as { toString(): string }).toString(),
-      data,
-    }),
-    sendPushToUser((seller._id as { toString(): string }).toString(), title, body, data),
-  ]);
+  await dispatch({
+    title: 'Seller Account Update',
+    body: `Your seller account was ${statusLabel}.`,
+    type: 'seller',
+    target: 'seller',
+    targetId: userId,
+    data: { type: 'seller_status', status: statusLabel },
+  });
 };
 
 export const notifySellerApplicationReceived = async (user: IUser): Promise<void> => {
-  const title = 'Application Received';
-  const body =
-    "We've received your seller application. Our team will review it within 24-48 hours (it may take longer).";
-  const data = { type: 'seller_application_received' };
   const userId = (user._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({ title, body, type: 'seller', target: 'user', targetId: userId, data }),
-    sendPushToUser(userId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Application Received',
+    body: "We've received your seller application. Our team will review it within 24-48 hours (it may take longer).",
+    type: 'seller',
+    target: 'user',
+    targetId: userId,
+    data: { type: 'seller_application_received' },
+  });
 };
 
 export const notifyAdminNewSellerApplication = async (user: IUser): Promise<void> => {
   const title = 'New Seller Application';
   const body = `${user.firstName} ${user.lastName} applied to become a seller.`;
-  const data = {
-    type: 'seller_application_new',
-    userId: (user._id as { toString(): string }).toString(),
-  };
+  const applicantId = (user._id as { toString(): string }).toString();
+  const data = { type: 'seller_application_new', userId: applicantId };
 
   const admins = await User.find({ role: 'admin', isDeleted: { $ne: true } })
     .select('_id')
     .lean();
   await Promise.all(
-    admins.map((admin) => {
-      const targetId = admin._id.toString();
-      return Promise.all([
-        createNotification({
-          title,
-          body,
-          type: 'seller',
-          target: 'admin',
-          targetId,
-          data,
-        }),
-        sendPushToUser(targetId, title, body, data),
-      ]);
-    }),
+    admins.map((admin) =>
+      dispatch({
+        title,
+        body,
+        type: 'seller',
+        target: 'admin',
+        targetId: admin._id.toString(),
+        data,
+      }),
+    ),
   );
 };
 
@@ -511,55 +424,68 @@ export const notifyAdminNewSellerApplication = async (user: IUser): Promise<void
 // refresh its access token before seller-only routes will work — the JWT
 // issued at last login still carries the old `role: 'customer'` claim.
 export const notifySellerApplicationApproved = async (user: IUser): Promise<void> => {
-  const title = "Congrats — You're Approved!";
-  const body =
-    "Your seller application was approved. We're excited to have you on the platform — please use it responsibly.";
-  const data = {
-    type: 'seller_application_approved',
-    showSellerTerms: 'true',
-    forceTokenRefresh: 'true',
-  };
   const userId = (user._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({ title, body, type: 'seller', target: 'seller', targetId: userId, data }),
-    sendPushToUser(userId, title, body, data),
-  ]);
+  await dispatch({
+    title: "Congrats — You're Approved!",
+    body: "Your seller application was approved. We're excited to have you on the platform — please use it responsibly.",
+    type: 'seller',
+    target: 'seller',
+    targetId: userId,
+    data: {
+      type: 'seller_application_approved',
+      showSellerTerms: 'true',
+      forceTokenRefresh: 'true',
+    },
+  });
 };
 
+// data.type routes the frontend straight to the Become-a-Seller screen so
+// the user can immediately submit a corrected application — see
+// resolveNotificationTarget on the client for the actual routing.
 export const notifySellerApplicationRejected = async (
   user: IUser,
   reason?: string,
 ): Promise<void> => {
-  const title = 'Seller Application Update';
   const body = reason
-    ? `Your seller application was not approved. Reason: ${reason}`
-    : 'Your seller application was not approved.';
-  const data = { type: 'seller_application_rejected' };
+    ? `Your seller application was not approved. Reason: ${reason} You can submit another application any time.`
+    : 'Your seller application was not approved. You can submit another application any time.';
   const userId = (user._id as { toString(): string }).toString();
 
-  await Promise.all([
-    createNotification({ title, body, type: 'seller', target: 'user', targetId: userId, data }),
-    sendPushToUser(userId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Seller Application Update',
+    body,
+    type: 'seller',
+    target: 'user',
+    targetId: userId,
+    data: { type: 'seller_application_rejected', reason: reason ?? '' },
+  });
 };
 
 export const notifyOrderReceived = async (order: IOrder): Promise<void> => {
-  const title = 'Order Received';
-  const body = `Order #${order.orderNumber} was marked received by the customer.`;
-  const data = { orderId: order._id.toString(), type: 'order_received' };
+  await dispatch({
+    title: 'Order Received',
+    body: `Order #${order.orderNumber} was marked received by the customer.`,
+    type: 'order',
+    target: 'seller',
+    targetId: order.sellerId.toString(),
+    data: { orderId: order._id.toString(), type: 'order_received' },
+  });
+};
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'order',
-      target: 'seller',
-      targetId: order.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(order.sellerId.toString(), title, body, data),
-  ]);
+// Daily reminder while an order sits in 'delivered' without the customer
+// marking it 'received' — called from a cron job (see
+// jobs/orderReceiptReminderJob.ts), which is responsible for throttling
+// this to at most once per day per order so it never spams.
+export const notifyOrderReceivedReminder = async (order: IOrder): Promise<void> => {
+  await dispatch({
+    title: 'Did your order arrive?',
+    body: `Order #${order.orderNumber} was marked delivered. Please confirm you received it so your refund window stays accurate.`,
+    type: 'order',
+    target: 'user',
+    targetId: order.userId.toString(),
+    data: { orderId: order._id.toString(), type: 'order_delivered_reminder' },
+  });
 };
 
 export const notifyLowStock = async (product: IProduct): Promise<void> => {
@@ -568,23 +494,45 @@ export const notifyLowStock = async (product: IProduct): Promise<void> => {
   const body = isOutOfStock
     ? `${product.name} is now out of stock.`
     : `${product.name} is running low — only ${product.stock} left.`;
-  const data = {
-    productId: product._id.toString(),
-    type: 'low_stock',
-    stock: String(product.stock),
-  };
 
-  await Promise.all([
-    createNotification({
-      title,
-      body,
-      type: 'seller',
-      target: 'seller',
-      targetId: product.sellerId.toString(),
-      data,
-    }),
-    sendPushToUser(product.sellerId.toString(), title, body, data),
-  ]);
+  await dispatch({
+    title,
+    body,
+    type: 'seller',
+    target: 'seller',
+    targetId: product.sellerId.toString(),
+    data: {
+      productId: product._id.toString(),
+      type: 'low_stock',
+      stock: String(product.stock),
+    },
+  });
+};
+
+// Fires to every admin when a product runs out of stock, distinct from
+// notifyLowStock (which only tells the seller) — prompts admin to nudge the
+// seller to restock or remove the listing before the 10-day auto-removal
+// job (see jobs/productLifecycleJob.ts) deactivates it.
+export const notifyAdminOutOfStock = async (product: IProduct): Promise<void> => {
+  const title = 'Product Out of Stock';
+  const body = `"${product.name}" is out of stock. Ask the seller to update stock or remove the listing.`;
+  const data = { productId: product._id.toString(), type: 'product_out_of_stock' };
+
+  const admins = await User.find({ role: 'admin', isDeleted: { $ne: true } })
+    .select('_id')
+    .lean();
+  await Promise.all(
+    admins.map((admin) =>
+      dispatch({
+        title,
+        body,
+        type: 'system',
+        target: 'admin',
+        targetId: admin._id.toString(),
+        data,
+      }),
+    ),
+  );
 };
 
 const targetForRole = (role: string): NotificationTarget => {
@@ -600,20 +548,19 @@ export const notifyBroadcast = async (
   body: string,
   type: 'promotion' | 'system',
   audience: BroadcastAudience = 'all',
+  navigateTo?: string,
 ): Promise<void> => {
   const filter = audience === 'all' ? {} : { role: audience };
   const users = await User.find({ ...filter, isDeleted: { $ne: true } })
     .select('_id role')
     .lean();
-  const data = { type: 'broadcast' };
+  const data: Record<string, string> = { type: 'broadcast' };
+  if (navigateTo) data.navigateTo = navigateTo;
 
   await Promise.all(
     users.map((u) => {
       const targetId = (u._id as { toString(): string }).toString();
-      return Promise.all([
-        createNotification({ title, body, type, target: targetForRole(u.role), targetId, data }),
-        sendPushToUser(targetId, title, body, data),
-      ]);
+      return dispatch({ title, body, type, target: targetForRole(u.role), targetId, data });
     }),
   );
 };
@@ -630,19 +577,40 @@ export const notifyChurnOffer = async (
   const data = { type: 'churn_offer', ...extraData };
   await Promise.all(
     userIds.map((userId) =>
-      Promise.all([
-        createNotification({
-          title,
-          body,
-          type: 'promotion',
-          target: 'user',
-          targetId: userId,
-          data,
-        }),
-        sendPushToUser(userId, title, body, data),
-      ]),
+      dispatch({ title, body, type: 'promotion', target: 'user', targetId: userId, data }),
     ),
   );
+};
+
+// Fired once on first email verification (registration) and once on Google
+// first-sign-in — the true "account activated" moment, since register()
+// alone only creates an unverified account. See authService.verifyEmail /
+// authService.googleAuth.
+export const notifyWelcome = async (user: IUser): Promise<void> => {
+  const userId = (user._id as { toString(): string }).toString();
+  await dispatch({
+    title: 'Welcome to SmartMart',
+    body: `Hi ${user.firstName}, welcome to SmartMart! Start exploring products picked for you.`,
+    type: 'system',
+    target: 'user',
+    targetId: userId,
+    data: { type: 'welcome' },
+  });
+};
+
+// Fired on login when the account has been dormant for a while (see
+// WELCOME_BACK_DORMANCY_DAYS in authService) — not on every login, since
+// that would just be noise for daily-active users.
+export const notifyWelcomeBack = async (user: IUser): Promise<void> => {
+  const userId = (user._id as { toString(): string }).toString();
+  await dispatch({
+    title: 'Welcome Back',
+    body: `Good to see you again, ${user.firstName}! Check out what's new since your last visit.`,
+    type: 'system',
+    target: 'user',
+    targetId: userId,
+    data: { type: 'welcome_back' },
+  });
 };
 
 const REPORT_CATEGORY_LABELS: Record<ReportCategory, string> = {
@@ -657,21 +625,22 @@ export const notifySellerNewReport = async (
   report: IReport,
   product: { name: string },
 ): Promise<void> => {
-  const title = 'Product Reported';
   const categoryLabel = REPORT_CATEGORY_LABELS[report.category] ?? 'Report';
   const body = `A customer reported "${product.name}" for ${categoryLabel}. Reason: ${report.reason}`;
-  const data = {
-    reportId: report._id.toString(),
-    productId: report.productId.toString(),
-    category: report.category,
-    type: 'new_report',
-  };
-  const sellerId = report.sellerId.toString();
 
-  await Promise.all([
-    createNotification({ title, body, type: 'report', target: 'seller', targetId: sellerId, data }),
-    sendPushToUser(sellerId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Product Reported',
+    body,
+    type: 'report',
+    target: 'seller',
+    targetId: report.sellerId.toString(),
+    data: {
+      reportId: report._id.toString(),
+      productId: report.productId.toString(),
+      category: report.category,
+      type: 'new_report',
+    },
+  });
 };
 
 // Fires once when a seller's open-report count crosses 10 — a pattern
@@ -689,20 +658,16 @@ export const notifyAdminReportThreshold = async (
     .select('_id')
     .lean();
   await Promise.all(
-    admins.map((admin) => {
-      const targetId = admin._id.toString();
-      return Promise.all([
-        createNotification({
-          title,
-          body,
-          type: 'report',
-          target: 'admin',
-          targetId,
-          data,
-        }),
-        sendPushToUser(targetId, title, body, data),
-      ]);
-    }),
+    admins.map((admin) =>
+      dispatch({
+        title,
+        body,
+        type: 'report',
+        target: 'admin',
+        targetId: admin._id.toString(),
+        data,
+      }),
+    ),
   );
 };
 
@@ -721,20 +686,16 @@ export const notifyAdminConsiderSuspension = async (
     .select('_id')
     .lean();
   await Promise.all(
-    admins.map((admin) => {
-      const targetId = admin._id.toString();
-      return Promise.all([
-        createNotification({
-          title,
-          body,
-          type: 'report',
-          target: 'admin',
-          targetId,
-          data,
-        }),
-        sendPushToUser(targetId, title, body, data),
-      ]);
-    }),
+    admins.map((admin) =>
+      dispatch({
+        title,
+        body,
+        type: 'report',
+        target: 'admin',
+        targetId: admin._id.toString(),
+        data,
+      }),
+    ),
   );
 };
 
@@ -750,7 +711,6 @@ export const notifySellerStrikeWarning = async (
     productNames: string[];
   },
 ): Promise<void> => {
-  const title = 'Warning: Reports Against Your Account';
   const categoryBreakdown = Object.entries(summary.byCategory)
     .map(
       ([category, count]) =>
@@ -762,50 +722,60 @@ export const notifySellerStrikeWarning = async (
     `You currently have ${summary.total} open report${summary.total === 1 ? '' : 's'} against your account ` +
     `(${categoryBreakdown}). Affected product${summary.productNames.length === 1 ? '' : 's'}: ${productList}. ` +
     `Please address these issues — continued reports may result in a suspension.`;
-  const data = {
-    type: 'seller_strike_warning',
-    total: String(summary.total),
-    sellerId,
-  };
 
-  await Promise.all([
-    createNotification({ title, body, type: 'report', target: 'seller', targetId: sellerId, data }),
-    sendPushToUser(sellerId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Warning: Reports Against Your Account',
+    body,
+    type: 'report',
+    target: 'seller',
+    targetId: sellerId,
+    data: { type: 'seller_strike_warning', total: String(summary.total), sellerId },
+  });
+};
+
+// Fired when Admin rejects a report as invalid/unfounded — distinct from
+// notifyReportReply (a thread message) since this is a terminal status
+// change with a required reason, and it also feeds the reporter's honor
+// score (see utils/honorScore.ts).
+export const notifyReportRejected = async (report: IReport, reason: string): Promise<void> => {
+  await dispatch({
+    title: 'Report Rejected',
+    body: `Your report was reviewed and rejected. Reason: ${reason}`,
+    type: 'report',
+    target: 'user',
+    targetId: report.reporterId.toString(),
+    data: { reportId: report._id.toString(), type: 'report_rejected' },
+  });
 };
 
 export const notifyReportReply = async (
   report: IReport,
   repliedBy: 'seller' | 'admin',
 ): Promise<void> => {
-  const title = 'Report Update';
   const body =
     repliedBy === 'seller'
       ? 'The seller replied to your report.'
       : 'Our team replied to your report.';
-  const data = { reportId: report._id.toString(), type: 'report_reply' };
-  const reporterId = report.reporterId.toString();
+  const reporterData = { reportId: report._id.toString(), type: 'report_reply' };
 
-  await Promise.all([
-    createNotification({ title, body, type: 'report', target: 'user', targetId: reporterId, data }),
-    sendPushToUser(reporterId, title, body, data),
-  ]);
+  await dispatch({
+    title: 'Report Update',
+    body,
+    type: 'report',
+    target: 'user',
+    targetId: report.reporterId.toString(),
+    data: reporterData,
+  });
 
   // Keep the seller in the loop when admin posts into the thread too.
   if (repliedBy === 'admin') {
-    const sellerTitle = 'Report Update';
-    const sellerBody = 'Our team replied to a report against one of your products.';
-    const sellerId = report.sellerId.toString();
-    await Promise.all([
-      createNotification({
-        title: sellerTitle,
-        body: sellerBody,
-        type: 'report',
-        target: 'seller',
-        targetId: sellerId,
-        data,
-      }),
-      sendPushToUser(sellerId, sellerTitle, sellerBody, data),
-    ]);
+    await dispatch({
+      title: 'Report Update',
+      body: 'Our team replied to a report against one of your products.',
+      type: 'report',
+      target: 'seller',
+      targetId: report.sellerId.toString(),
+      data: reporterData,
+    });
   }
 };

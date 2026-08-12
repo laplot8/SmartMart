@@ -70,6 +70,32 @@ export const SEMANTIC = {
   muted: '#888888',
 } as const;
 
+// Fixed-order categorical palette for multi-series charts (pie/donut
+// legends, status/category breakdowns). Assign by index in this order —
+// never cycle or reassign per-render, so a given slice/series keeps the
+// same color across re-renders and filters. Colorblind-safe (Okabe-Ito
+// derived): passes the dataviz-skill palette validator (lightness band,
+// chroma floor, CVD adjacent-pair separation, normal-vision floor) against
+// a light surface — see scripts/validate_palette.js in the dataviz skill.
+// A category beyond this list should fold into "Other" (muted, below)
+// rather than generating a new hue.
+export const CHART_PALETTE = [
+  '#0072B2', // blue
+  '#E69F00', // amber
+  '#009E73', // teal green
+  '#D55E00', // vermillion
+  '#CC79A7', // pink
+  '#56B4E9', // sky blue
+  '#8B5CF6', // violet
+] as const;
+
+// Color for an "Other"/overflow bucket — deliberately outside CHART_PALETTE
+// so it never collides with a real category's assigned hue.
+export const CHART_OTHER_COLOR = '#6B7280';
+
+export const getCategoricalColor = (index: number): string =>
+  CHART_PALETTE[index % CHART_PALETTE.length];
+
 
 export const shadow = (level: 1 | 2 | 3 = 2) => {
   const presets = {

@@ -54,6 +54,33 @@ export const updateProduct = async (
   }
 };
 
+export const addVariantImages = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    if (!files.length) {
+      res.status(400).json({ success: false, error: { message: 'At least one image is required' } });
+      return;
+    }
+    const result = await sellerService.addVariantImages(
+      req.user.userId,
+      req.params.id,
+      req.params.color,
+      files,
+    );
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteProduct = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -204,8 +231,10 @@ export const getAnalytics = async (
       res.status(401).json({ success: false, error: { message: 'Authentication required' } });
       return;
     }
-    const period = typeof req.query.period === 'string' ? req.query.period : 'month';
-    const result = await sellerService.getAnalytics(req.user.userId, period);
+    const result = await sellerService.getAnalytics(
+      req.user.userId,
+      req.query as { period?: string; startDate?: string; endDate?: string },
+    );
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

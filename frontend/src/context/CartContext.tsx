@@ -132,16 +132,23 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
     await loadCart();
   }, [loadCart]);
 
+  // Two cart lines for the same product but different colors are distinct
+  // purchases (different stock pool, possibly different price) — the merge
+  // key includes `selectedColor` so adding "Blue" then "Black" creates two
+  // lines instead of silently bumping one line's quantity into the wrong
+  // color.
+  const cartLineKey = (p: any) => `${p.id || p._id}::${p.selectedColor ?? ''}`;
+
   const addToCart = useCallback(async (product: any, quantity: number = 1) => {
     const userId = userIdRef.current;
     const stock = product.stock || 99;
     setItems(prev => {
-      const existing = prev.find(item => (item.product.id || item.product._id) === (product.id || product._id));
+      const existing = prev.find(item => cartLineKey(item.product) === cartLineKey(product));
       let newItems: CartItem[];
       if (existing) {
         const newQty = Math.min(existing.quantity + quantity, stock);
         newItems = prev.map(item =>
-          (item.product.id || item.product._id) === (product.id || product._id)
+          cartLineKey(item.product) === cartLineKey(product)
             ? { ...item, quantity: newQty }
             : item,
         );
@@ -215,6 +222,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
           items: orderItems.map(item => ({
             productId: item.product.id || item.product._id,
             quantity: item.quantity,
+            color: item.product.selectedColor || undefined,
           })),
           shippingAddress,
           paymentMethod: paymentMethod || 'cod',

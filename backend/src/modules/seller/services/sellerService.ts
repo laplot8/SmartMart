@@ -14,7 +14,23 @@ import {
 import * as sellerRepository from '../repositories/sellerRepository';
 import * as reportRepository from '../../reports/repositories/reportRepository';
 import cloudinary from '../../../config/cloudinary';
+import { toImageDataUri } from '../../../utils/imageUpload';
 import type { IProduct } from '../../../models/Product';
+import { Product } from '../../../models/Product';
+import { User } from '../../../models/User';
+import { reconcileStockStatus } from '../../../utils/stockStatus';
+import {
+  AnalyticsPeriodQuery,
+  resolveAnalyticsPeriod,
+  trendPct,
+  sumRevenueAndCount,
+  getRevenueBuckets,
+  bucketLabel,
+  getOrderStatusDistribution,
+  getCategoryPerformance,
+  getTopBottomProducts,
+  getRefundAnalytics,
+} from '../../../utils/analyticsService';
 
 interface ListQuery {
   page?: string;
@@ -23,6 +39,11 @@ interface ListQuery {
   status?: string;
 }
 
+// Deliberately excludes 'isFeatured': that's marketplace-wide placement, not
+// something a seller should be able to grant themselves by just including it
+// in a create/update request — there's currently no admin-side curation
+// endpoint either, so until one exists this field simply isn't
+// client-settable from either side.
 type ProductBody = Partial<
   Pick<
     IProduct,
@@ -36,9 +57,11 @@ type ProductBody = Partial<
     | 'unit'
     | 'stock'
     | 'images'
-    | 'isFeatured'
     | 'tags'
     | 'status'
+    | 'variants'
+    | 'hasVariantPricing'
+    | 'refundPeriodDays'
   >
 >;
 
@@ -137,9 +160,11 @@ export const createProduct = async (
     unit,
     stock,
     images,
-    isFeatured,
     tags,
     status,
+    variants,
+    hasVariantPricing,
+    refundPeriodDays,
   } = body;
 
   if (
@@ -190,9 +215,15 @@ export const createProduct = async (
     sellerId: new Types.ObjectId(userId),
     sku,
     status: status || 'active',
-    isFeatured: isFeatured || false,
     tags: tags || [],
+    variants: variants?.length
+      ? variants.map((v) => ({ ...v, images: [] }))
+      : undefined,
+    hasVariantPricing: hasVariantPricing || false,
+    refundPeriodDays: refundPeriodDays ?? 7,
   });
+
+  await reconcileStockStatus(product);
 
   return { product };
 };
@@ -218,9 +249,11 @@ export const updateProduct = async (userId: string, productId: string, body: Pro
     unit,
     stock,
     images,
-    isFeatured,
     tags,
     status,
+    variants,
+    hasVariantPricing,
+    refundPeriodDays,
   } = body;
 
   const previousStock = product.stock;
@@ -248,9 +281,21 @@ export const updateProduct = async (userId: string, productId: string, body: Pro
   }
   if (stock !== undefined) product.stock = stock;
   if (images !== undefined) product.images = images;
-  if (isFeatured !== undefined) product.isFeatured = isFeatured;
   if (tags !== undefined) product.tags = tags;
   if (status !== undefined) product.status = status;
+  if (hasVariantPricing !== undefined) product.hasVariantPricing = hasVariantPricing;
+  if (refundPeriodDays !== undefined) product.refundPeriodDays = refundPeriodDays;
+  // Merge by color rather than replacing wholesale — this endpoint never
+  // carries variant images (those are managed one color at a time via
+  // POST /seller/products/:id/variants/:color/images), so a submitted
+  // variant list must preserve whatever images the matching existing color
+  // already has instead of silently wiping them out.
+  if (variants !== undefined) {
+    const existingByColor = new Map((product.variants ?? []).map((v) => [v.color, v]));
+    product.variants = variants.length
+      ? variants.map((v) => ({ ...v, images: existingByColor.get(v.color)?.images ?? [] }))
+      : undefined;
+  }
 
   await sellerRepository.saveProduct(product);
 
@@ -258,6 +303,9 @@ export const updateProduct = async (userId: string, productId: string, body: Pro
   // on every subsequent edit while it stays there.
   if (stock !== undefined && stock <= LOW_STOCK_THRESHOLD && previousStock > LOW_STOCK_THRESHOLD) {
     notifyLowStock(product);
+  }
+  if (stock !== undefined) {
+    await reconcileStockStatus(product);
   }
 
   return { product };
@@ -323,18 +371,61 @@ export const updateOrderStatus = async (userId: string, orderId: string, status:
   return { order: updated };
 };
 
+// Revenue only becomes withdrawable once the applicable refund window has
+// fully elapsed — dynamic per product (Product.refundPeriodDays), never a
+// hard-coded number. This also makes a separate "clawback after payout"
+// mechanism unnecessary: `orderService.requestRefund` already refuses any
+// refund request once the same window has closed, so an order can only
+// reach 'available' here after it's no longer possible for a NEW refund to
+// be requested against it. The one case that still needs excluding
+// explicitly is a refund that was requested *before* the window closed and
+// is still awaiting admin's approve/reject decision — that money stays held
+// until it's resolved one way or the other, same as an approved (refunded)
+// order stays excluded permanently.
 export const computeAvailableBalance = async (userId: string) => {
   const allOrders = await sellerRepository.findSellerEarningsOrders({
     sellerId: userId,
     status: { $ne: 'cancelled' },
   });
-  const totalPaid = allOrders
-    .filter((o) => o.status === 'delivered')
+  const deliveredOrders = allOrders.filter((o) => o.status === 'delivered' && o.deliveredAt);
+
+  const refundPeriodByProduct = await getRefundPeriodMap(
+    deliveredOrders.flatMap((o) => o.items.map((i) => i.productId.toString())),
+  );
+
+  const now = Date.now();
+  const releasedOrders = deliveredOrders.filter((o) => {
+    if (o.refundStatus === 'approved' || o.refundStatus === 'requested') return false;
+    const refundPeriodDays = Math.min(
+      ...o.items.map((i) => refundPeriodByProduct.get(i.productId.toString()) ?? 7),
+    );
+    const windowEndMs = new Date(o.deliveredAt as Date).getTime() + refundPeriodDays * 24 * 60 * 60 * 1000;
+    return now >= windowEndMs;
+  });
+
+  const totalPaid = releasedOrders.reduce((sum, o) => sum + o.total, 0);
+  // Revenue still inside its hold window (or awaiting a refund decision) —
+  // surfaced separately so the seller-facing UI can show it as "pending"
+  // rather than silently omitting it.
+  const totalHeld = deliveredOrders
+    .filter((o) => !releasedOrders.includes(o))
     .reduce((sum, o) => sum + o.total, 0);
+
   const { pending: pendingWithdrawals, paid: totalWithdrawn } =
     await sellerRepository.sumActiveWithdrawals(userId);
   const availableBalance = Math.max(0, totalPaid - pendingWithdrawals - totalWithdrawn);
-  return { totalPaid, totalWithdrawn, availableBalance };
+  return { totalPaid, totalHeld, totalWithdrawn, availableBalance };
+};
+
+// Small helper: batch-fetch refundPeriodDays for a set of product ids,
+// deduped, in one query.
+const getRefundPeriodMap = async (productIds: string[]): Promise<Map<string, number>> => {
+  const uniqueIds = [...new Set(productIds)];
+  if (uniqueIds.length === 0) return new Map();
+  const products = await Product.find({ _id: { $in: uniqueIds } })
+    .select('refundPeriodDays')
+    .lean();
+  return new Map(products.map((p) => [String(p._id), p.refundPeriodDays ?? 7]));
 };
 
 // A seller with unfinished business can't delete their shop (or their whole
@@ -377,25 +468,61 @@ export const getSellerEarnings = async (userId: string, query: ListQuery) => {
   const filter: Record<string, unknown> = { sellerId: userId, status: { $ne: 'cancelled' } };
   const allOrders = await sellerRepository.findSellerEarningsOrders(filter);
 
+  // Renamed from `earningStatus: 'paid' | 'pending'` — this is purely
+  // per-order *delivery* state (has this order's revenue been realized
+  // yet?), unrelated to `Withdrawal.status` ('pending' | 'approved' |
+  // 'rejected' | 'paid'), which is the real seller-facing withdrawal-request
+  // status shown elsewhere. Reusing "paid"/"pending" for both made two
+  // different concepts look identical on related screens.
   const earnings = allOrders.map((order) => ({
     _id: order._id,
     date: order.createdAt,
     orderNumber: order.orderNumber,
     amount: order.total,
-    earningStatus: order.status === 'delivered' ? 'paid' : 'pending',
+    deliveryStatus: order.status === 'delivered' ? 'delivered' : 'pending',
     paymentStatus: order.paymentStatus,
   }));
 
+  // totalWithdrawn below is the seller's total *paid-out* withdrawals
+  // (Withdrawal.status === 'paid'); reused below to attribute withdrawn
+  // earnings to specific orders.
+  const { totalPaid, totalHeld, totalWithdrawn, availableBalance } = await computeAvailableBalance(userId);
+
+  // Withdrawal records aren't linked to specific orders — a withdrawal just
+  // draws down the seller's pooled available balance (see
+  // computeAvailableBalance) — so there's no explicit order reference to
+  // filter on. The closest faithful attribution is FIFO: the seller's
+  // oldest realized (delivered) earnings are treated as the ones already
+  // paid out, up to however much has actually been paid via Withdrawals
+  // with status 'paid'. An order only counts as withdrawn once its full
+  // amount is covered by that cumulative paid total, so this never over-
+  // claims an order whose earnings were only partially drawn down.
+  const withdrawnOrderIds = new Set<string>();
+  let cumulativeWithdrawn = 0;
+  const deliveredOldestFirst = earnings
+    .filter((e) => e.deliveryStatus === 'delivered')
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  for (const e of deliveredOldestFirst) {
+    const runningTotal = cumulativeWithdrawn + e.amount;
+    if (runningTotal > totalWithdrawn) break;
+    cumulativeWithdrawn = runningTotal;
+    withdrawnOrderIds.add(String(e._id));
+  }
+
   let filtered = earnings;
-  if (earningFilter === 'paid') filtered = earnings.filter((e) => e.earningStatus === 'paid');
+  // `status=paid` is kept as the external filter name (matches the
+  // frontend's existing "Paid" filter chip) but now maps onto the renamed
+  // deliveryStatus field.
+  if (earningFilter === 'paid')
+    filtered = earnings.filter((e) => e.deliveryStatus === 'delivered');
   else if (earningFilter === 'pending')
-    filtered = earnings.filter((e) => e.earningStatus === 'pending');
-  else if (earningFilter === 'withdrawn') filtered = [];
+    filtered = earnings.filter((e) => e.deliveryStatus === 'pending');
+  else if (earningFilter === 'withdrawn')
+    filtered = earnings.filter((e) => withdrawnOrderIds.has(String(e._id)));
 
   const totalPending = earnings
-    .filter((e) => e.earningStatus === 'pending')
+    .filter((e) => e.deliveryStatus === 'pending')
     .reduce((sum, e) => sum + e.amount, 0);
-  const { totalPaid, totalWithdrawn, availableBalance } = await computeAvailableBalance(userId);
 
   const paginated = filtered.slice(skip, skip + limitNum);
 
@@ -404,6 +531,10 @@ export const getSellerEarnings = async (userId: string, query: ListQuery) => {
     summary: {
       totalPaid,
       totalPending,
+      // Delivered, but still inside the product's refund window (or a
+      // refund request on it is still awaiting a decision) — not yet
+      // withdrawable. Distinct from totalPending (not delivered at all).
+      totalHeld,
       totalWithdrawn,
       availableBalance,
     },
@@ -414,28 +545,6 @@ export const getSellerEarnings = async (userId: string, query: ListQuery) => {
       pages: Math.ceil(filtered.length / limitNum),
     },
   };
-};
-
-const MONTH_LABELS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const trendPct = (current: number, previous: number): number => {
-  if (previous === 0) return current > 0 ? 100 : 0;
-  return Math.round(((current - previous) / previous) * 1000) / 10;
 };
 
 // Drives the seller-area status banner: dashboard suspension and/or a
@@ -469,6 +578,7 @@ export const getDashboard = async (sellerId: string) => {
   const now = new Date();
   const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const scope = { sellerId: new Types.ObjectId(sellerId) };
 
   const [
     allTime,
@@ -481,10 +591,11 @@ export const getDashboard = async (sellerId: string) => {
     customersThisMonth,
     customersLastMonth,
     recentOrdersRaw,
+    sellerUser,
   ] = await Promise.all([
-    sellerRepository.sumRevenueAndCount(sellerId),
-    sellerRepository.sumRevenueAndCount(sellerId, startOfThisMonth),
-    sellerRepository.sumRevenueAndCount(sellerId, startOfLastMonth, startOfThisMonth),
+    sumRevenueAndCount(scope),
+    sumRevenueAndCount(scope, startOfThisMonth),
+    sumRevenueAndCount(scope, startOfLastMonth, startOfThisMonth),
     sellerRepository.countActiveOrders(sellerId),
     sellerRepository.countSellerProducts({ sellerId }),
     sellerRepository.countSellerProducts({ sellerId, createdAt: { $lt: startOfThisMonth } }),
@@ -492,6 +603,7 @@ export const getDashboard = async (sellerId: string) => {
     sellerRepository.countUniqueCustomers(sellerId, startOfThisMonth),
     sellerRepository.countUniqueCustomers(sellerId, startOfLastMonth, startOfThisMonth),
     sellerRepository.getRecentOrders(sellerId, 5),
+    User.findById(sellerId).select('honorScore').lean(),
   ]);
 
   const recentOrders = recentOrdersRaw.map((o: any) => ({
@@ -514,85 +626,48 @@ export const getDashboard = async (sellerId: string) => {
     customersTrend: trendPct(customersThisMonth, customersLastMonth),
     productsTrend: trendPct(totalProducts - productsLastMonth, productsLastMonth),
     recentOrders,
+    honorScore: sellerUser?.honorScore ?? 100,
   };
 };
 
-export const getAnalytics = async (sellerId: string, period: string) => {
-  const now = new Date();
-  let from: Date;
-  if (period === 'week') {
-    from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  } else if (period === 'year') {
-    from = new Date(now.getFullYear(), 0, 1);
-  } else {
-    from = new Date(now.getFullYear(), now.getMonth(), 1);
-  }
+export const getAnalytics = async (sellerId: string, query: AnalyticsPeriodQuery) => {
+  const period = resolveAnalyticsPeriod(query);
+  const scope = { sellerId: new Types.ObjectId(sellerId) };
 
-  // The revenue chart is bucketed to match the selected period — daily bars
-  // for "week", monthly bars for "month", yearly bars for "year" — instead
-  // of always showing the same fixed last-7-months window regardless of
-  // what the seller picked.
-  const revenueBucketsPromise =
-    period === 'week'
-      ? sellerRepository.getDailyRevenue(sellerId, 7)
-      : period === 'year'
-        ? sellerRepository.getYearlyRevenue(sellerId, 5)
-        : sellerRepository.getMonthlyRevenue(sellerId, 7);
+  const [
+    periodStats,
+    totalProducts,
+    revenueBucketsRaw,
+    orderStatusRaw,
+    categoryPerfRaw,
+    topBottom,
+    refundAnalytics,
+    customers,
+  ] = await Promise.all([
+    sumRevenueAndCount(scope, period.from, period.to),
+    sellerRepository.countSellerProducts({ sellerId }),
+    getRevenueBuckets(scope, period.from, period.to, period.bucketUnit),
+    getOrderStatusDistribution(scope, period.from, period.to),
+    getCategoryPerformance(scope, period.from, period.to),
+    getTopBottomProducts(scope, period.from, period.to, 5),
+    getRefundAnalytics(scope, period.from, period.to),
+    sellerRepository.countUniqueCustomers(sellerId, period.from, period.to),
+  ]);
 
-  const [periodStats, totalProducts, revenueBucketsRaw, topProductsRaw, statusCountsRaw] =
-    await Promise.all([
-      sellerRepository.sumRevenueAndCount(sellerId, from),
-      sellerRepository.countSellerProducts({ sellerId }),
-      revenueBucketsPromise,
-      sellerRepository.getTopProducts(sellerId, 5),
-      sellerRepository.getStatusCounts(sellerId),
-    ]);
+  const monthlyRevenue = revenueBucketsRaw.map((row: any) => ({
+    month: bucketLabel(row, period.bucketUnit),
+    revenue: row.revenue,
+  }));
+  const ordersChart = revenueBucketsRaw.map((row: any) => ({
+    month: bucketLabel(row, period.bucketUnit),
+    orders: row.orders,
+  }));
 
-  const customers = await sellerRepository.countUniqueCustomers(sellerId, from);
-
-  let monthlyRevenue: { month: string; revenue: number }[];
-  let ordersChart: { month: string; orders: number }[];
-  let revenueChartLabel: string;
-  let ordersChartLabel: string;
-  if (period === 'week') {
-    const label = (d: any) => DAY_LABELS[new Date(d._id.year, d._id.month - 1, d._id.day).getDay()];
-    monthlyRevenue = revenueBucketsRaw.map((d: any) => ({ month: label(d), revenue: d.revenue }));
-    ordersChart = revenueBucketsRaw.map((d: any) => ({ month: label(d), orders: d.orders }));
-    revenueChartLabel = 'Daily Revenue';
-    ordersChartLabel = 'Daily Orders';
-  } else if (period === 'year') {
-    monthlyRevenue = revenueBucketsRaw.map((y: any) => ({
-      month: String(y._id.year),
-      revenue: y.revenue,
-    }));
-    ordersChart = revenueBucketsRaw.map((y: any) => ({
-      month: String(y._id.year),
-      orders: y.orders,
-    }));
-    revenueChartLabel = 'Yearly Revenue';
-    ordersChartLabel = 'Yearly Orders';
-  } else {
-    monthlyRevenue = revenueBucketsRaw.map((m: any) => ({
-      month: MONTH_LABELS[m._id.month - 1],
-      revenue: m.revenue,
-    }));
-    ordersChart = revenueBucketsRaw.map((m: any) => ({
-      month: MONTH_LABELS[m._id.month - 1],
-      orders: m.orders,
-    }));
-    revenueChartLabel = 'Monthly Revenue';
-    ordersChartLabel = 'Monthly Orders';
-  }
-
-  const topProducts = topProductsRaw.map((p: any) => ({
+  const mapProduct = (p: { _id: unknown; name: string; sold: number; revenue: number }) => ({
+    productId: String(p._id),
     name: p.name,
     sold: p.sold,
     revenue: p.revenue,
-  }));
-
-  const statusCounts: Record<string, number> = {};
-  statusCountsRaw.forEach((s: any) => {
-    statusCounts[s._id] = s.count;
   });
 
   return {
@@ -600,12 +675,22 @@ export const getAnalytics = async (sellerId: string, period: string) => {
     orders: periodStats.count,
     customers,
     products: totalProducts,
+    revenueChartLabel: period.label,
     monthlyRevenue,
-    revenueChartLabel,
+    ordersChartLabel: period.label,
     ordersChart,
-    ordersChartLabel,
-    topProducts,
-    statusCounts,
+    orderStatusDistribution: orderStatusRaw.map((s: { _id: string; count: number }) => ({
+      status: s._id,
+      count: s.count,
+    })),
+    categoryPerformance: categoryPerfRaw.map((c: { _id: string; revenue: number; orderCount: number }) => ({
+      category: c._id,
+      revenue: c.revenue,
+      orderCount: c.orderCount,
+    })),
+    topProducts: topBottom.top.map(mapProduct),
+    bottomProducts: topBottom.bottom.map(mapProduct),
+    refundAnalytics,
   };
 };
 
@@ -658,9 +743,8 @@ const uploadFilesToCloudinary = async (
   files: { buffer: Buffer; originalname: string; mimetype: string }[],
 ): Promise<{ url: string; publicId: string }[]> => {
   const uploadResults = await Promise.all(
-    files.map((file) => {
-      const base64 = file.buffer.toString('base64');
-      const dataUri = `data:${file.mimetype};base64,${base64}`;
+    files.map(async (file) => {
+      const dataUri = await toImageDataUri(file);
       return cloudinary.uploader.upload(dataUri, {
         resource_type: 'image',
         folder: 'smartmart/products',
@@ -683,6 +767,31 @@ export const uploadProductImages = async (
 
   const images = await uploadFilesToCloudinary(files);
   return sellerRepository.addImageUrls(productId, images);
+};
+
+// Colors are created name-only via createProduct/updateProduct; images for
+// a given color are added afterward through this sub-resource, one color
+// at a time — mirrors uploadProductImages above for the main gallery.
+export const addVariantImages = async (
+  userId: string,
+  productId: string,
+  color: string,
+  files: { buffer: Buffer; originalname: string; mimetype: string }[],
+) => {
+  await assertNotSuspended(userId);
+
+  const product = await sellerRepository.findProductById(productId);
+  if (!product) throw new AppError('Product not found', 404);
+  if (product.sellerId.toString() !== userId) throw new AppError('Unauthorized', 403);
+
+  const variant = (product.variants ?? []).find((v) => v.color === color);
+  if (!variant) throw new AppError(`No "${color}" variant exists on this product`, 404);
+
+  const uploaded = await uploadFilesToCloudinary(files);
+  variant.images = [...(variant.images ?? []), ...uploaded];
+  await sellerRepository.saveProduct(product);
+
+  return { product };
 };
 
 export const removeProductImage = async (userId: string, productId: string, imageUrl: string) => {
@@ -712,18 +821,42 @@ export const createWithdrawal = async (
   const { amount, method, note } = body;
   if (!amount || amount <= 0) throw new AppError('A valid amount is required', 400);
 
+  const existingPending = await sellerRepository.findPendingWithdrawal(userId);
+  if (existingPending) {
+    throw new AppError(
+      'You already have a withdrawal request awaiting processing. Wait for it to be resolved before requesting another.',
+      409,
+    );
+  }
+
   const { availableBalance } = await computeAvailableBalance(userId);
   if (amount > availableBalance) {
     throw new AppError('Withdrawal amount exceeds your available balance', 400);
   }
 
-  const withdrawal = await sellerRepository.createWithdrawal({
-    sellerId: new Types.ObjectId(userId),
-    amount,
-    method,
-    note,
-    status: 'pending',
-  });
+  let withdrawal;
+  try {
+    withdrawal = await sellerRepository.createWithdrawal({
+      sellerId: new Types.ObjectId(userId),
+      amount,
+      method,
+      note,
+      status: 'pending',
+    });
+  } catch (err) {
+    // Belt-and-suspenders for the check above: a concurrent request that
+    // slipped past the findPendingWithdrawal read before this one committed
+    // is caught here by the partial unique index on { sellerId, status:
+    // 'pending' } (see models/Withdrawal.ts) — that's the actual atomic
+    // guard against double-submitting simultaneous withdrawal requests.
+    if ((err as { code?: number }).code === 11000) {
+      throw new AppError(
+        'You already have a withdrawal request awaiting processing. Wait for it to be resolved before requesting another.',
+        409,
+      );
+    }
+    throw err;
+  }
 
   notifyAdminWithdrawalRequest(withdrawal);
 

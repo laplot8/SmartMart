@@ -3,6 +3,7 @@ export interface PrintReceiptItem {
   quantity: number;
   price: number;
   lineTotal: number;
+  color?: string;
 }
 
 export interface PrintReceiptDiscount {
@@ -17,6 +18,7 @@ export interface PrintReceiptData {
   time: string;
   customerName?: string;
   paymentMethod?: string;
+  orderType?: string;
   items: PrintReceiptItem[];
   subtotal: number;
   discounts?: PrintReceiptDiscount[];
@@ -73,7 +75,7 @@ export const buildReceiptHtml = (data: PrintReceiptData): string => {
       return `
         <div class="row">
           <div class="item">
-            <div class="name">${escapeHtml(item.name)}</div>
+            <div class="name">${escapeHtml(item.color ? `${item.name} (${item.color})` : item.name)}</div>
             <div class="sub">${qtyPrice}</div>
           </div>
           <div class="amount">${formatPrice(item.lineTotal)}</div>
@@ -209,6 +211,11 @@ export const buildReceiptHtml = (data: PrintReceiptData): string => {
             : ''
         }
         <div><strong>Payment Method:</strong> ${escapeHtml(getPaymentMethodLabel(data.paymentMethod))}</div>
+        ${
+          data.orderType
+            ? `<div><strong>Order Type:</strong> ${escapeHtml(data.orderType)}</div>`
+            : ''
+        }
       </div>
       <hr class="rule" />
       ${itemsHtml}
@@ -241,7 +248,8 @@ export const buildReceiptData = (input: {
   time: string;
   customerName?: string;
   paymentMethod?: string;
-  products: Array<{ name: string; quantity: number; subtotal: number }>;
+  orderType?: string;
+  products: Array<{ name: string; quantity: number; subtotal: number; color?: string }>;
   totalBill: number;
   // Pre-discount subtotal + the discount line(s) that got it down to
   // totalBill (grand total) — both optional so every existing caller that
@@ -261,6 +269,7 @@ export const buildReceiptData = (input: {
         ? Number((p.subtotal / p.quantity).toFixed(2))
         : p.subtotal,
     lineTotal: p.subtotal,
+    color: p.color,
   }));
   return {
     storeName: input.storeName ?? 'SmartMart',
@@ -269,6 +278,7 @@ export const buildReceiptData = (input: {
     time: input.time || '—',
     customerName: input.customerName,
     paymentMethod: input.paymentMethod,
+    orderType: input.orderType,
     items,
     subtotal: input.subtotal ?? input.totalBill,
     discounts: input.discounts ?? [],

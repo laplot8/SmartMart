@@ -38,7 +38,6 @@ const DatePicker = ({ value, onChange, label, minDate, maxDate, disabled = false
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
-  const [selectedDate, setSelectedDate] = useState(value);
 
   const daysInMonth = getDaysInMonth(viewYear, viewMonth);
   const firstDay = getFirstDayOfMonth(viewYear, viewMonth);
@@ -82,8 +81,8 @@ const DatePicker = ({ value, onChange, label, minDate, maxDate, disabled = false
         onPress={() => !disabled && setShow(true)}
         activeOpacity={0.7}
       >
-        <Text style={[styles.triggerText, { color: selectedDate ? colors.text : colors.textSecondary }]}>
-          {selectedDate ? formatDateLabel(selectedDate) : 'Select date'}
+        <Text style={[styles.triggerText, { color: value ? colors.text : colors.textSecondary }]}>
+          {value ? formatDateLabel(value) : 'Select date'}
         </Text>
         <Ionicons name="calendar-outline" size={18} color={colors.textSecondary} />
       </TouchableOpacity>
@@ -122,7 +121,7 @@ const DatePicker = ({ value, onChange, label, minDate, maxDate, disabled = false
                 return (
                     <TouchableOpacity
                     style={styles.dayCell}
-                    onPress={() => { if (!isDisabled) { setSelectedDate(item.date); onChange(item.date); setShow(false); } }}
+                    onPress={() => { if (!isDisabled) { onChange(item.date); setShow(false); } }}
                     disabled={isDisabled}
                     activeOpacity={0.5}
                   >

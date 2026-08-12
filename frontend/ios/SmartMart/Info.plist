@@ -38,8 +38,6 @@
 	<string>SmartMart needs access to your photo library to save receipt images.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>SmartMart saves your order receipts to your photo library.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

@@ -1,0 +1,26 @@
+# Normalize all text files to LF in the repository, regardless of a
+# contributor's local core.autocrlf setting. Without this, Windows checkouts
+# with core.autocrlf=true show every source file as CRLF locally (harmless —
+# git still stores/commits LF, and CI checks out LF on Linux — but it makes
+# `npm run lint` noisy locally with thousands of line-ending-only diffs).
+* text=auto eol=lf
+
+# Windows batch files genuinely need CRLF to run correctly via cmd.exe.
+*.bat text eol=crlf
+
+# Binary assets — never run through line-ending normalization.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.jks binary
+*.keystore binary
+*.p12 binary
+*.mp4 binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary

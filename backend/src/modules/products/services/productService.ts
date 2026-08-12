@@ -28,6 +28,12 @@ export const getProducts = async (query: ProductQueryDto) => {
     status: 'active',
     isDeleted: { $ne: true },
     hiddenByAccountAction: { $ne: true },
+    // Belt-and-suspenders alongside the status auto-transition (see
+    // productRepository.incrementProductStats): out-of-stock items must
+    // never surface in the public catalog, Featured, or Best Selling
+    // (which is this same query sorted by totalSold) — filtered at the
+    // query level, not left to the frontend to hide.
+    stock: { $gt: 0 },
   };
 
   if (category) filter.category = category;
@@ -92,9 +98,19 @@ export const getProducts = async (query: ProductQueryDto) => {
   };
 };
 
-export const getProductById = async (id: string) => {
+// Weighted lower than a purchase (3) or wishlist add (2) — a view is the
+// weakest signal of genuine interest, but still worth a small nudge since
+// it's by far the most common interaction.
+const VIEW_INTEREST_WEIGHT = 0.5;
+
+export const getProductById = async (id: string, userId?: string | null) => {
   const product = await productRepository.findProductById(id);
   if (!product) throw new AppError('Product not found', 404);
+  if (userId) {
+    bumpInterest(userId, product.category, VIEW_INTEREST_WEIGHT).catch((err) =>
+      console.error('Failed to bump view interest:', err),
+    );
+  }
   return product;
 };
 
@@ -118,6 +134,56 @@ export const getFeaturedProducts = async (userId: string | null, limit: number) 
     const excludeIds = picked.map((p) => p._id);
     const fill = await productRepository.sampleProducts(
       { ...baseFilter, _id: { $nin: excludeIds } },
+      size - picked.length,
+    );
+    picked = [...picked, ...fill];
+  }
+
+  return { products: picked };
+};
+
+// Checkout "Suggested Products" — ranks complementary products by category
+// overlap with the cart's contents, blended with the user's own interests
+// when known, excluding anything already in the cart and anything
+// out-of-stock. Deliberately simple (no "frequently bought together"
+// co-occurrence mining, which would need a dedicated aggregation over order
+// history) but grounded in real signals rather than random sampling.
+export const getSuggestedProducts = async (
+  userId: string | null,
+  cartCategories: string[],
+  excludeIds: string[],
+  limit: number,
+) => {
+  const size = Math.min(20, Math.max(1, limit));
+  const interestCategories = userId ? await getTopInterestCategories(userId, 5) : [];
+
+  // Cart categories first (directly complementary to what's being bought),
+  // then interest categories not already covered by the cart.
+  const rankedCategories = [
+    ...cartCategories,
+    ...interestCategories.filter((c) => !cartCategories.includes(c)),
+  ];
+
+  const baseFilter: Record<string, unknown> = {
+    status: 'active',
+    stock: { $gt: 0 },
+    isDeleted: { $ne: true },
+    hiddenByAccountAction: { $ne: true },
+    ...(excludeIds.length ? { _id: { $nin: excludeIds } } : {}),
+  };
+
+  let picked: Awaited<ReturnType<typeof productRepository.sampleProducts>> = [];
+  if (rankedCategories.length > 0) {
+    picked = await productRepository.sampleProducts(
+      { ...baseFilter, category: { $in: rankedCategories } },
+      size,
+    );
+  }
+
+  if (picked.length < size) {
+    const excludeMore = [...excludeIds, ...picked.map((p) => String(p._id))];
+    const fill = await productRepository.sampleProducts(
+      { ...baseFilter, _id: { $nin: excludeMore } },
       size - picked.length,
     );
     picked = [...picked, ...fill];

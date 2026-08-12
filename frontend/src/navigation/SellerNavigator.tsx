@@ -17,7 +17,7 @@ import SellerReportsScreen from '../features/seller/screens/SellerReportsScreen'
 
 export type SellerStackParamList = {
   SellerDashboard: undefined;
-  SellerAnalytics: undefined;
+  SellerAnalytics: { scrollTo?: string } | undefined;
   SellerProductList: undefined;
   AddProduct: undefined;
   EditProduct: { productId: string };

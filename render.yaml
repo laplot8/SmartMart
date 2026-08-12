@@ -14,7 +14,21 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Render terminates TLS and proxies requests to this service, so
+      # req.ip would otherwise always be Render's proxy IP — every user
+      # sharing one rate-limit bucket instead of their own. See app.ts.
+      - key: TRUST_PROXY
+        value: "1"
       - key: MONGODB_URI
+        sync: false
+      # Required — the server refuses to start in production without this
+      # (see middlewares/cors.ts). The mobile app itself is unaffected by
+      # this setting (it never sends a browser Origin header); this only
+      # matters if/when a browser-based client (e.g. a future web admin
+      # panel) needs to call the API. Set to a real allowed origin — or a
+      # syntactically valid placeholder domain you don't expect any browser
+      # traffic from — before the first production deploy.
+      - key: CORS_ORIGIN
         sync: false
       - key: JWT_ACCESS_SECRET
         generateValue: true

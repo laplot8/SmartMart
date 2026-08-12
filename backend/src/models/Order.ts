@@ -21,6 +21,9 @@ export interface IOrderItem {
   quantity: number;
   total: number;
   image?: string;
+  // Selected variant color, only present for products with `variants` — see
+  // models/Product.ts. Shown on receipts as "{name} ({color})".
+  color?: string;
 }
 
 export interface IOrder extends IBaseDocument {
@@ -48,6 +51,13 @@ export interface IOrder extends IBaseDocument {
   trackingNumber?: string;
   trackingUrl?: string;
   notes?: string;
+  // Set the moment status transitions to 'delivered' — the anchor for the
+  // per-product refundPeriodDays window (see utils/orderStatus.ts) and for
+  // computeAvailableBalance's withdrawal hold period.
+  deliveredAt?: Date;
+  // Throttles the "please confirm receipt" reminder (see
+  // jobs/orderReceiptReminderJob.ts) to at most once per day per order.
+  lastReceivedReminderAt?: Date;
 }
 
 export interface IShippingAddress {
@@ -75,6 +85,7 @@ const orderItemSchema = new Schema<IOrderItem>(
     quantity: { type: Number, required: true, min: 1 },
     total: { type: Number, required: true, min: 0 },
     image: { type: String },
+    color: { type: String },
   },
   { _id: true },
 );
@@ -170,6 +181,8 @@ const OrderSchema = new Schema<IOrder, IOrderModel>(
     trackingNumber: { type: String },
     trackingUrl: { type: String },
     notes: { type: String },
+    deliveredAt: { type: Date },
+    lastReceivedReminderAt: { type: Date },
   },
   { timestamps: true },
 );

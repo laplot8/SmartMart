@@ -21,6 +21,7 @@ import { showToast } from '../utils/toast';
 import { showAlert } from '../components/dialogs/CustomAlert';
 import { initPushNotifications, unregisterDeviceFromBackend } from '../services/notification/firebaseMessaging';
 import { setForceLogoutHandler, ForceLogoutPayload } from '../services/api/httpClient';
+import { getRefreshTokenSecure, setAccessTokenSecure } from '../services/api/secureTokenStorage';
 import { resetToLogin, resetToMain } from '../navigation/RootNavigation';
 import { addressApi, AddressInput } from '../features/addresses/api/addressApi';
 import { logger } from '../utils/logger';
@@ -136,6 +137,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     const handleForceLogout = ({ code, message }: ForceLogoutPayload) => {
       setUser(null);
+      if (code === 'SESSION_EXPIRED') {
+        // httpClient already surfaces a toast for this case — a second,
+        // blocking alert dialog on top of it would be redundant friction.
+        resetToLogin();
+        return;
+      }
       showAlert({
         title: code === 'ACCOUNT_SUSPENDED' ? 'Account Suspended' : 'Account Unavailable',
         message,
@@ -511,12 +518,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const refreshAccessToken = useCallback(async (): Promise<string | null> => {
     try {
-      const refreshToken = await AsyncStorage.getItem('@refresh_token');
+      const refreshToken = await getRefreshTokenSecure();
       if (!refreshToken) return null;
 
       const response = await authApi.refreshToken(refreshToken);
       if (response.success && response.data.accessToken) {
-        await AsyncStorage.setItem('@access_token', response.data.accessToken);
+        await setAccessTokenSecure(response.data.accessToken);
         return response.data.accessToken;
       }
       return null;

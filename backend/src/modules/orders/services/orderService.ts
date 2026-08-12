@@ -7,6 +7,7 @@ import {
 import * as orderRepository from '../repositories/orderRepository';
 import * as productRepository from '../../products/repositories/productRepository';
 import { bumpInterest } from '../../../utils/interests';
+import { penalizeOrderCancellation, rewardCleanOrderCompletion } from '../../../utils/honorScore';
 import {
   notifyOrderPlaced,
   notifySellerNewOrder,
@@ -20,12 +21,18 @@ import { Types } from 'mongoose';
 import type { ShippingAddressDto } from '../dto/orderDto';
 import type { IOrder, RefundCategory, CancelCategory } from '../../../models/Order';
 import { refundCategoryLabel } from '../../../utils/refundCategory';
-import { validateCoupon, redeemCoupon, computeDiscount } from '../../../utils/couponService';
+import {
+  validateCoupon,
+  redeemCoupon,
+  computeDiscount,
+  claimCouponUserSlot,
+  releaseCouponUserSlot,
+} from '../../../utils/couponService';
 
 export const createOrder = async (
   userId: string,
   body: {
-    items: Array<{ productId: string; quantity: number }>;
+    items: Array<{ productId: string; quantity: number; color?: string }>;
     shippingAddress: ShippingAddressDto;
     paymentMethod: string;
     couponCode?: string;
@@ -52,7 +59,19 @@ export const createOrder = async (
     quantity: number;
     total: number;
     image?: string;
+    color?: string;
   }> = [];
+
+  // An order carries exactly one sellerId (see orderRepository.createOrder
+  // below), so a cart mixing products from different sellers would silently
+  // attribute the whole order to whichever product happened to resolve
+  // first — the other seller(s) would never see the order, get no
+  // notification, no earnings, while their stock still decremented. The
+  // frontend cart has no seller-awareness to prevent this itself, so it's
+  // rejected here with a clear message rather than left as a silent
+  // data-integrity bug. Splitting into one order per seller is the real
+  // fix but is a larger checkout/UI redesign, not a same-pass change.
+  let firstSellerId: string | null = null;
 
   for (const item of items) {
     const product = await productRepository.findProductById(item.productId);
@@ -64,20 +83,48 @@ export const createOrder = async (
       throw new AppError(`"${product.name}" is not available`, 400);
     }
 
-    if (product.stock < item.quantity) {
+    const productSellerId = product.sellerId.toString();
+    if (firstSellerId === null) {
+      firstSellerId = productSellerId;
+    } else if (productSellerId !== firstSellerId) {
       throw new AppError(
-        `"${product.name}" only has ${product.stock} in stock (requested: ${item.quantity})`,
+        'Your cart has items from more than one seller. Please check out each seller\'s items separately.',
         400,
       );
     }
 
+    // Price/image (and stock, when the variant tracks its own) are always
+    // re-derived server-side from the live product/variant — never trusted
+    // from the client's cart snapshot, same as the flat-price path below.
+    const variant = item.color
+      ? product.variants?.find((v) => v.color === item.color)
+      : undefined;
+    if (item.color && !variant) {
+      throw new AppError(`"${product.name}" has no "${item.color}" color option`, 400);
+    }
+
+    const effectiveStock = variant?.stock ?? product.stock;
+    if (effectiveStock < item.quantity) {
+      throw new AppError(
+        `"${product.name}"${item.color ? ` (${item.color})` : ''} only has ${effectiveStock} in stock (requested: ${item.quantity})`,
+        400,
+      );
+    }
+
+    const effectivePrice =
+      variant && product.hasVariantPricing && variant.priceOverride != null
+        ? variant.priceOverride
+        : product.price;
+    const effectiveImage = variant?.images?.[0]?.url || product.images?.[0]?.url || '';
+
     resolvedItems.push({
       productId: product._id.toString(),
       name: product.name,
-      price: product.price,
+      price: effectivePrice,
       quantity: item.quantity,
-      total: product.price * item.quantity,
-      image: product.images?.[0]?.url || '',
+      total: effectivePrice * item.quantity,
+      image: effectiveImage,
+      color: item.color,
     });
 
     await bumpInterest(userId, product.category, 3);
@@ -92,8 +139,22 @@ export const createOrder = async (
   // checkout preview is not trusted to still be valid moments later.
   let discount = 0;
   let redeemedCoupon: Awaited<ReturnType<typeof validateCoupon>> | null = null;
+  let couponSlotClaimed = false;
   if (couponCode) {
     redeemedCoupon = await validateCoupon(couponCode, userId, subtotal);
+    // Claimed here, before any stock work — the atomic, race-safe guard
+    // behind validateCoupon's friendly-but-non-atomic per-user check above
+    // (see claimCouponUserSlot's own comment for why the count check alone
+    // isn't enough under concurrent requests).
+    const claimed = await claimCouponUserSlot(
+      redeemedCoupon._id as Types.ObjectId,
+      userId,
+      redeemedCoupon.perUserLimit ?? 1,
+    );
+    if (!claimed) {
+      throw new AppError('You have already used this coupon', 409);
+    }
+    couponSlotClaimed = true;
     discount = computeDiscount(redeemedCoupon, subtotal);
   }
 
@@ -101,31 +162,67 @@ export const createOrder = async (
 
   const firstProduct = await productRepository.findProductById(resolvedItems[0].productId);
 
-  const order = await orderRepository.createOrder({
-    userId: new Types.ObjectId(userId),
-    sellerId: firstProduct?.sellerId || new Types.ObjectId(userId),
-    items: resolvedItems.map((i) => ({ ...i, productId: new Types.ObjectId(i.productId) })),
-    subtotal,
-    tax: taxRate,
-    shipping,
-    discount,
-    couponCode: redeemedCoupon?.code,
-    total,
-    shippingAddress,
-    paymentMethod,
-    paymentStatus: 'paid',
-    status: 'placed',
-  });
-
-  if (redeemedCoupon) {
-    await redeemCoupon(redeemedCoupon._id as Types.ObjectId);
+  // Reserved atomically (see reserveStock) BEFORE the order document exists,
+  // so a failed reservation never leaves behind an order with no real stock
+  // backing it. The earlier `effectiveStock < item.quantity` check above is
+  // only a fast, friendly pre-check — concurrent requests can still race
+  // past it, which is exactly what this conditional-update step guards
+  // against; any reservations already made in this attempt are rolled back
+  // before surfacing the failure.
+  const reserved: Array<{ productId: string; quantity: number; color?: string }> = [];
+  for (const item of resolvedItems) {
+    const updated = await productRepository.reserveStock(item.productId, item.quantity, item.color);
+    if (!updated) {
+      if (reserved.length > 0) {
+        await productRepository.restoreStockForOrder(
+          reserved.map((r) => ({ productId: r.productId, quantity: r.quantity, total: 0, color: r.color })),
+        );
+      }
+      if (couponSlotClaimed) {
+        await releaseCouponUserSlot(redeemedCoupon!._id as Types.ObjectId, userId);
+      }
+      throw new AppError(
+        `"${item.name}"${item.color ? ` (${item.color})` : ''} no longer has enough stock (requested: ${item.quantity})`,
+        409,
+      );
+    }
+    reserved.push({ productId: item.productId, quantity: item.quantity, color: item.color });
   }
 
-  // Only reserve stock at placement — totalSold/totalRevenue are recorded
-  // once the order actually reaches 'delivered' (see updateOrderStatus),
-  // since a placed order can still be cancelled before then.
-  for (const item of resolvedItems) {
-    await productRepository.incrementProductStats(item.productId, -item.quantity, 0, 0);
+  let order;
+  try {
+    order = await orderRepository.createOrder({
+      userId: new Types.ObjectId(userId),
+      sellerId: firstProduct?.sellerId || new Types.ObjectId(userId),
+      items: resolvedItems.map((i) => ({ ...i, productId: new Types.ObjectId(i.productId) })),
+      subtotal,
+      tax: taxRate,
+      shipping,
+      discount,
+      couponCode: redeemedCoupon?.code,
+      total,
+      shippingAddress,
+      paymentMethod,
+      paymentStatus: 'paid',
+      status: 'placed',
+    });
+  } catch (err) {
+    await productRepository.restoreStockForOrder(
+      reserved.map((r) => ({ productId: r.productId, quantity: r.quantity, total: 0, color: r.color })),
+    );
+    if (couponSlotClaimed) {
+      await releaseCouponUserSlot(redeemedCoupon!._id as Types.ObjectId, userId);
+    }
+    throw err;
+  }
+
+  if (redeemedCoupon) {
+    try {
+      await redeemCoupon(redeemedCoupon._id as Types.ObjectId);
+    } catch (err) {
+      await releaseCouponUserSlot(redeemedCoupon._id as Types.ObjectId, userId);
+      throw err;
+    }
   }
 
   notifyOrderPlaced(order);
@@ -178,6 +275,9 @@ export const updateOrderStatus = async (orderId: string, newStatus: string): Pro
 
   const wasCancelled = newStatus === 'cancelled';
   order.status = newStatus as IOrder['status'];
+  if (newStatus === 'delivered') {
+    order.deliveredAt = new Date();
+  }
 
   if (wasCancelled) {
     order.notes = `${order.notes ? order.notes + '\n' : ''}Cancelled on ${new Date().toISOString()}`;
@@ -213,6 +313,9 @@ export const cancelOrder = async (
 
   notifyOrderCancelled(order);
   notifySellerOrderCancelled(order);
+  penalizeOrderCancellation(userId, orderId).catch((err) =>
+    console.error('Failed to apply honor-score penalty for order cancellation:', err),
+  );
 
   return { order };
 };
@@ -229,6 +332,9 @@ export const markOrderReceived = async (userId: string, orderId: string) => {
   await orderRepository.saveOrder(order);
 
   notifyOrderReceived(order);
+  rewardCleanOrderCompletion(userId, orderId).catch((err) =>
+    console.error('Failed to apply honor-score reward for order completion:', err),
+  );
 
   return { order };
 };
@@ -244,6 +350,26 @@ export const requestRefund = async (
   if (order.userId.toString() !== userId) throw new AppError('Unauthorized', 403);
   if (order.status !== 'delivered' && order.status !== 'received')
     throw new AppError('Refund is only available for delivered orders', 400);
+
+  // Refund window is per-product (Product.refundPeriodDays, seller-set,
+  // never hard-coded) — an order can only be refunded within the tightest
+  // window among its own items, measured from when it was actually
+  // delivered, not from when it was placed.
+  if (order.deliveredAt) {
+    const productIds = order.items.map((item) => item.productId);
+    const products = await productRepository.findProductsByIds(productIds);
+    const refundPeriodDays = products.length
+      ? Math.min(...products.map((p) => p.refundPeriodDays ?? 7))
+      : 7;
+    const windowEnd = new Date(order.deliveredAt);
+    windowEnd.setDate(windowEnd.getDate() + refundPeriodDays);
+    if (new Date() > windowEnd) {
+      throw new AppError(
+        `The refund window for this order (${refundPeriodDays} day${refundPeriodDays === 1 ? '' : 's'} after delivery) has expired`,
+        400,
+      );
+    }
+  }
 
   // First request, or exactly one re-request allowed after a rejection.
   // A second rejection (or any approval) ends the refund journey.

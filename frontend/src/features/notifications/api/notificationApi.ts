@@ -75,11 +75,17 @@ export const notificationApi = {
     return response.data;
   },
 
+  // `target` is optional here — the backend only uses it to scope which of
+  // the caller's own role-partitions to search, and `_id` alone already
+  // uniquely identifies a notification. This lets a push-notification tap
+  // mark itself read without first having to know which role it belongs to.
   markRead: async (
     id: string,
-    target: NotificationTarget,
+    target?: NotificationTarget,
   ): Promise<{ success: boolean; data: { notification: ApiNotification } }> => {
-    const response = await api.put(`/notifications/${id}/read`, undefined, { params: { target } });
+    const response = await api.put(`/notifications/${id}/read`, undefined, {
+      params: target ? { target } : undefined,
+    });
     return response.data;
   },
 

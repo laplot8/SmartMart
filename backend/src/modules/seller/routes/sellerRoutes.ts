@@ -10,6 +10,7 @@ import {
   updateOrderStatusSchema,
   shopProfileSchema,
   replyToReportSchema,
+  analyticsQuerySchema,
 } from '../validators/sellerValidators';
 import {
   getMyProducts,
@@ -21,6 +22,7 @@ import {
   updateOrderStatus,
   getSellerEarnings,
   uploadProductImages,
+  addVariantImages,
   getStatus,
   getDashboard,
   getAnalytics,
@@ -63,7 +65,7 @@ router.post('/withdrawals', createWithdrawal);
 router.get('/withdrawals', getMyWithdrawals);
 
 router.get('/dashboard', getDashboard);
-router.get('/analytics', getAnalytics);
+router.get('/analytics', validate(analyticsQuerySchema, 'query'), getAnalytics);
 router.get('/customers', getCustomers);
 
 router.get('/profile', getShopProfile);
@@ -71,6 +73,7 @@ router.put('/profile', validate(shopProfileSchema), updateShopProfile);
 
 router.post('/products/:id/images', upload.array('images', 5), uploadProductImages);
 router.delete('/products/:id/images', removeProductImage);
+router.post('/products/:id/variants/:color/images', upload.array('images', 5), addVariantImages);
 
 router.get('/reports', getMyReports);
 router.post('/reports/:id/reply', validate(replyToReportSchema), replyToReport);

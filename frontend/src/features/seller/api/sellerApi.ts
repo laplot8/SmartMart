@@ -1,9 +1,17 @@
 import { api } from '../../../services/api/httpClient';
 import { ApiReport } from '../../reports/api/reportApi';
+export { mapOrderStatus } from '../../../utils/orderStatus';
 
 export interface UploadedImage {
   url: string;
   publicId: string;
+}
+
+export interface SellerProductVariant {
+  color: string;
+  priceOverride?: number;
+  images: UploadedImage[];
+  stock?: number;
 }
 
 export interface SellerProductData {
@@ -29,6 +37,9 @@ export interface SellerProductData {
   reviewCount: number;
   totalSold: number;
   totalRevenue: number;
+  variants?: SellerProductVariant[];
+  hasVariantPricing?: boolean;
+  refundPeriodDays?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -55,6 +66,9 @@ export interface SellerProductInput {
   isFeatured?: boolean;
   tags?: string[];
   status?: string;
+  variants?: Array<{ color: string; priceOverride?: number; stock?: number }>;
+  hasVariantPricing?: boolean;
+  refundPeriodDays?: number;
 }
 
 export interface SellerOrderData {
@@ -111,7 +125,12 @@ export interface SellerEarningItem {
   date: string;
   orderNumber: string;
   amount: number;
-  earningStatus: 'paid' | 'pending' | 'withdrawn';
+  // Per-order delivery state — whether this order's revenue has been
+  // realized yet. Deliberately distinct wording from `SellerWithdrawalItem`
+  // above's `status` ('pending' | 'approved' | 'rejected' | 'paid'), which
+  // is the real withdrawal-request status shown elsewhere in the seller
+  // area; the two are unrelated concepts and must not share label words.
+  deliveryStatus: 'delivered' | 'pending';
   paymentStatus: string;
 }
 
@@ -122,6 +141,7 @@ export interface SellerEarningsResponse {
     summary: {
       totalPaid: number;
       totalPending: number;
+      totalHeld: number;
       totalWithdrawn: number;
       availableBalance: number;
     };
@@ -172,6 +192,7 @@ export interface SellerDashboardData {
   ordersTrend: number;
   customersTrend: number;
   productsTrend: number;
+  honorScore: number;
   recentOrders: Array<{
     id: string;
     orderNumber: string;
@@ -182,17 +203,51 @@ export interface SellerDashboardData {
   }>;
 }
 
+export interface SellerAnalyticsOrderStatusRow {
+  status: string;
+  count: number;
+}
+
+export interface SellerAnalyticsCategoryPerformanceRow {
+  category: string;
+  revenue: number;
+  orderCount: number;
+}
+
+export interface SellerAnalyticsProductRow {
+  productId: string;
+  name: string;
+  sold: number;
+  revenue: number;
+}
+
+export interface SellerAnalyticsRefundData {
+  refundRate: number;
+  refundedCount: number;
+  totalOrders: number;
+  byCategory: Array<{ category: string; count: number }>;
+}
+
+export interface SellerAnalyticsQueryParams {
+  period?: 'week' | 'month' | 'year';
+  startDate?: string;
+  endDate?: string;
+}
+
 export interface SellerAnalyticsData {
   revenue: number;
   orders: number;
   customers: number;
   products: number;
-  monthlyRevenue: Array<{ month: string; revenue: number }>;
   revenueChartLabel: string;
-  ordersChart: Array<{ month: string; orders: number }>;
+  monthlyRevenue: Array<{ month: string; revenue: number }>;
   ordersChartLabel: string;
-  topProducts: Array<{ name: string; sold: number; revenue: number }>;
-  statusCounts: Record<string, number>;
+  ordersChart: Array<{ month: string; orders: number }>;
+  orderStatusDistribution: SellerAnalyticsOrderStatusRow[];
+  categoryPerformance: SellerAnalyticsCategoryPerformanceRow[];
+  topProducts: SellerAnalyticsProductRow[];
+  bottomProducts: SellerAnalyticsProductRow[];
+  refundAnalytics: SellerAnalyticsRefundData;
 }
 
 export interface ShopProfileData {
@@ -214,18 +269,6 @@ export interface SellerCustomerData {
   lastOrderDate: string;
   joinDate: string;
 }
-
-const STATUS_MAP: Record<string, string> = {
-  placed: 'Order Placed',
-  packed: 'Packed',
-  shipped: 'Shipped',
-  delivered: 'Delivered',
-  cancelled: 'Cancelled',
-};
-
-export const mapOrderStatus = (status: string): string => {
-  return STATUS_MAP[status] ?? status;
-};
 
 export const sellerApi = {
   getMyProducts: async (params?: {
@@ -337,9 +380,9 @@ export const sellerApi = {
   },
 
   getAnalytics: async (
-    period: 'week' | 'month' | 'year',
+    params: SellerAnalyticsQueryParams,
   ): Promise<{ success: boolean; data: SellerAnalyticsData }> => {
-    const response = await api.get('/seller/analytics', { params: { period } });
+    const response = await api.get('/seller/analytics', { params });
     return response.data;
   },
 
@@ -386,6 +429,26 @@ export const sellerApi = {
     const response = await api.delete(`/seller/products/${productId}/images`, {
       data: { imageUrl },
     });
+    return response.data;
+  },
+
+  addVariantImages: async (
+    productId: string,
+    color: string,
+    formData: FormData,
+    onProgress?: (progress: number) => void,
+  ): Promise<{ success: boolean; data: { product: SellerProductData } }> => {
+    const response = await api.post(
+      `/seller/products/${productId}/variants/${encodeURIComponent(color)}/images`,
+      formData,
+      {
+        onUploadProgress: (event) => {
+          if (event.total && onProgress) {
+            onProgress(Math.round((event.loaded / event.total) * 100));
+          }
+        },
+      },
+    );
     return response.data;
   },
 

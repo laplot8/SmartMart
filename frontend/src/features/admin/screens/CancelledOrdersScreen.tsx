@@ -10,6 +10,7 @@ import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshContr
 import { useRefresh } from '../../../hooks/useRefresh';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
+import Divider from '../../../components/common/Divider';
 import { adminApi, AdminCancelledOrderData } from '../../../features/admin/api/adminApi';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
 import { formatPrice } from '../../../utils/format';
@@ -24,15 +25,6 @@ const formatDateTime = (iso: string): string =>
     hour: 'numeric',
     minute: '2-digit',
   });
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const CancelledOrdersScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -100,7 +92,7 @@ const CancelledOrdersScreen = ({ navigation: _navigation }: Props) => {
             data={cancelledOrders}
             keyExtractor={item => item._id}
             renderItem={renderRow}
-            ItemSeparatorComponent={RowSeparator}
+            ItemSeparatorComponent={Divider}
             scrollEnabled={false}
           />
         )}
@@ -169,6 +161,7 @@ const createStyles = (_colors: ThemeColors) =>
     sellerName: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     amount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
     categoryText: { fontSize: FONT_SIZE.sm },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     modalOrderId: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },

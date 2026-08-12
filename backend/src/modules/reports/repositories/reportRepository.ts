@@ -48,6 +48,14 @@ export const updateStatus = async (id: string, status: 'open' | 'resolved') => {
   return Report.findByIdAndUpdate(id, { $set: { status } }, { new: true }).exec();
 };
 
+export const rejectReport = async (id: string, rejectionReason: string) => {
+  return Report.findByIdAndUpdate(
+    id,
+    { $set: { status: 'rejected', rejectionReason } },
+    { new: true },
+  ).exec();
+};
+
 export const findReportsForSeller = async (
   filter: FilterQuery<IReport>,
   skip: number,

@@ -33,7 +33,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'OrderDetails'>;
 interface Order {
   id: string;
   orderType: string;
-  products: Array<{ name: string; quantity: number; subtotal: number }>;
+  products: Array<{ name: string; quantity: number; subtotal: number; color?: string }>;
   totalQuantity: number;
   totalBill: number;
   status: string;
@@ -162,7 +162,7 @@ const OrderDetailsScreen = ({ navigation, route }: Props) => {
           <View key={idx} style={[styles.productRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.productInfo}>
               <Text style={[styles.productName, { color: colors.text }]}>
-                {item.name}
+                {item.color ? `${item.name} (${item.color})` : item.name}
               </Text>
               <Text style={[styles.productQty, { color: colors.textSecondary }]}>
                 Qty: {item.quantity}

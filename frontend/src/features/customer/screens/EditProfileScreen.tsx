@@ -9,8 +9,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { launchImageLibrary } from 'react-native-image-picker';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { pickAndCropImage } from '../../../utils/imageCropPicker';
 import { useTheme } from '../../../app/theme/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -63,30 +63,30 @@ const EditProfileScreen = ({}: Props) => {
       actions: [{ label: 'View Profile', screen: 'Main', params: { screen: 'ProfileTab' } }],
     });
 
-  const handleChangePhoto = () => {
+  const handleChangePhoto = async () => {
     if (photoLoading || !authUser?.id) return;
-    launchImageLibrary({ mediaType: 'photo' }, (resp: any) => {
-      if (resp.didCancel) return;
-      const asset = resp.assets?.[0];
-      if (!asset?.uri) return;
-      setPhotoLoading(true);
-      updateAvatar({
-        uri: asset.uri,
-        name: asset.fileName ?? `avatar_${Date.now()}.jpg`,
-        type: asset.type ?? 'image/jpeg',
-      })
-        .then(() => {
-          notifyProfileChange(
-            'Profile Picture Updated',
-            'Your profile photo was updated successfully.',
-          );
-        })
-        .catch(e => {
-          logger.error('EditProfileScreen: updateAvatar error', e);
-          showToast.error('Failed to update profile photo. Please try again.');
-        })
-        .finally(() => setPhotoLoading(false));
+    const image = await pickAndCropImage({
+      width: 500,
+      height: 500,
+      circular: true,
+      toolbarTitle: 'Adjust Profile Photo',
+      accentColor: colors.primary,
     });
+    if (!image) return;
+
+    setPhotoLoading(true);
+    updateAvatar(image)
+      .then(() => {
+        notifyProfileChange(
+          'Profile Picture Updated',
+          'Your profile photo was updated successfully.',
+        );
+      })
+      .catch(e => {
+        logger.error('EditProfileScreen: updateAvatar error', e);
+        showToast.error('Failed to update profile photo. Please try again.');
+      })
+      .finally(() => setPhotoLoading(false));
   };
 
   const handleSaveSettings = async () => {

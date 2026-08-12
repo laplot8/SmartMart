@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Image, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { pickAndCropImage } from '../../../utils/imageCropPicker';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -57,30 +57,30 @@ const AdminBannersScreen = ({ navigation: _navigation }: Props) => {
     }, [fetchBanners]),
   );
 
-  const handleAddBanner = () => {
+  const handleAddBanner = async () => {
     if (uploading) return;
-    launchImageLibrary({ mediaType: 'photo', quality: 0.8, maxWidth: 1600, maxHeight: 900 }, async (resp) => {
-      if (resp.didCancel) return;
-      const asset = resp.assets?.[0];
-      if (!asset?.uri) return;
-
-      setUploading(true);
-      try {
-        await adminApi.createBanner({
-          uri: asset.uri,
-          name: asset.fileName ?? `banner_${Date.now()}.jpg`,
-          type: asset.type ?? 'image/jpeg',
-        });
-        showToast.success('Banner added.');
-        await fetchBanners();
-      } catch (e: any) {
-        logger.error('AdminBannersScreen: createBanner error', e);
-        const message = e?.response?.data?.error?.message || 'Failed to add banner. Please try again.';
-        showToast.error(message);
-      } finally {
-        setUploading(false);
-      }
+    // 2.35:1 matches how Banner.tsx actually renders it on Home
+    // ((deviceWidth - 32) x 150) far more closely than the old 16:9 hint.
+    const image = await pickAndCropImage({
+      width: 1600,
+      height: 680,
+      toolbarTitle: 'Adjust Banner Image',
+      accentColor: colors.primary,
     });
+    if (!image) return;
+
+    setUploading(true);
+    try {
+      await adminApi.createBanner(image);
+      showToast.success('Banner added.');
+      await fetchBanners();
+    } catch (e: any) {
+      logger.error('AdminBannersScreen: createBanner error', e);
+      const message = e?.response?.data?.error?.message || 'Failed to add banner. Please try again.';
+      showToast.error(message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleDeleteBanner = (id: string) => {

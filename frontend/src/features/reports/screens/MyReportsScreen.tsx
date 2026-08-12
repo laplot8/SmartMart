@@ -622,7 +622,9 @@ const createStyles = (_colors: ThemeColors) =>
       marginTop: SPACING.xs,
     },
     loadMoreText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
-    modalContent: { padding: SPACING.screen, paddingTop: SPACING.md },
+    // ModalSheet already applies a default top padding to its body; no
+    // additional top padding here, or the two would stack.
+    modalContent: { padding: SPACING.screen, paddingTop: 0 },
     productCard: {
       flexDirection: 'row',
       alignItems: 'center',

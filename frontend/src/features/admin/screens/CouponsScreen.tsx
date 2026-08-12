@@ -16,6 +16,7 @@ import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
 import Dropdown from '../../../components/forms/Dropdown';
 import DatePicker from '../../../components/forms/DatePicker';
+import Divider from '../../../components/common/Divider';
 import { adminApi, AdminCouponData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
@@ -56,15 +57,6 @@ const formFromCoupon = (c: AdminCouponData): ReturnType<typeof emptyForm> => ({
   perUserLimit: String(c.perUserLimit ?? 1),
   startDate: c.startDate.split('T')[0],
   endDate: c.endDate.split('T')[0],
-});
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: SPACING.sm },
 });
 
 const CouponsScreen = ({ navigation: _navigation }: Props) => {
@@ -183,7 +175,7 @@ const CouponsScreen = ({ navigation: _navigation }: Props) => {
       showToast.error("Per-customer limit can't exceed the total usage limit");
       return;
     }
-    if (form.endDate < form.startDate) {
+    if (form.endDate <= form.startDate) {
       showToast.error('End date must be after the start date');
       return;
     }
@@ -306,7 +298,7 @@ const CouponsScreen = ({ navigation: _navigation }: Props) => {
         ) : coupons.length === 0 ? (
           <EmptyState icon="pricetag-outline" title="No coupons yet" />
         ) : (
-          <FlatList data={coupons} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={RowSeparator} />
+          <FlatList data={coupons} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={Divider} />
         )}
       </ModalScrollView>
 

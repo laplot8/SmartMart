@@ -29,6 +29,17 @@ const WithdrawalSchema = new Schema<IWithdrawal>(
 );
 
 WithdrawalSchema.index({ sellerId: 1, status: 1, createdAt: -1 });
+// DB-enforced (not just app-checked) — guarantees a seller can never have
+// two 'pending' withdrawals at once, even under concurrent requests. This is
+// what actually closes the balance race in createWithdrawal (see
+// sellerService.ts): computeAvailableBalance is a read-then-check, but two
+// concurrent submissions can no longer both win, because the second insert
+// is rejected by MongoDB itself before either app process gets a chance to
+// race past the balance check.
+WithdrawalSchema.index(
+  { sellerId: 1 },
+  { unique: true, partialFilterExpression: { status: 'pending' } },
+);
 
 export const Withdrawal =
   (mongoose.models.Withdrawal as Model<IWithdrawal>) ||

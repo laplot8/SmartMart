@@ -2,7 +2,7 @@ import mongoose, { Schema } from 'mongoose';
 import { IBaseDocument } from './baseModel';
 
 export type ReportMessageFrom = 'customer' | 'seller' | 'admin';
-export type ReportStatus = 'open' | 'resolved';
+export type ReportStatus = 'open' | 'resolved' | 'rejected';
 
 // Only 'product_quality' requires a verified purchase — every other category
 // is about what's visible on the listing itself (photos, description,
@@ -26,6 +26,7 @@ export interface IReport extends IBaseDocument {
   reason: string;
   status: ReportStatus;
   messages: IReportMessage[];
+  rejectionReason?: string;
 }
 
 const reportMessageSchema = new Schema<IReportMessage>(
@@ -51,8 +52,9 @@ const ReportSchema = new Schema<IReport>(
       required: true,
     },
     reason: { type: String, required: true, trim: true, maxlength: 1000 },
-    status: { type: String, enum: ['open', 'resolved'], default: 'open' },
+    status: { type: String, enum: ['open', 'resolved', 'rejected'], default: 'open' },
     messages: { type: [reportMessageSchema], default: [] },
+    rejectionReason: { type: String, maxlength: 500 },
   },
   { timestamps: true },
 );

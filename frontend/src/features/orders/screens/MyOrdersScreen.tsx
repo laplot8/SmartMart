@@ -20,6 +20,7 @@ import { showToast } from '../../../utils/toast';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
+import StatusBadge from '../../../components/common/StatusBadge';
 import Button from '../../../components/buttons/Button';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
@@ -372,18 +373,7 @@ const MyOrdersScreen = ({ navigation, route }: NativeStackScreenProps<
         <Text style={[styles.listCardTitle, { color: colors.text }]}>
           Order #{item.id.slice(-6)}
         </Text>
-        <View
-          style={[
-            styles.statusBadge,
-            { backgroundColor: getStatusColor(item.status) + '20' },
-          ]}
-        >
-          <Text
-            style={[styles.statusText, { color: getStatusColor(item.status) }]}
-          >
-            {item.status}
-          </Text>
-        </View>
+        <StatusBadge status={item.status} size="sm" />
       </View>
       <Text style={[styles.listCardDetail, { color: colors.textSecondary }]}>
         {item.products.length} item(s) - {formatPrice(item.totalBill)}
@@ -510,20 +500,34 @@ const MyOrdersScreen = ({ navigation, route }: NativeStackScreenProps<
               data={receiptDataFor(selectedOrder)}
             />
 
-            {selectedOrder.status !== 'Cancelled' && (
-              <Button
-                title="Track Order"
-                variant="outline"
-                leftIcon={
-                  <Ionicons name="location-outline" size={20} color={colors.primary} />
-                }
-                onPress={() => {
-                  setSelectedOrder(null);
-                  navigation.navigate('OrderTracking', { orderId: selectedOrder.id });
-                }}
-                style={styles.trackButtonSpacing}
-              />
-            )}
+            {selectedOrder.status !== 'Cancelled' &&
+              (selectedOrder.status === 'Delivered' || selectedOrder.status === 'Received' ? (
+                <Button
+                  title="Refund"
+                  variant="outline"
+                  leftIcon={
+                    <Ionicons name="cash-outline" size={20} color={colors.primary} />
+                  }
+                  onPress={() => {
+                    setSelectedOrder(null);
+                    navigation.navigate('RefundRequest', { orderId: selectedOrder.id });
+                  }}
+                  style={styles.trackButtonSpacing}
+                />
+              ) : (
+                <Button
+                  title="Track Order"
+                  variant="outline"
+                  leftIcon={
+                    <Ionicons name="location-outline" size={20} color={colors.primary} />
+                  }
+                  onPress={() => {
+                    setSelectedOrder(null);
+                    navigation.navigate('OrderTracking', { orderId: selectedOrder.id });
+                  }}
+                  style={styles.trackButtonSpacing}
+                />
+              ))}
 
             {isCancellable(selectedOrder.status) && (
               <Button
@@ -610,15 +614,6 @@ const createStyles = (colors: ThemeColors) =>
   },
   listCardTitle: {
     fontSize: FONT_SIZE.lg,
-    fontWeight: FONT_WEIGHT.semibold as any,
-  },
-  statusBadge: {
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xxs,
-    borderRadius: RADIUS.xs,
-  },
-  statusText: {
-    fontSize: FONT_SIZE.xs,
     fontWeight: FONT_WEIGHT.semibold as any,
   },
     listCardDetail: {

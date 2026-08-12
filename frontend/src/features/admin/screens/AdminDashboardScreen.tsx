@@ -88,13 +88,20 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
   const sellersTrend = formatTrend(data.sellersTrend);
   const productsTrend = formatTrend(data.productsTrend);
 
-  const statCards = [
-    { title: 'Revenue', value: formatPrice(data.totalRevenue), subtitle: 'All time', icon: 'cash-outline', iconBgColor: '#E8F5E9', ...revenueTrend },
-    { title: 'Orders', value: String(data.totalOrders), subtitle: 'All time', icon: 'cart-outline', iconBgColor: '#E3F2FD', ...ordersTrend },
-    { title: 'Users', value: String(data.totalUsers), subtitle: 'Registered', icon: 'people-outline', iconBgColor: '#FFF3E0', ...usersTrend },
-    { title: 'Sellers', value: String(data.totalSellers), subtitle: 'Approved', icon: 'storefront-outline', iconBgColor: '#EDE9FE', ...sellersTrend },
-    { title: 'Products', value: String(data.totalProducts), subtitle: 'Listed', icon: 'cube-outline', iconBgColor: '#F3E5F5', ...productsTrend },
-    { title: 'Refunds', value: String(data.pendingRefunds), subtitle: 'Awaiting review', icon: 'cash-back-outline', iconBgColor: '#FDECEA', trend: data.pendingRefunds > 0 ? 'down' as const : 'neutral' as const, trendValue: data.pendingRefunds > 0 ? 'Action needed' : 'All clear' },
+  // Every card deep-links into the matching section of AdminAnalytics.
+  // There's no dedicated "Sellers" analytics section (the spec's sections
+  // are Revenue/Orders/Users/Products/Refunds), so the Sellers card lands
+  // on Users — the closest related breakdown (registered accounts).
+  const statCards: Array<{
+    title: string; value: string; subtitle: string; icon: string; iconBgColor: string;
+    trend: 'up' | 'down' | 'neutral'; trendValue: string; scrollTo: string;
+  }> = [
+    { title: 'Revenue', value: formatPrice(data.totalRevenue), subtitle: 'All time', icon: 'cash-outline', iconBgColor: '#E8F5E9', ...revenueTrend, scrollTo: 'revenue' },
+    { title: 'Orders', value: String(data.totalOrders), subtitle: 'All time', icon: 'cart-outline', iconBgColor: '#E3F2FD', ...ordersTrend, scrollTo: 'orders' },
+    { title: 'Users', value: String(data.totalUsers), subtitle: 'Registered', icon: 'people-outline', iconBgColor: '#FFF3E0', ...usersTrend, scrollTo: 'users' },
+    { title: 'Sellers', value: String(data.totalSellers), subtitle: 'Approved', icon: 'storefront-outline', iconBgColor: '#EDE9FE', ...sellersTrend, scrollTo: 'users' },
+    { title: 'Products', value: String(data.totalProducts), subtitle: 'Listed', icon: 'cube-outline', iconBgColor: '#F3E5F5', ...productsTrend, scrollTo: 'products' },
+    { title: 'Refunds', value: String(data.pendingRefunds), subtitle: 'Awaiting review', icon: 'cash-back-outline', iconBgColor: '#FDECEA', trend: data.pendingRefunds > 0 ? 'down' as const : 'neutral' as const, trendValue: data.pendingRefunds > 0 ? 'Action needed' : 'All clear', scrollTo: 'refunds' },
   ];
 
   return (
@@ -127,6 +134,7 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
                 iconBgColor={item.iconBgColor}
                 trend={item.trend}
                 trendValue={item.trendValue}
+                onPress={() => navigation.navigate('AdminAnalytics', { scrollTo: item.scrollTo })}
               />
             </View>
           )}

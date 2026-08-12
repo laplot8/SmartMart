@@ -10,8 +10,13 @@ import {
   notifyAdminConsiderSuspension,
 } from '../../../services/notificationService';
 
-const ADMIN_NOTICE_THRESHOLD = 10;
-const SUSPEND_CONSIDERATION_THRESHOLD = 20;
+// Mirrors the Admin Reports UI's own thresholds
+// (AdminReportCategoryScreen.tsx) — kept in sync so the "seller crossed a
+// threshold" notification admin receives lines up with when the
+// warning/suspend-consideration actions actually become available in that
+// screen's modal.
+const ADMIN_NOTICE_THRESHOLD = 20;
+const SUSPEND_CONSIDERATION_THRESHOLD = 50;
 
 const VALID_CATEGORIES: ReportCategory[] = [
   'misleading_listing',

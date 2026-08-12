@@ -8,7 +8,7 @@ import {
   Image,
   TextInput,
 } from 'react-native';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { pickAndCropImages } from '../../../utils/imageCropPicker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -19,6 +19,7 @@ import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
 import Dropdown from '../../../components/forms/Dropdown';
+import Checkbox from '../../../components/forms/Checkbox';
 import FormSectionCard from '../components/FormSectionCard';
 import { showToast } from '../../../utils/toast';
 import { formatPrice } from '../../../utils/format';
@@ -54,6 +55,10 @@ const AddProductScreen = ({ navigation }: Props) => {
   const [stock, setStock] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
+  const [refundPeriodDays, setRefundPeriodDays] = useState('7');
+  const [hasVariantPricing, setHasVariantPricing] = useState(false);
+  const [variantColors, setVariantColors] = useState<Array<{ color: string; price: string }>>([]);
+  const [newColor, setNewColor] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
@@ -120,6 +125,19 @@ const AddProductScreen = ({ navigation }: Props) => {
       formData.append('stock', stock);
       formData.append('category', category);
       formData.append('description', description);
+      formData.append('refundPeriodDays', refundPeriodDays || '7');
+      if (variantColors.length > 0) {
+        formData.append('hasVariantPricing', String(hasVariantPricing));
+        formData.append(
+          'variants',
+          JSON.stringify(
+            variantColors.map((c) => ({
+              color: c.color,
+              ...(hasVariantPricing && c.price ? { priceOverride: Number(c.price) } : {}),
+            })),
+          ),
+        );
+      }
       selectedImages.forEach((img) => {
         formData.append('images', {
           uri: img.uri,
@@ -147,19 +165,19 @@ const AddProductScreen = ({ navigation }: Props) => {
   };
 
   const pickImages = async () => {
-    const result = await launchImageLibrary({
-      mediaType: 'photo',
-      maxWidth: 1200,
-      maxHeight: 1200,
-      quality: 0.8,
-      selectionLimit: 5,
+    const remaining = 5 - selectedImages.length;
+    if (remaining <= 0) return;
+    // Product card image area (see components/cards/ProductCard.tsx) is
+    // effectively square across both grid layouts, so cropping to 1:1 here
+    // means what the seller frames in the cropper is what shows on the card.
+    const newImages = await pickAndCropImages({
+      width: 1080,
+      height: 1080,
+      maxImages: remaining,
+      toolbarTitle: 'Adjust Product Photo',
+      accentColor: colors.primary,
     });
-    if (!result.didCancel && result.assets) {
-      const newImages: SelectedImage[] = result.assets.map((asset) => ({
-        uri: asset.uri ?? '',
-        name: asset.fileName ?? `photo_${Date.now()}.jpg`,
-        type: asset.type ?? 'image/jpeg',
-      }));
+    if (newImages.length > 0) {
       setSelectedImages((prev) => [...prev, ...newImages].slice(0, 5));
       setErrors(e => ({ ...e, images: '' }));
     }
@@ -167,6 +185,25 @@ const AddProductScreen = ({ navigation }: Props) => {
 
   const removeImage = (index: number) => {
     setSelectedImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const addColor = () => {
+    const trimmed = newColor.trim();
+    if (!trimmed) return;
+    if (variantColors.some((c) => c.color.toLowerCase() === trimmed.toLowerCase())) {
+      showToast.error('That color is already added');
+      return;
+    }
+    setVariantColors((prev) => [...prev, { color: trimmed, price: '' }]);
+    setNewColor('');
+  };
+
+  const removeColor = (color: string) => {
+    setVariantColors((prev) => prev.filter((c) => c.color !== color));
+  };
+
+  const updateColorPrice = (color: string, price: string) => {
+    setVariantColors((prev) => prev.map((c) => (c.color === color ? { ...c, price } : c)));
   };
 
   return (
@@ -367,6 +404,16 @@ const AddProductScreen = ({ navigation }: Props) => {
               />
             </View>
           </View>
+
+          <InputField
+            label="Refund Window (days)"
+            placeholder="7"
+            value={refundPeriodDays}
+            onChangeText={setRefundPeriodDays}
+            type="number"
+            returnKeyType="done"
+            compact
+          />
         </FormSectionCard>
 
         <FormSectionCard
@@ -409,6 +456,64 @@ const AddProductScreen = ({ navigation }: Props) => {
           {errors.images ? (
             <Text style={[styles.errorText, { color: SEMANTIC.danger }]}>{errors.images}</Text>
           ) : null}
+        </FormSectionCard>
+
+        <FormSectionCard
+          icon="color-palette-outline"
+          title="Colors (Optional)"
+          subtitle="Add color options — each color's photos can be uploaded after the product is created, from Edit Product"
+        >
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <InputField
+                label="Color name"
+                placeholder="e.g. Blue"
+                value={newColor}
+                onChangeText={setNewColor}
+                type="text"
+                returnKeyType="done"
+                onSubmitEditing={addColor}
+                compact
+              />
+            </View>
+            <TouchableOpacity style={[styles.addColorBtn, { borderColor: colors.primary }]} onPress={addColor} activeOpacity={0.7}>
+              <Ionicons name="add" size={20} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+
+          {variantColors.length > 0 && (
+            <>
+              <TouchableOpacity
+                style={styles.variantPricingRow}
+                onPress={() => setHasVariantPricing((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <Checkbox checked={hasVariantPricing} onPress={() => setHasVariantPricing((v) => !v)} />
+                <Text style={[styles.variantPricingText, { color: colors.text }]}>
+                  Different prices for different colors
+                </Text>
+              </TouchableOpacity>
+
+              {variantColors.map((c) => (
+                <View key={c.color} style={[styles.colorRow, { borderColor: colors.border }]}>
+                  <Text style={[styles.colorName, { color: colors.text }]}>{c.color}</Text>
+                  {hasVariantPricing && (
+                    <TextInput
+                      style={[styles.colorPriceInput, { color: colors.text, borderColor: colors.border }]}
+                      placeholder={retailPrice || '0.00'}
+                      placeholderTextColor={colors.textSecondary}
+                      value={c.price}
+                      onChangeText={(text) => updateColorPrice(c.color, text)}
+                      keyboardType="decimal-pad"
+                    />
+                  )}
+                  <TouchableOpacity onPress={() => removeColor(c.color)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={20} color={SEMANTIC.danger} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </>
+          )}
         </FormSectionCard>
 
         <Button
@@ -490,6 +595,47 @@ const createStyles = (_colors: ThemeColors) =>
     errorText: {
       fontSize: FONT_SIZE.sm,
       marginTop: SPACING.xs,
+    },
+    addColorBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      borderWidth: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'flex-end',
+      marginBottom: SPACING.xs,
+    },
+    variantPricingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      marginTop: SPACING.sm,
+      marginBottom: SPACING.xs,
+    },
+    variantPricingText: {
+      fontSize: FONT_SIZE.sm,
+      fontWeight: FONT_WEIGHT.medium,
+    },
+    colorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      paddingVertical: SPACING.sm,
+      borderBottomWidth: 1,
+    },
+    colorName: {
+      flex: 1,
+      fontSize: FONT_SIZE.md,
+      fontWeight: FONT_WEIGHT.medium,
+    },
+    colorPriceInput: {
+      width: 80,
+      borderWidth: 1,
+      borderRadius: RADIUS.sm,
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: SPACING.xs,
+      fontSize: FONT_SIZE.sm,
     },
   });
 

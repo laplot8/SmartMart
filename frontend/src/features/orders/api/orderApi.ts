@@ -23,6 +23,7 @@ export interface ApiOrderItem {
   quantity: number;
   total: number;
   image?: string;
+  color?: string;
 }
 
 export interface ApiOrder {
@@ -56,6 +57,7 @@ export interface MappedOrderItem {
   name: string;
   quantity: number;
   subtotal: number;
+  color?: string;
 }
 
 export interface MappedOrder {
@@ -93,6 +95,7 @@ export const mapOrder = (o: ApiOrder): MappedOrder => {
       name: i.name,
       quantity: i.quantity,
       subtotal: i.total,
+      color: i.color,
     })),
     totalQuantity,
     totalBill: o.total,
@@ -124,7 +127,7 @@ export interface CouponPreview {
 
 export const orderApi = {
   create: async (data: {
-    items: Array<{ productId: string; quantity: number }>;
+    items: Array<{ productId: string; quantity: number; color?: string }>;
     shippingAddress: {
       line1: string;
       city: string;

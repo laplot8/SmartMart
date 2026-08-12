@@ -54,6 +54,7 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
   const [error, setError] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [selectedColor, setSelectedColor] = useState<string | undefined>(undefined);
   const [showCartAnim, setShowCartAnim] = useState(false);
   const [animProductName, setAnimProductName] = useState('');
   const imageListRef = useRef<FlatList | null>(null);
@@ -76,6 +77,19 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
   useEffect(() => {
     fetchProduct();
   }, [fetchProduct]);
+
+  // Default to the first color once the product loads (or when its variant
+  // list actually changes, e.g. pull-to-refresh returning a different set of
+  // colors) — keyed on the joined color list rather than the `variants`
+  // array reference itself, since that's a new object on every fetch even
+  // when the colors are unchanged, which would otherwise reset the user's
+  // manually-selected color on every pull-to-refresh.
+  const variantColorsKey = product?.variants?.map((v) => v.color).join('|');
+  useEffect(() => {
+    setSelectedColor(product?.variants?.[0]?.color);
+    setActiveImageIndex(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id, variantColorsKey]);
 
   const { refreshing, onRefresh } = useRefresh(
     useCallback(async () => {
@@ -128,21 +142,42 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
     );
   }
 
+  const activeVariant = product.variants?.find((v) => v.color === selectedColor);
   const images =
-    product.images && product.images.length > 0
+    activeVariant?.images.length
+      ? activeVariant.images
+      : product.images && product.images.length > 0
       ? product.images
       : [product.image];
-  const currentStock = product.stock ?? 0;
+  const effectivePriceNum =
+    activeVariant && product.hasVariantPricing && activeVariant.priceOverride != null
+      ? activeVariant.priceOverride
+      : product.priceNum;
+  const currentStock = activeVariant?.stock ?? product.stock ?? 0;
   const isOutOfStock = currentStock <= 0;
-  const subtotal = product.priceNum * quantity;
-  const hasDiscount = (product.discountPercent ?? 0) > 0 && product.retailPrice !== undefined;
+  const subtotal = effectivePriceNum * quantity;
+  // The retail/discount styling only applies to the product's own base
+  // price — a variant with its own priceOverride is shown flat, without a
+  // "% off" badge that would otherwise be comparing against the wrong base.
+  const hasDiscount =
+    !activeVariant?.priceOverride &&
+    (product.discountPercent ?? 0) > 0 &&
+    product.retailPrice !== undefined;
+
+  // Carries the selected color (and the variant-resolved price/image) into
+  // the cart/checkout product snapshot — orderService re-derives the real
+  // price server-side from the product+color regardless, this is just what
+  // the cart/checkout UI displays before that happens.
+  const productForCart = selectedColor
+    ? { ...product, selectedColor, priceNum: effectivePriceNum, price: formatPrice(effectivePriceNum), image: images[0] }
+    : product;
 
   const handleAddToCart = () => {
     if (isOutOfStock) {
       showToast.error('This product is out of stock.');
       return;
     }
-    addToCart(product, quantity);
+    addToCart(productForCart, quantity);
     setAnimProductName(product.name);
     setShowCartAnim(true);
   };
@@ -154,7 +189,7 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
     }
     navigation.navigate('Checkout', {
       mode: 'buynow',
-      product,
+      product: productForCart,
       quantity,
     });
   };
@@ -337,6 +372,42 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
             by {product.brand}
           </Text>
 
+          {product.variants && product.variants.length > 0 ? (
+            <View style={styles.colorSection}>
+              <Text style={[styles.sectionLabel, { color: colors.text }]}>
+                Color{selectedColor ? `: ${selectedColor}` : ''}
+              </Text>
+              <View style={styles.colorRow}>
+                {product.variants.map((variant) => {
+                  const selected = variant.color === selectedColor;
+                  const variantOutOfStock = (variant.stock ?? product.stock ?? 0) <= 0;
+                  return (
+                    <TouchableOpacity
+                      key={variant.color}
+                      style={[
+                        styles.colorChip,
+                        {
+                          borderColor: selected ? colors.primary : colors.border,
+                          backgroundColor: selected ? colors.primary + '1A' : colors.surface,
+                          opacity: variantOutOfStock ? 0.5 : 1,
+                        },
+                      ]}
+                      onPress={() => {
+                        setSelectedColor(variant.color);
+                        setActiveImageIndex(0);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.colorChipText, { color: selected ? colors.primary : colors.text }]}>
+                        {variant.color}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
           <View style={styles.starRow}>
             <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={16} />
           </View>
@@ -358,10 +429,10 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
           {hasDiscount ? (
             <View style={styles.priceRow}>
               <Text style={[styles.price, { color: colors.primary }]}>
-                {formatPrice(product.priceNum)}
+                {formatPrice(effectivePriceNum)}
               </Text>
               <Text style={[styles.oldPrice, { color: colors.textSecondary }]}>
-                {formatPrice(product.retailPrice ?? product.priceNum)}
+                {formatPrice(product.retailPrice ?? effectivePriceNum)}
               </Text>
               <View
                 style={[
@@ -381,9 +452,18 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
             </View>
           ) : (
             <Text style={[styles.price, { color: colors.primary }]}>
-              {formatPrice(product.priceNum)}
+              {formatPrice(effectivePriceNum)}
             </Text>
           )}
+
+          {product.refundPeriodDays ? (
+            <View style={styles.refundRow}>
+              <Ionicons name="refresh-outline" size={14} color={colors.textSecondary} />
+              <Text style={[styles.refundText, { color: colors.textSecondary }]}>
+                {product.refundPeriodDays}-day refund window after delivery
+              </Text>
+            </View>
+          ) : null}
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -547,6 +627,34 @@ const createStyles = (colors: ThemeColors) =>
     brand: {
       fontSize: FONT_SIZE.md,
       marginBottom: SPACING.sm,
+    },
+    colorSection: {
+      marginBottom: SPACING.md,
+    },
+    colorRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+      marginTop: SPACING.xs,
+    },
+    colorChip: {
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.sm,
+      borderRadius: RADIUS.pill,
+      borderWidth: 1,
+    },
+    colorChipText: {
+      fontSize: FONT_SIZE.sm,
+      fontWeight: FONT_WEIGHT.semibold,
+    },
+    refundRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.xs,
+      marginTop: SPACING.xs,
+    },
+    refundText: {
+      fontSize: FONT_SIZE.sm,
     },
     starRow: {
       flexDirection: 'row',

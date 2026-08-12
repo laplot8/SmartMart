@@ -28,6 +28,32 @@ export const getUserById = async (
   }
 };
 
+export const getUserInterests = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getUserInterests(req.query as any);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getUserHonorScoreHistory = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.getUserHonorScoreHistory(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getChurnedCustomers = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -409,8 +435,8 @@ export const sendBroadcastNotification = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const { title, body, type, audience } = req.body;
-    await adminService.sendBroadcastNotification(title, body, type, audience);
+    const { title, body, type, audience, navigateTo } = req.body;
+    await adminService.sendBroadcastNotification(title, body, type, audience, navigateTo);
     res.json({ success: true, message: 'Notification sent' });
   } catch (error) {
     next(error);
@@ -470,12 +496,14 @@ export const getDashboard = async (
 };
 
 export const getAnalytics = async (
-  _req: AuthenticatedRequest,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const result = await adminService.getAnalytics();
+    const result = await adminService.getAnalytics(
+      req.query as { period?: string; startDate?: string; endDate?: string },
+    );
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);
@@ -541,6 +569,19 @@ export const resolveReport = async (
 ): Promise<void> => {
   try {
     const result = await adminService.resolveReport(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const rejectReport = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await adminService.rejectReport(req.params.id, req.body?.reason);
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

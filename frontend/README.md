@@ -1,97 +1,52 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# SmartMart (frontend)
 
-# Getting Started
+React Native 0.86 app — **bare CLI, not Expo**. Customer, seller, and admin experiences in one app, gated by role.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Setup
 
-## Step 1: Start Metro
-
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
-
-To start the Metro dev server, run the following command from the root of your React Native project:
-
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+```bash
+npm install
+npm start          # Metro bundler — leave running in its own terminal
+npm run android    # in a second terminal
+npm run ios        # macOS only — run `bundle exec pod install` in ios/ first if native deps changed
 ```
 
-## Step 2: Build and run your app
+The dev API host is auto-discovered (works over USB or LAN Wi-Fi, self-heals if you switch between them) — see `src/services/api/httpClient.ts` for how, no manual IP configuration needed for local development. Release builds point at the deployed backend URL instead (`PROD_API_BASE_URL` in the same file).
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+## Testing
 
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+```bash
+npm test
 ```
 
-### iOS
+Jest + `@testing-library/react-native`. Native modules (Firebase, Keychain, image picker/cropper, etc.) are mocked in `jest.mocks.js`.
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+## Type checking & linting
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
+```bash
+npx tsc --noEmit -p tsconfig.json
+npm run lint
 ```
 
-Then, and every time you update your native dependencies, run:
+## Native modules requiring a rebuild
 
-```sh
-bundle exec pod install
+Adding or upgrading any of these needs a fresh native build (`pod install` / Gradle sync), not just a Metro reload: `react-native-svg`, `react-native-keychain`, `react-native-image-crop-picker`, `@react-native-firebase/messaging`, `@notifee/react-native`.
+
+## Android release build
+
+See `RELEASE_CHECKLIST.md`. Release signing reads from `android/keystore.properties` (create it yourself — gitignored, never commit it) and falls back to the debug keystore if that file is absent, so local/CI builds without release secrets still work.
+
+## Project layout
+
+```
+src/
+├── app/            App shell, navigation root, theme/design tokens
+├── features/       Feature modules — screens + components + api client per domain
+├── components/     Shared/reusable UI (buttons, cards, inputs, forms, layouts, dialogs, ...)
+├── navigation/      React Navigation v7 (root stack, bottom tabs, role-specific sub-navigators)
+├── context/         React contexts (Auth, Cart, Wishlist, Notifications, Language, Connectivity, StatusBar)
+├── services/         HTTP client, Firebase messaging, secure token storage
+└── utils/            i18n, formatting, image crop/compress, receipt printing
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+See `AGENTS.md` for more detail on conventions (navigation param-list pattern, theming, etc.).

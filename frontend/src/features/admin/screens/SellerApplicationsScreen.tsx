@@ -10,6 +10,8 @@ import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshContr
 import { useRefresh } from '../../../hooks/useRefresh';
 import EmptyState from '../../../components/common/EmptyState';
 import Button from '../../../components/buttons/Button';
+import ModalSheet from '../../../components/layouts/ModalSheet';
+import InputField from '../../../components/inputs/InputField';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { showToast } from '../../../utils/toast';
 import { adminApi, AdminSellerApplicationData } from '../../../features/admin/api/adminApi';
@@ -24,6 +26,8 @@ const SellerApplicationsScreen = ({ navigation: _navigation }: Props) => {
   const [applications, setApplications] = useState<AdminSellerApplicationData[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<AdminSellerApplicationData | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const fetchApplications = useCallback(async () => {
     try {
@@ -73,32 +77,33 @@ const SellerApplicationsScreen = ({ navigation: _navigation }: Props) => {
     });
   };
 
+  // A reason is required (the backend now rejects the request without one)
+  // and is shown to the applicant in their rejection notification, so this
+  // collects it via a small sheet rather than a plain confirm dialog.
   const handleReject = (item: AdminSellerApplicationData) => {
-    showAlert({
-      title: 'Reject Application',
-      message: `Are you sure you want to reject ${item.name}'s seller application?`,
-      variant: 'warning',
-      actions: [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async () => {
-            setBusyId(item._id);
-            try {
-              await adminApi.rejectSellerApplication(item._id);
-              showToast.success('Application rejected');
-              fetchApplications();
-            } catch (e: any) {
-              logger.error('SellerApplicationsScreen: reject error', e);
-              showToast.error(e?.response?.data?.error?.message || 'Failed to reject');
-            } finally {
-              setBusyId(null);
-            }
-          },
-        },
-      ],
-    });
+    setRejectReason('');
+    setRejectTarget(item);
+  };
+
+  const submitReject = async () => {
+    if (!rejectTarget) return;
+    const reason = rejectReason.trim();
+    if (!reason) {
+      showToast.error('Please enter a reason for rejecting this application');
+      return;
+    }
+    setBusyId(rejectTarget._id);
+    try {
+      await adminApi.rejectSellerApplication(rejectTarget._id, reason);
+      showToast.success('Application rejected');
+      setRejectTarget(null);
+      fetchApplications();
+    } catch (e: any) {
+      logger.error('SellerApplicationsScreen: reject error', e);
+      showToast.error(e?.response?.data?.error?.message || 'Failed to reject');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -156,6 +161,46 @@ const SellerApplicationsScreen = ({ navigation: _navigation }: Props) => {
           })
         )}
       </ModalScrollView>
+
+      <ModalSheet
+        visible={!!rejectTarget}
+        onClose={() => setRejectTarget(null)}
+        title="Reject Application"
+      >
+        <View style={styles.rejectModalContent}>
+          <Text style={[styles.rejectModalHint, { color: colors.textSecondary }]}>
+            {rejectTarget
+              ? `Tell ${rejectTarget.name} why "${rejectTarget.application.shopName}" wasn't approved. They'll see this reason and can submit a new application.`
+              : ''}
+          </Text>
+          <InputField
+            label="Rejection reason"
+            value={rejectReason}
+            onChangeText={setRejectReason}
+            placeholder="e.g. Business description was incomplete"
+            multiline
+            numberOfLines={4}
+          />
+          <View style={styles.rejectModalActions}>
+            <Button
+              title="Cancel"
+              variant="outline"
+              onPress={() => setRejectTarget(null)}
+              fullWidth={false}
+              style={styles.actionBtn}
+            />
+            <Button
+              title="Reject Application"
+              variant="danger"
+              onPress={submitReject}
+              loading={!!rejectTarget && busyId === rejectTarget._id}
+              disabled={!!rejectTarget && busyId === rejectTarget._id}
+              fullWidth={false}
+              style={styles.actionBtn}
+            />
+          </View>
+        </View>
+      </ModalSheet>
     </SafeAreaView>
   );
 };
@@ -171,6 +216,9 @@ const createStyles = (_colors: ThemeColors) =>
     description: { fontSize: FONT_SIZE.md, marginTop: SPACING.sm },
     actions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
     actionBtn: { paddingHorizontal: SPACING.lg },
+    rejectModalContent: { padding: SPACING.screen, paddingTop: 0, gap: SPACING.md },
+    rejectModalHint: { fontSize: FONT_SIZE.sm, lineHeight: 20 },
+    rejectModalActions: { flexDirection: 'row', gap: SPACING.sm, justifyContent: 'flex-end' },
   });
 
 export default SellerApplicationsScreen;

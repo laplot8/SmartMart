@@ -70,13 +70,35 @@ export const getPopularSearches = async (
   }
 };
 
+export const getSuggestedProducts = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const userId = getOptionalUserId(req);
+    const categories = typeof req.query.categories === 'string'
+      ? req.query.categories.split(',').map((c) => c.trim()).filter(Boolean)
+      : [];
+    const excludeIds = typeof req.query.excludeIds === 'string'
+      ? req.query.excludeIds.split(',').map((c) => c.trim()).filter(Boolean)
+      : [];
+    const limit = parseInt(req.query.limit as string, 10) || 8;
+    const result = await productService.getSuggestedProducts(userId, categories, excludeIds, limit);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getProductById = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const product = await productService.getProductById(req.params.id);
+    const userId = getOptionalUserId(req);
+    const product = await productService.getProductById(req.params.id, userId);
     res.json({ success: true, data: { product } });
   } catch (error) {
     next(error);

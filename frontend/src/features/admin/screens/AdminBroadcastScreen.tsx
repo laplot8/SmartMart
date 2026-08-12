@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
@@ -17,6 +18,7 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/th
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminBroadcast'>;
 type BroadcastType = 'promotion' | 'system';
 type Audience = 'all' | 'customer' | 'seller';
+type Destination = '' | 'Main' | 'BestSellers' | 'Wishlist';
 
 const TYPE_OPTIONS: { value: BroadcastType; label: string; hint: string }[] = [
   { value: 'promotion', label: 'Offer / Promotion', hint: 'Sales, discounts, new deals' },
@@ -29,6 +31,16 @@ const AUDIENCE_OPTIONS: { value: Audience; label: string }[] = [
   { value: 'seller', label: 'Sellers' },
 ];
 
+// Deliberately a small, safe allow-list (matches the backend's
+// broadcastNotificationSchema) rather than an arbitrary deep-link field —
+// every option here is a screen every account can reach regardless of role.
+const DESTINATION_OPTIONS: { value: Destination; label: string }[] = [
+  { value: '', label: 'No destination' },
+  { value: 'Main', label: 'Home' },
+  { value: 'BestSellers', label: 'Best Sellers' },
+  { value: 'Wishlist', label: 'Wishlist' },
+];
+
 const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -36,6 +48,7 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
   const [body, setBody] = useState('');
   const [type, setType] = useState<BroadcastType>('promotion');
   const [audience, setAudience] = useState<Audience>('all');
+  const [destination, setDestination] = useState<Destination>('');
   const [sending, setSending] = useState(false);
 
   const canSend = title.trim().length > 0 && body.trim().length > 0 && !sending;
@@ -60,10 +73,17 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
           onPress: async () => {
             setSending(true);
             try {
-              await adminApi.sendBroadcastNotification({ title: title.trim(), body: body.trim(), type, audience });
+              await adminApi.sendBroadcastNotification({
+                title: title.trim(),
+                body: body.trim(),
+                type,
+                audience,
+                navigateTo: destination || undefined,
+              });
               showToast.success(`Notification sent to ${audienceLabel.toLowerCase()}.`);
               setTitle('');
               setBody('');
+              setDestination('');
             } catch (e) {
               logger.error('AdminBroadcastScreen: sendBroadcastNotification error', e);
               showToast.error('Failed to send notification. Please try again.');
@@ -162,6 +182,54 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
         />
         <Text style={[styles.charCount, { color: colors.textSecondary }]}>{body.length}/500</Text>
 
+        <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.md }]}>
+          DESTINATION (OPTIONAL)
+        </Text>
+        <View style={styles.audienceRow}>
+          {DESTINATION_OPTIONS.map(opt => (
+            <TouchableOpacity
+              key={opt.value}
+              style={[
+                styles.audienceChip,
+                { backgroundColor: colors.card, borderColor: colors.border },
+                destination === opt.value && { backgroundColor: colors.primary, borderColor: colors.primary },
+              ]}
+              onPress={() => setDestination(opt.value)}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.audienceChipLabel,
+                  { color: destination === opt.value ? colors.primaryText : colors.text },
+                ]}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {(title.trim() || body.trim()) && (
+          <>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.md }]}>
+              PREVIEW
+            </Text>
+            <View style={[styles.previewCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.previewIconBox, { backgroundColor: colors.primary + '18' }]}>
+                <Ionicons name={type === 'promotion' ? 'pricetag-outline' : 'megaphone-outline'} size={18} color={colors.primary} />
+              </View>
+              <View style={styles.previewText}>
+                <Text style={[styles.previewTitle, { color: colors.text }]} numberOfLines={1}>
+                  {title.trim() || 'Notification title'}
+                </Text>
+                <Text style={[styles.previewBody, { color: colors.textSecondary }]} numberOfLines={2}>
+                  {body.trim() || 'Notification message will appear here.'}
+                </Text>
+              </View>
+            </View>
+          </>
+        )}
+
         <Button
           title={sending ? 'Sending...' : `Send to ${audienceLabel}`}
           onPress={handleSend}
@@ -215,6 +283,25 @@ const createStyles = (_colors: ThemeColors) =>
       marginTop: SPACING.xxs,
     },
     sendButton: { marginTop: SPACING.xl },
+    previewCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      borderWidth: 1,
+      borderRadius: RADIUS.md,
+      padding: SPACING.md,
+      gap: SPACING.sm,
+      ...shadow(1),
+    },
+    previewIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: RADIUS.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    previewText: { flex: 1 },
+    previewTitle: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.bold },
+    previewBody: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs, lineHeight: 18 },
   });
 
 export default AdminBroadcastScreen;

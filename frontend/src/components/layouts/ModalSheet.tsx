@@ -128,6 +128,12 @@ const styles = StyleSheet.create({
   },
   bodyInner: {
     flex: 1,
+    // Default top spacing for modal body content so it never sits flush
+    // against the header's bottom border. Callers with content that needs
+    // its own top spacing (e.g. their own ScrollView contentContainerStyle)
+    // should design around this base gap rather than re-adding their own,
+    // to avoid stacking two top paddings.
+    paddingTop: SPACING.md,
   },
 });
 

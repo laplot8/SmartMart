@@ -53,8 +53,8 @@ const CONTACT_OPTIONS = [
   {
     icon: 'mail-outline',
     title: 'Email Support',
-    desc: 'support@smartmart.com',
-    action: () => Linking.openURL('mailto:support@smartmart.com'),
+    desc: 'laplot8@gmail.com',
+    action: () => Linking.openURL('mailto:laplot8@gmail.com'),
   },
   {
     icon: 'chatbubbles-outline',
@@ -70,7 +70,7 @@ const CONTACT_OPTIONS = [
       showAlert({
         title: 'Report Issue',
         message:
-          'Please email us at support@smartmart.com with details about the issue you are facing.',
+          'Please email us at laplot8@gmail.com with details about the issue you are facing.',
         variant: 'default',
       }),
   },

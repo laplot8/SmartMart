@@ -8,7 +8,8 @@ export interface AdminReportData {
   sellerId: string | { _id: string; firstName: string; lastName: string; email: string };
   category: ReportCategory;
   reason: string;
-  status: 'open' | 'resolved';
+  status: 'open' | 'resolved' | 'rejected';
+  rejectionReason?: string;
   messages: ApiReportMessage[];
   sellerOpenReportCount: number;
   createdAt: string;
@@ -43,6 +44,7 @@ export interface AdminUserData {
   totalSpent: number;
   isEmailVerified: boolean;
   suspension: { endsAt: string; reason?: string } | null;
+  honorScore: number;
 }
 
 export interface ChurnCustomerData {
@@ -209,13 +211,63 @@ export interface AdminDashboardData {
   productsTrend: number;
 }
 
+export interface AnalyticsOrderStatusRow {
+  status: string;
+  count: number;
+}
+
+export interface AnalyticsCategoryPerformanceRow {
+  category: string;
+  revenue: number;
+  orderCount: number;
+}
+
+export interface AnalyticsProductRow {
+  productId: string;
+  name: string;
+  sold: number;
+  revenue: number;
+}
+
+export interface AnalyticsRefundData {
+  refundRate: number;
+  refundedCount: number;
+  totalOrders: number;
+  byCategory: Array<{ category: string; count: number }>;
+}
+
+export interface AnalyticsQueryParams {
+  period?: 'week' | 'month' | 'year';
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface UserInterestData {
+  _id: string;
+  name: string;
+  email: string;
+  role: string;
+  interests: Array<{ category: string; score: number }>;
+  strength: 'high' | 'medium' | 'low';
+}
+
 export interface AdminAnalyticsData {
   totalRevenue: number;
   totalOrders: number;
   totalUsers: number;
   avgOrderValue: number;
-  dailyRevenue: Array<{ date: string; revenue: number }>;
-  categoryRevenue: Array<{ category: string; revenue: number }>;
+  periodRevenue: number;
+  periodOrders: number;
+  revenueChartLabel: string;
+  monthlyRevenue: Array<{ month: string; revenue: number }>;
+  ordersChartLabel: string;
+  ordersChart: Array<{ month: string; orders: number }>;
+  orderStatusDistribution: AnalyticsOrderStatusRow[];
+  categoryPerformance: AnalyticsCategoryPerformanceRow[];
+  topProducts: AnalyticsProductRow[];
+  bottomProducts: AnalyticsProductRow[];
+  refundAnalytics: AnalyticsRefundData;
+  customerActivity: { newCustomers: number; returningCustomers: number };
 }
 
 export const adminApi = {
@@ -223,6 +275,15 @@ export const adminApi = {
     page?: number; limit?: number; search?: string; role?: string; status?: string;
   }) => {
     const response = await api.get('/admin/users', { params });
+    return response.data;
+  },
+  getUserInterests: async (params?: {
+    page?: number; limit?: number; search?: string; role?: string;
+  }): Promise<{
+    success: boolean;
+    data: { users: UserInterestData[]; pagination: { page: number; limit: number; total: number; pages: number } };
+  }> => {
+    const response = await api.get('/admin/users-interests', { params });
     return response.data;
   },
   getUserById: async (id: string): Promise<{ success: boolean; data: { user: AdminUserData } }> => {
@@ -413,6 +474,7 @@ export const adminApi = {
     body: string;
     type: 'promotion' | 'system';
     audience: 'all' | 'customer' | 'seller';
+    navigateTo?: 'Main' | 'BestSellers' | 'Wishlist';
   }) => {
     const response = await api.post('/admin/notifications/broadcast', data);
     return response.data;
@@ -434,8 +496,10 @@ export const adminApi = {
     const response = await api.get('/admin/dashboard');
     return response.data;
   },
-  getAnalytics: async (): Promise<{ success: boolean; data: AdminAnalyticsData }> => {
-    const response = await api.get('/admin/analytics');
+  getAnalytics: async (
+    params?: AnalyticsQueryParams,
+  ): Promise<{ success: boolean; data: AdminAnalyticsData }> => {
+    const response = await api.get('/admin/analytics', { params });
     return response.data;
   },
 
@@ -464,6 +528,10 @@ export const adminApi = {
   },
   resolveReport: async (id: string) => {
     const response = await api.put(`/admin/reports/${id}/resolve`);
+    return response.data;
+  },
+  rejectReport: async (id: string, reason: string) => {
+    const response = await api.put(`/admin/reports/${id}/reject`, { reason });
     return response.data;
   },
   getReportCategorySummary: async (): Promise<{

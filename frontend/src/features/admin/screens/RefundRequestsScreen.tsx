@@ -12,6 +12,7 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
+import Divider from '../../../components/common/Divider';
 import { adminApi, AdminRefundData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
@@ -20,15 +21,6 @@ import { formatPrice } from '../../../utils/format';
 type Props = NativeStackScreenProps<AdminStackParamList, 'RefundRequests'>;
 
 const STATUS_BADGE_MAP: Record<string, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -142,7 +134,7 @@ const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
         ) : refunds.length === 0 ? (
           <EmptyState icon="cash-outline" title="No refund requests" />
         ) : (
-          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
+          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
         )}
       </ModalScrollView>
 
@@ -196,6 +188,7 @@ const createStyles = (colors: ThemeColors) =>
     categoryText: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     amount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
     separator: { height: 1, marginVertical: SPACING.xxs },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     modalRefundId: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },

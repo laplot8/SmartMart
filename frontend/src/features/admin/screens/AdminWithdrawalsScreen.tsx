@@ -12,6 +12,7 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import Button from '../../../components/buttons/Button';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
+import Divider from '../../../components/common/Divider';
 import { adminApi, AdminWithdrawalData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
@@ -25,15 +26,6 @@ const STATUS_BADGE_MAP: Record<string, string> = {
   paid: 'Paid',
   rejected: 'Rejected',
 };
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -136,7 +128,7 @@ const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
         ) : withdrawals.length === 0 ? (
           <EmptyState icon="cash-outline" title="No withdrawal requests" />
         ) : (
-          <FlatList data={withdrawals} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
+          <FlatList data={withdrawals} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
         )}
       </ModalScrollView>
 
@@ -203,6 +195,7 @@ const createStyles = (colors: ThemeColors) =>
     methodText: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     amount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
     separator: { height: 1, marginVertical: SPACING.xxs },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     modalSellerName: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, flex: 1, marginRight: SPACING.sm },

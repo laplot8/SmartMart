@@ -6,6 +6,7 @@ export {
   verifyAccessToken,
   verifyRefreshToken,
   generateOtp,
+  otpMatches,
   sendOtpEmail,
   sendResetOtpEmail,
   sendResetPasswordEmail,

@@ -14,6 +14,7 @@ const addressSchema = z.object({
 const orderItemSchema = z.object({
   productId: z.string().min(1, 'Product ID is required'),
   quantity: z.number().int().min(1, 'Quantity must be at least 1'),
+  color: z.string().max(60).optional(),
 });
 
 export const createOrderSchema = z.object({

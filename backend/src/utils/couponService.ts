@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { AppError } from '../errors';
 import { Coupon, ICoupon } from '../models/Coupon';
+import { CouponRedemption } from '../models/CouponRedemption';
 import { Order } from '../models/Order';
 
 // Excludes 0/O/1/I so a human reading a screenshot or a notification never
@@ -81,6 +82,13 @@ export const validateCoupon = async (
   // a coupon created before this field existed can still come back without
   // it, so fall back explicitly rather than trust `>= undefined` (always
   // false, silently unlimited).
+  //
+  // This count is a fast, friendly pre-check only (same role as the
+  // effectiveStock check in orderService.createOrder) — several concurrent
+  // checkouts can all read the same pre-redemption count and all pass here.
+  // claimCouponUserSlot below is what's actually race-safe; this just gives
+  // a clear "already used" error before any order/stock work happens in the
+  // overwhelmingly common (non-concurrent) case.
   const perUserLimit = coupon.perUserLimit ?? 1;
   const timesUsedByUser = await Order.countDocuments({
     userId: new Types.ObjectId(userId),
@@ -96,6 +104,47 @@ export const validateCoupon = async (
   }
 
   return coupon;
+};
+
+// Atomically claims one of this user's perUserLimit redemption slots for
+// this coupon. Returns true if claimed, false if the user has already used
+// up their per-user allowance — race-safe via the unique {couponId, userId}
+// index on CouponRedemption: a conditional update (count < perUserLimit)
+// handles claim #2..N normally, while the *first* claim past the limit
+// tries to upsert a document that already exists (just with count already
+// at the cap) and collides with the unique index instead, which is what
+// actually closes the race two concurrent checkouts could otherwise both
+// slip through.
+export const claimCouponUserSlot = async (
+  couponId: Types.ObjectId,
+  userId: string,
+  perUserLimit: number,
+): Promise<boolean> => {
+  try {
+    await CouponRedemption.findOneAndUpdate(
+      { couponId, userId: new Types.ObjectId(userId), count: { $lt: perUserLimit } },
+      { $inc: { count: 1 } },
+      { upsert: true },
+    );
+    return true;
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) return false;
+    throw err;
+  }
+};
+
+// Compensating action for claimCouponUserSlot — used when a claim succeeded
+// but a later step in the same checkout (global usageLimit redemption,
+// order creation) failed, so the slot doesn't stay permanently consumed for
+// an order that was never actually placed.
+export const releaseCouponUserSlot = async (
+  couponId: Types.ObjectId,
+  userId: string,
+): Promise<void> => {
+  await CouponRedemption.updateOne(
+    { couponId, userId: new Types.ObjectId(userId), count: { $gt: 0 } },
+    { $inc: { count: -1 } },
+  );
 };
 
 // Atomic increment guarded by the same condition validateCoupon already

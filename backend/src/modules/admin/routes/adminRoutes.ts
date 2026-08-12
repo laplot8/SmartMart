@@ -10,14 +10,18 @@ import {
   broadcastNotificationSchema,
   updateRefundRequestSchema,
   updateUserSchema,
+  updateAdminProductSchema,
   suspendUserSchema,
   suspendSellerDashboardSchema,
   sendChurnCouponOfferSchema,
   replyToReportSchema,
+  analyticsQuerySchema,
 } from '../validators/adminValidators';
 import {
   getUsers,
   getUserById,
+  getUserInterests,
+  getUserHonorScoreHistory,
   updateUser,
   deleteUser,
   suspendUser,
@@ -57,6 +61,7 @@ import {
   getReports,
   replyToReportAsAdmin,
   resolveReport,
+  rejectReport,
   getReportCategorySummary,
   sendSellerStrike,
   getSellerApplications,
@@ -69,9 +74,11 @@ const router = Router();
 router.use(authenticate, authorize('admin'), strictLimiter);
 
 router.get('/users', getUsers);
+router.get('/users-interests', getUserInterests);
 router.get('/pending-deletions', getPendingDeletions);
 router.post('/pending-deletions/:id/recover', recoverPendingDeletion);
 router.get('/users/:id', getUserById);
+router.get('/users/:id/honor-score', getUserHonorScoreHistory);
 router.put('/users/:id', validate(updateUserSchema), updateUser);
 router.delete('/users/:id', deleteUser);
 router.post('/users/:id/suspend', validate(suspendUserSchema), suspendUser);
@@ -99,7 +106,7 @@ router.post('/seller-applications/:id/approve', approveSellerApplication);
 router.post('/seller-applications/:id/reject', rejectSellerApplication);
 
 router.get('/products', getAdminProducts);
-router.put('/products/:id', updateAdminProduct);
+router.put('/products/:id', validate(updateAdminProductSchema), updateAdminProduct);
 router.delete('/products/:id', deleteAdminProduct);
 
 // Admin can view every order but never edit it — order fulfillment status
@@ -132,7 +139,7 @@ router.get('/refund-requests', getRefundRequests);
 router.put('/refund-requests/:id', validate(updateRefundRequestSchema), updateRefundRequest);
 
 router.get('/dashboard', getDashboard);
-router.get('/analytics', getAnalytics);
+router.get('/analytics', validate(analyticsQuerySchema, 'query'), getAnalytics);
 
 router.get('/withdrawals', getWithdrawalRequests);
 router.put('/withdrawals/:id', updateWithdrawalRequest);
@@ -141,6 +148,7 @@ router.get('/reports', getReports);
 router.get('/reports/category-summary', getReportCategorySummary);
 router.post('/reports/:id/reply', validate(replyToReportSchema), replyToReportAsAdmin);
 router.put('/reports/:id/resolve', resolveReport);
+router.put('/reports/:id/reject', rejectReport);
 router.post('/reports/seller/:sellerId/strike', sendSellerStrike);
 
 export default router;

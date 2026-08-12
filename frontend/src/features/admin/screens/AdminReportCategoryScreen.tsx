@@ -20,14 +20,15 @@ import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../..
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminReportCategory'>;
 
-const STATUS_FILTERS: { value: 'open' | 'resolved' | 'all'; label: string }[] = [
+const STATUS_FILTERS: { value: 'open' | 'resolved' | 'rejected' | 'all'; label: string }[] = [
   { value: 'open', label: 'Open' },
   { value: 'resolved', label: 'Resolved' },
+  { value: 'rejected', label: 'Rejected' },
   { value: 'all', label: 'All' },
 ];
 
-const ADMIN_NOTICE_THRESHOLD = 10;
-const SUSPEND_CONSIDERATION_THRESHOLD = 20;
+const ADMIN_NOTICE_THRESHOLD = 20;
+const SUSPEND_CONSIDERATION_THRESHOLD = 50;
 
 const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
   const { category } = route.params;
@@ -35,10 +36,12 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
   const styles = createStyles(colors);
   const [reports, setReports] = useState<AdminReportData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<'open' | 'resolved' | 'all'>('open');
+  const [statusFilter, setStatusFilter] = useState<'open' | 'resolved' | 'rejected' | 'all'>('open');
   const [selected, setSelected] = useState<AdminReportData | null>(null);
   const [replyText, setReplyText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
 
   const fetchReports = useCallback(async () => {
     try {
@@ -76,6 +79,8 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
   const closeModal = () => {
     setSelected(null);
     setReplyText('');
+    setRejecting(false);
+    setRejectReason('');
   };
 
   const handleReply = async () => {
@@ -110,6 +115,33 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
     } catch (e: any) {
       logger.error('AdminReportCategoryScreen: resolve error', e);
       showToast.error(e?.response?.data?.error?.message || 'Failed to resolve report');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Distinct from "Resolve": this is for reports Admin determines are
+  // invalid/unfounded. A reason is required — it's shown to the reporter and
+  // a note in their honor-score history — so it's collected inline rather
+  // than through a plain confirm dialog.
+  const handleReject = async () => {
+    if (!selected) return;
+    const reason = rejectReason.trim();
+    if (!reason) {
+      showToast.error('Please enter a reason for rejecting this report');
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminApi.rejectReport(selected._id, reason);
+      showToast.success('Report rejected');
+      setRejecting(false);
+      setRejectReason('');
+      fetchReports();
+      closeModal();
+    } catch (e: any) {
+      logger.error('AdminReportCategoryScreen: reject error', e);
+      showToast.error(e?.response?.data?.error?.message || 'Failed to reject report');
     } finally {
       setBusy(false);
     }
@@ -318,6 +350,44 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
                   <Button title="Reply" onPress={handleReply} loading={busy} disabled={busy} style={{ flex: 1 }} />
                   <Button title="Mark Resolved" onPress={handleResolve} variant="secondary" disabled={busy} style={{ flex: 1 }} />
                 </View>
+
+                {rejecting ? (
+                  <View style={styles.rejectBox}>
+                    <TextInput
+                      style={[styles.replyInput, { color: colors.text, borderColor: colors.border }]}
+                      placeholder="Why is this report invalid or unfounded?"
+                      placeholderTextColor={colors.textSecondary}
+                      value={rejectReason}
+                      onChangeText={setRejectReason}
+                      multiline
+                    />
+                    <View style={styles.modalActions}>
+                      <Button
+                        title="Cancel"
+                        onPress={() => { setRejecting(false); setRejectReason(''); }}
+                        variant="outline"
+                        disabled={busy}
+                        style={{ flex: 1 }}
+                      />
+                      <Button
+                        title="Confirm Rejection"
+                        onPress={handleReject}
+                        variant="danger"
+                        loading={busy}
+                        disabled={busy}
+                        style={{ flex: 1 }}
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <Button
+                    title="Reject Report (Invalid)"
+                    onPress={() => setRejecting(true)}
+                    variant="danger-outline"
+                    disabled={busy}
+                    style={styles.rejectTrigger}
+                  />
+                )}
               </>
             )}
           </ModalScrollView>
@@ -340,6 +410,7 @@ const createStyles = (_colors: ThemeColors) =>
     rowMeta: { fontSize: FONT_SIZE.xs, marginTop: SPACING.xxs },
     rowReason: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     rowStatus: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     categoryTag: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.bold, marginBottom: SPACING.xxs },
     modalProduct: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },
@@ -353,6 +424,8 @@ const createStyles = (_colors: ThemeColors) =>
     messageText: { fontSize: FONT_SIZE.md },
     replyInput: { borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, fontSize: FONT_SIZE.md, minHeight: 60, marginTop: SPACING.md },
     modalActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
+    rejectBox: { marginTop: SPACING.md },
+    rejectTrigger: { marginTop: SPACING.md },
   });
 
 export default AdminReportCategoryScreen;

@@ -2,6 +2,13 @@ import { ImageSourcePropType } from 'react-native';
 import { api } from '../../../services/api/httpClient';
 import { ApiProductImage, toImageSources, toFirstImageSource } from '../../../utils/productImages';
 
+export interface ApiProductVariant {
+  color: string;
+  priceOverride?: number;
+  images: ApiProductImage[];
+  stock?: number;
+}
+
 export interface ApiProduct {
   _id: string;
   name: string;
@@ -24,8 +31,18 @@ export interface ApiProduct {
   reviewCount: number;
   totalSold: number;
   totalRevenue: number;
+  variants?: ApiProductVariant[];
+  hasVariantPricing?: boolean;
+  refundPeriodDays?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MappedProductVariant {
+  color: string;
+  priceOverride?: number;
+  images: ImageSourcePropType[];
+  stock?: number;
 }
 
 export interface MappedProduct {
@@ -45,6 +62,9 @@ export interface MappedProduct {
   stock: number;
   brand: string;
   totalSold: number;
+  variants?: MappedProductVariant[];
+  hasVariantPricing?: boolean;
+  refundPeriodDays?: number;
 }
 
 export const mapProduct = (p: ApiProduct): MappedProduct => ({
@@ -64,6 +84,14 @@ export const mapProduct = (p: ApiProduct): MappedProduct => ({
   stock: p.stock,
   brand: p.brand,
   totalSold: p.totalSold ?? 0,
+  variants: p.variants?.map((v) => ({
+    color: v.color,
+    priceOverride: v.priceOverride,
+    images: v.images.length ? toImageSources(v.images) : [],
+    stock: v.stock,
+  })),
+  hasVariantPricing: p.hasVariantPricing,
+  refundPeriodDays: p.refundPeriodDays,
 });
 
 export interface ProductsResponse {
@@ -122,6 +150,21 @@ export const productApi = {
   featured: async (limit = 10): Promise<FeaturedProductsResponse> => {
     const response = await api.get<FeaturedProductsResponse>('/products/featured', {
       params: { limit },
+    });
+    return response.data;
+  },
+
+  suggested: async (params: {
+    categories?: string[];
+    excludeIds?: string[];
+    limit?: number;
+  }): Promise<FeaturedProductsResponse> => {
+    const response = await api.get<FeaturedProductsResponse>('/products/suggested', {
+      params: {
+        categories: params.categories?.length ? params.categories.join(',') : undefined,
+        excludeIds: params.excludeIds?.length ? params.excludeIds.join(',') : undefined,
+        limit: params.limit,
+      },
     });
     return response.data;
   },

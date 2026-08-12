@@ -8,7 +8,7 @@ export interface ShippingAddressDto {
 }
 
 export interface CreateOrderDto {
-  items: Array<{ productId: string; quantity: number }>;
+  items: Array<{ productId: string; quantity: number; color?: string }>;
   shippingAddress: ShippingAddressDto;
   paymentMethod: string;
 }
@@ -29,6 +29,7 @@ export interface OrderResponseDto {
     quantity: number;
     total: number;
     image?: string;
+    color?: string;
   }>;
   subtotal: number;
   tax: number;

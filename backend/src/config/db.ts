@@ -1,6 +1,10 @@
 import dns from 'dns';
 import mongoose from 'mongoose';
 
+if (process.env.NODE_ENV === 'production' && !process.env.MONGODB_URI) {
+  throw new Error('MONGODB_URI must be set in production.');
+}
+
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/smartmart';
 
 // mongodb+srv:// needs a DNS SRV lookup before it can connect at all. Some
@@ -16,6 +20,14 @@ if (MONGODB_URI.startsWith('mongodb+srv://')) {
 export const connectDB = async (): Promise<void> => {
   try {
     const conn = await mongoose.connect(MONGODB_URI);
+    // mongoose.connect() resolves once the connection is open, not once
+    // every model's indexes have finished building in the background —
+    // several concurrency guards in this app (the unique index on
+    // CouponRedemption, the partial unique index on Withdrawal that blocks
+    // duplicate pending withdrawal requests) only actually take effect once
+    // their index exists. Waiting here means the server never starts
+    // accepting requests during that build window.
+    await mongoose.connection.syncIndexes();
     console.log(`MongoDB connected: ${conn.connection.host}`);
   } catch (error) {
     console.error('MongoDB connection error:', error);

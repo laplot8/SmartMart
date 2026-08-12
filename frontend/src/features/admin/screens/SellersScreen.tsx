@@ -11,6 +11,7 @@ import Button from '../../../components/buttons/Button';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import ModalSheet from '../../../components/layouts/ModalSheet';
+import Divider from '../../../components/common/Divider';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { adminApi, AdminSellerData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
@@ -27,15 +28,6 @@ const STATUS_BADGE_MAP: Record<string, string> = {
   pending: 'Pending',
   rejected: 'Rejected',
 };
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const formatSimplePrice = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${n}`);
 
@@ -240,7 +232,7 @@ const SellersScreen = ({ navigation: _navigation }: Props) => {
           ) : sellers.length === 0 ? (
             <EmptyState icon="storefront-outline" title="No sellers found" />
           ) : (
-            <FlatList data={sellers} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
+            <FlatList data={sellers} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
           )}
         </ModalScrollView>
       )}
@@ -350,6 +342,7 @@ const createStyles = (colors: ThemeColors) =>
     colStat: { fontSize: FONT_SIZE.sm, color: colors.textSecondary, flex: 1, textAlign: 'center' },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm, borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.xs, ...shadow(1) },
     separator: { height: 1, marginVertical: SPACING.xxs },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     modalShopName: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, flex: 1, marginRight: SPACING.sm },

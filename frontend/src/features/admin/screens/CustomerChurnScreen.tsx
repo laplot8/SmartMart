@@ -14,6 +14,7 @@ import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
 import Dropdown from '../../../components/forms/Dropdown';
+import Divider from '../../../components/common/Divider';
 import { showToast } from '../../../utils/toast';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { adminApi, ChurnCustomerData } from '../../../features/admin/api/adminApi';
@@ -33,15 +34,6 @@ const DISCOUNT_TYPE_OPTIONS = [
   { value: 'percentage', label: 'Percentage off' },
   { value: 'fixed', label: 'Fixed amount off' },
 ];
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const CustomerChurnScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -221,7 +213,7 @@ const CustomerChurnScreen = ({ navigation: _navigation }: Props) => {
               data={customers}
               keyExtractor={(item) => item._id}
               renderItem={renderRow}
-              ItemSeparatorComponent={RowSeparator}
+              ItemSeparatorComponent={Divider}
               scrollEnabled={false}
             />
           </>
@@ -329,6 +321,7 @@ const createStyles = (_colors: ThemeColors) =>
     rowEmail: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     daysInactive: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.medium },
     footer: { padding: SPACING.screen, borderTopWidth: 1 },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalHint: { fontSize: FONT_SIZE.sm, marginBottom: SPACING.md, lineHeight: 18 },
     previewBox: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.md, marginTop: SPACING.sm, marginBottom: SPACING.md },

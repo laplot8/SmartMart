@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  View,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -26,6 +28,10 @@ const CategoryDetailScreen = ({ route }: Props) => {
   const styles = createStyles(colors);
   const categoryName = route.params?.categoryName ?? '';
   const { t } = useLanguage();
+  const { width: screenWidth } = useWindowDimensions();
+  // Matches BestSellersScreen's 2-column math exactly, so category grids
+  // and best-seller grids feel like the same layout system.
+  const cardWidth = (screenWidth - SPACING.screen * 2 - SPACING.sm) / 2;
 
   const [categoryProducts, setCategoryProducts] = useState<MappedProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,8 +62,12 @@ const CategoryDetailScreen = ({ route }: Props) => {
   );
 
   const renderProduct = useCallback(
-    ({ item }: { item: MappedProduct }) => <ProductCard product={item as any} />,
-    [],
+    ({ item }: { item: MappedProduct }) => (
+      <View style={{ width: cardWidth }}>
+        <ProductCard product={item as any} />
+      </View>
+    ),
+    [cardWidth],
   );
 
   if (loading) {
@@ -75,6 +85,8 @@ const CategoryDetailScreen = ({ route }: Props) => {
       <ModalFlatList
         data={categoryProducts}
         keyExtractor={item => item.id}
+        numColumns={2}
+        columnWrapperStyle={categoryProducts.length > 0 ? styles.columnWrapper : undefined}
         contentContainerStyle={styles.list}
         renderItem={renderProduct}
         initialNumToRender={6}
@@ -107,6 +119,7 @@ const createStyles = (colors: ThemeColors) =>
     container: { flex: 1, backgroundColor: colors.background },
     center: { justifyContent: 'flex-start' },
     list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
+    columnWrapper: { justifyContent: 'space-between', marginBottom: SPACING.md },
   });
 
 export default CategoryDetailScreen;

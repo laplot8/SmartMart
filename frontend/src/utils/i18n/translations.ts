@@ -172,11 +172,11 @@ const en: Dict = {
   'about.missionTitle': 'Our Mission',
   'about.mission': 'To make everyday shopping simple, affordable and enjoyable for everyone — by connecting people with the products they love through technology.',
   'about.contactTitle': 'Get in Touch',
-  'about.contact': 'Have questions or feedback? Our team is here to help at support@smartmart.com.',
+  'about.contact': 'Have questions or feedback? Our team is here to help at laplot8@gmail.com.',
 
   'terms.title': 'Terms & Conditions',
   'terms.body': 'By using SmartMart you agree to our Terms of Service. This describes the rules, rights and responsibilities for using the app.',
-  'terms.updated': 'Last updated: January 2024',
+  'terms.updated': 'Last updated: August 2026',
   'terms.intro': 'Welcome to SmartMart. By accessing or using our app, you agree to be bound by the following terms and conditions.',
   'terms.useTitle': '1. Use of the App',
   'terms.use': 'You agree to use SmartMart only for lawful purposes and in a way that does not infringe the rights of, or restrict the use of the app by, any other person.',
@@ -189,7 +189,7 @@ const en: Dict = {
 
   'privacy.title': 'Privacy Policy',
   'privacy.body': 'We respect your privacy. Your personal data is used only to provide and improve our services, and is never sold to third parties.',
-  'privacy.updated': 'Last updated: January 2024',
+  'privacy.updated': 'Last updated: August 2026',
   'privacy.intro': 'Your privacy matters to us. This policy explains what information we collect and how we use it.',
   'privacy.collectTitle': '1. Information We Collect',
   'privacy.collect': 'We collect information you provide, such as your name, email and address, along with usage data that helps us improve the app.',
@@ -198,7 +198,7 @@ const en: Dict = {
   'privacy.shareTitle': '3. Sharing',
   'privacy.share': 'We never sell your personal data. We only share information with trusted partners that are necessary to fulfil your orders.',
   'privacy.rightsTitle': '4. Your Rights',
-  'privacy.rights': 'You may request access to, correction of, or deletion of your personal data at any time by contacting support@smartmart.com.',
+  'privacy.rights': 'You may request access to, correction of, or deletion of your personal data at any time by contacting laplot8@gmail.com.',
 
   'changePassword.intro': 'For your security, choose a password you do not use elsewhere.',
   'changePassword.oldPassword': 'Old Password',

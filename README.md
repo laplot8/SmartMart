@@ -1,122 +1,115 @@
 # SmartMart
 
-Full-stack e-commerce mobile application built with React Native (Expo) and Node.js/Express/MongoDB.
+Full-stack e-commerce marketplace app — customer, seller, and admin roles — built with a bare React Native CLI frontend and a Node.js/Express/MongoDB backend.
+
+For complete documentation (architecture, security, features, deployment, troubleshooting, production checklist), see **`docs/SmartMart-Documentation.docx`**.
 
 ## Project Structure
 
 ```
-smartmart/
-├── frontend/          React Native app (Expo)
-│   ├── src/           Active feature-based source (entry: index.js → src/app/App.tsx)
-│   │   ├── app/       App shell, providers, theme/design tokens
-│   │   ├── features/  Feature modules (auth, cart, checkout, seller, admin, ...)
-│   │   ├── components/ Reusable UI components
-│   │   ├── navigation/ React Navigation setup (AppNavigator + sub-navigators)
-│   │   ├── context/   React contexts (Auth, Cart, Language, ...)
-│   │   ├── api/       API clients
-│   │   ├── utils/     Utility functions
-│   │   └── assets/    Images/animations (shared root assets/ also used)
-│   └── ...
-│
-├── backend/           Node.js/Express API
+SmartMart/
+├── frontend/          React Native 0.86 app (bare CLI — not Expo)
 │   └── src/
-│       ├── modules/   Feature modules (auth, products, orders, etc.)
-│       ├── models/    Mongoose schemas
-│       ├── config/    App configuration
-│       ├── middleware/ Express middlewares
-│       └── ...
+│       ├── app/            App shell, providers, theme/design tokens
+│       ├── features/       Feature modules (auth, cart, checkout, seller, admin, ...)
+│       ├── components/     Reusable UI components
+│       ├── navigation/     React Navigation v7 setup (root stack + sub-navigators)
+│       ├── context/        React contexts (Auth, Cart, Wishlist, Notifications, ...)
+│       ├── services/       HTTP client, Firebase messaging, secure token storage
+│       └── utils/          i18n, formatting, image cropping, receipts
 │
-├── docs/              Documentation
-├── .gitignore         Root gitignore
-├── package.json       Root scripts (npm workspaces)
-└── README.md          This file
+├── backend/           Node.js/Express API (TypeScript)
+│   └── src/
+│       ├── modules/        Feature modules (dto/repositories/services/controllers/validators/routes)
+│       ├── models/         Mongoose schemas
+│       ├── middlewares/    auth, RBAC, validation, rate limiting, sanitization, errors
+│       ├── config/         env config, db, email, multer, cloudinary
+│       ├── jobs/           cron jobs (account cleanup, stock lifecycle, receipt reminders)
+│       └── services/       Cross-cutting (FCM push, notifications)
+│
+├── docs/               Project documentation (Word)
+├── render.yaml         Backend deploy config (Render)
+└── package.json        Root convenience scripts
 ```
+
+## Prerequisites
+
+- Node.js 22+, npm 9+
+- MongoDB 7+ (local, Docker, or Atlas)
+- For Android builds: Android Studio + SDK; for iOS: Xcode + CocoaPods (macOS only)
 
 ## Setup
 
-### Prerequisites
-- Node.js 18+
-- npm 9+
-- MongoDB 7+ (local or Docker)
+### Backend
+
+```bash
+cd backend
+npm install
+cp .env.example .env   # fill in real values — see .env.example for what each key does
+npm run dev
+```
+
+API runs on `http://localhost:3000`. `GET /health` is a liveness check.
+
+Or with Docker (MongoDB + API together):
+
+```bash
+cd backend && docker compose up -d
+```
 
 ### Frontend
 
 ```bash
 cd frontend
 npm install
-npx expo start
+npm start          # Metro bundler
+npm run android    # in a second terminal — build & run on Android
+npm run ios        # or: build & run on iOS (macOS only, run `bundle exec pod install` in ios/ first)
 ```
 
-The Expo dev server starts on `http://localhost:8081`. Use the Expo Go app on your phone or an emulator to run the app.
+This is a **bare React Native CLI project, not Expo** — there is no `expo start`/`expo run` workflow.
 
-### Backend
-
-1. Configure environment:
+### Root convenience scripts
 
 ```bash
-cd backend
-cp .env.example .env
-```
-
-2. Edit `.env` with your MongoDB URI (default: `mongodb://localhost:27017/smartmart`).
-
-3. Start the server:
-
-```bash
-cd backend
-npm install
-npm run dev
-```
-
-The API runs on `http://localhost:3000`.
-
-#### Using Docker (MongoDB + API)
-
-```bash
-docker compose -f backend/docker-compose.yml up -d
-```
-
-### Run from root
-
-```bash
-# Start both in parallel (requires concurrently)
-npm install -g concurrently
-npm run dev          # runs both frontend and backend
-npm run dev:frontend # frontend only
-npm run dev:backend  # backend only
+npm run dev:frontend   # cd frontend && npm start
+npm run dev:backend    # cd backend && npm run dev
+npm run test:frontend
+npm run test:backend
 ```
 
 ## Testing
 
 ```bash
-# Frontend tests
-cd frontend && npm test
-
-# Backend tests (requires local MongoDB running on localhost:27017)
-cd backend && npm test
+cd backend && npm test    # Jest + Supertest + mongodb-memory-server
+cd frontend && npm test   # Jest + @testing-library/react-native
 ```
+
+Both suites are also run automatically in CI (`.github/workflows/ci.yml`) on every push/PR to `main`.
 
 ## API Overview
 
 | Prefix | Description |
-|--------|-------------|
-| `/auth` | Registration, login, password reset, email verification |
-| `/products` | Public product listing and search |
+|---|---|
+| `/auth` | Registration, login, Google Sign-In, OTP verification, password reset, profile, addresses |
+| `/products` | Public product listing, search, detail, recommendations |
 | `/categories` | Product categories |
-| `/cart` | Authenticated shopping cart |
-| `/orders` | Order placement and management |
-| `/seller` | Seller dashboard, products, orders |
-| `/admin` | Admin user, product, order management |
-| `/notifications` | Push notifications and FCM device registration |
+| `/banners` | Home screen promotional banners |
+| `/reviews` | Product reviews |
+| `/orders` | Cart checkout, order tracking, cancellation, refund requests |
+| `/wishlist` | Authenticated wishlist |
+| `/payment-methods` | Saved payment methods |
+| `/reports` | Product/seller reports |
+| `/seller` | Seller dashboard, products, orders, withdrawals, analytics |
+| `/admin` | Users, sellers, products, categories, coupons, banners, refunds, withdrawals, reports, analytics |
+| `/notifications` | In-app notifications and FCM device registration |
+| `/health` | Liveness check |
 
-## Verified Status
+## Android Release
 
-- **Backend**: `npx tsc --noEmit` → 0 errors; `npm test` → 23/23 tests pass (3/3 suites)
-- **Frontend**: `npx tsc --noEmit` → 0 errors; `npm test` → 21/21 tests pass (App.test.tsx fails separately — pre-existing, imports legacy root `App.tsx`)
-- **Live services**: MongoDB (local), Cloudinary (upload/delete), Brevo API (transactional email), Firebase (FCM init + Android package match)
-- **Docker**: `docker compose -f backend/docker-compose.yml up -d` starts MongoDB 7 + API service
+See `frontend/RELEASE_CHECKLIST.md` for the full signing/versioning/store-submission checklist. Release signing reads from `android/keystore.properties` (gitignored — never commit it); falls back to the debug keystore if that file doesn't exist yet.
 
 ## Tech Stack
 
-**Frontend**: React Native, Expo, TypeScript, React Navigation, Context API
-**Backend**: Node.js, Express, TypeScript, MongoDB/Mongoose, Zod, JWT, Firebase Cloud Messaging
+**Frontend**: React Native 0.86 (bare CLI), TypeScript, React Navigation v7, Context API, Axios, react-native-keychain, react-native-image-crop-picker, Firebase Cloud Messaging + Notifee.
+**Backend**: Node.js, Express, TypeScript, MongoDB/Mongoose, Zod, JWT + bcrypt, Cloudinary, Brevo (transactional email), Firebase Admin (push), node-cron.

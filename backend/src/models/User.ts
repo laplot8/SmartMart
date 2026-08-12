@@ -38,6 +38,7 @@ export interface IUser extends IBaseDocument {
   deletionInitiator?: 'admin' | 'self';
   deletionReason?: string;
   originalEmail?: string;
+  honorScore: number;
   suspension?: ISuspension;
   sellerApplication?: ISellerApplication;
   sellerSuspension?: ISellerSuspension;
@@ -84,6 +85,7 @@ export interface ISellerApplication {
   sellsFromHome: boolean;
   submittedAt: Date;
   reviewedAt?: Date;
+  rejectionReason?: string;
 }
 
 export interface IShopProfile {
@@ -180,6 +182,7 @@ const sellerApplicationSchema = new Schema<ISellerApplication>(
     sellsFromHome: { type: Boolean, default: false },
     submittedAt: { type: Date, required: true },
     reviewedAt: { type: Date },
+    rejectionReason: { type: String },
   },
   { _id: false },
 );
@@ -221,6 +224,15 @@ const UserSchema = new Schema<IUser, IUserModel>(
       type: String,
       enum: ['active', 'inactive', 'suspended'],
       default: 'active',
+    },
+    // Trust score, 0-100, starting at 100. Applies to both regular users and
+    // sellers (both are User docs) — see utils/honorScore.ts for the scoring
+    // rules and utils/honorScoreEvent for the audit trail of every change.
+    honorScore: {
+      type: Number,
+      default: 100,
+      min: 0,
+      max: 100,
     },
     avatar: {
       type: String,

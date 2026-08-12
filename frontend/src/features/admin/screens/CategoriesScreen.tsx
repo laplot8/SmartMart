@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TextInput, Image, FlatList, TouchableOpacity, TextInput as RNTextInput, StyleSheet, ActivityIndicator } from 'react-native';
-import { launchImageLibrary } from 'react-native-image-picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -8,39 +7,30 @@ import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import Divider from '../../../components/common/Divider';
+import EmptyState from '../../../components/common/EmptyState';
 import { useRefresh } from '../../../hooks/useRefresh';
 import Button from '../../../components/buttons/Button';
 import { adminApi, AdminCategoryData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { logger } from '../../../utils/logger';
+import { pickAndCropImage, SelectedImage } from '../../../utils/imageCropPicker';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, SEMANTIC, shadow } from '../../../app/theme/design';
 
-interface PickedImage {
-  uri: string;
-  name: string;
-  type: string;
-}
+type PickedImage = SelectedImage;
 
-const pickImage = (onPicked: (image: PickedImage) => void) => {
-  launchImageLibrary({ mediaType: 'photo', quality: 0.8, maxWidth: 800, maxHeight: 800 }, (resp) => {
-    if (resp.didCancel) return;
-    const asset = resp.assets?.[0];
-    if (!asset?.uri) return;
-    onPicked({
-      uri: asset.uri,
-      name: asset.fileName ?? `category_${Date.now()}.jpg`,
-      type: asset.type ?? 'image/jpeg',
-    });
+// Category images render as a 60x60 square (see components/cards/CategoryCard.tsx)
+const CATEGORY_IMAGE_SIZE = 800;
+
+const pickImage = async (accentColor: string): Promise<PickedImage | null> =>
+  pickAndCropImage({
+    width: CATEGORY_IMAGE_SIZE,
+    height: CATEGORY_IMAGE_SIZE,
+    toolbarTitle: 'Adjust Category Image',
+    accentColor,
   });
-};
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'Categories'>;
-
-const ItemSpacer = () => <View style={itemSpacerStyles.spacer} />;
-
-const itemSpacerStyles = StyleSheet.create({
-  spacer: { height: SPACING.sm },
-});
 
 const CategoriesScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -144,7 +134,13 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {isEditing ? (
           <View>
-            <TouchableOpacity onPress={() => pickImage(setEditImage)} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={async () => {
+                const img = await pickImage(colors.primary);
+                if (img) setEditImage(img);
+              }}
+              activeOpacity={0.7}
+            >
               {editImage ? (
                 <Image source={{ uri: editImage.uri }} style={styles.imagePreview} />
               ) : editExistingImage ? (
@@ -160,8 +156,12 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
             <RNTextInput ref={editSlugRef} value={editForm.slug} onChangeText={t => setEditForm(prev => ({ ...prev, slug: t }))} placeholder="Slug" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => editDescriptionRef.current?.focus()} />
             <RNTextInput ref={editDescriptionRef} value={editForm.description} onChangeText={t => setEditForm(prev => ({ ...prev, description: t }))} placeholder="Description" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="done" onSubmitEditing={handleSaveEdit} />
             <View style={styles.editActions}>
-              <Button title="Save" onPress={handleSaveEdit} variant="primary" loading={submitting} disabled={submitting} />
-              <Button title="Cancel" onPress={() => { setEditingId(null); setEditImage(null); }} variant="secondary" disabled={submitting} />
+              <View style={styles.flexBtn}>
+                <Button title="Save" onPress={handleSaveEdit} variant="primary" loading={submitting} disabled={submitting} fullWidth={false} />
+              </View>
+              <View style={styles.flexBtn}>
+                <Button title="Cancel" onPress={() => { setEditingId(null); setEditImage(null); }} variant="secondary" disabled={submitting} fullWidth={false} />
+              </View>
             </View>
           </View>
         ) : (
@@ -206,12 +206,18 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
       >
         <View style={[styles.topBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <TextInput placeholder="Search categories..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
-          <Button title="+ Add" onPress={() => setShowAdd(!showAdd)} variant="primary" />
+          <Button title="+ Add" onPress={() => setShowAdd(!showAdd)} variant="primary" size="sm" fullWidth={false} />
         </View>
 
         {showAdd && (
           <View style={[styles.addForm, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <TouchableOpacity onPress={() => pickImage(setAddImage)} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={async () => {
+                const img = await pickImage(colors.primary);
+                if (img) setAddImage(img);
+              }}
+              activeOpacity={0.7}
+            >
               {addImage ? (
                 <Image source={{ uri: addImage.uri }} style={styles.imagePreview} />
               ) : (
@@ -224,16 +230,22 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
             <RNTextInput ref={addSlugRef} value={addForm.slug} onChangeText={t => setAddForm(prev => ({ ...prev, slug: t }))} placeholder="Slug (e.g. electronics)" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => addDescriptionRef.current?.focus()} />
             <RNTextInput ref={addDescriptionRef} value={addForm.description} onChangeText={t => setAddForm(prev => ({ ...prev, description: t }))} placeholder="Description" placeholderTextColor={colors.textSecondary} style={[styles.input, { color: colors.text, borderColor: colors.border }]} returnKeyType="done" onSubmitEditing={handleAdd} />
             <View style={styles.addActions}>
-              <Button title="Add Category" onPress={handleAdd} variant="primary" loading={submitting} disabled={submitting} />
-              <Button title="Cancel" onPress={() => { setShowAdd(false); setAddImage(null); }} variant="secondary" disabled={submitting} />
+              <View style={styles.flexBtn}>
+                <Button title="Add Category" onPress={handleAdd} variant="primary" loading={submitting} disabled={submitting} fullWidth={false} />
+              </View>
+              <View style={styles.flexBtn}>
+                <Button title="Cancel" onPress={() => { setShowAdd(false); setAddImage(null); }} variant="secondary" disabled={submitting} fullWidth={false} />
+              </View>
             </View>
           </View>
         )}
 
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        ) : filtered.length === 0 ? (
+          <EmptyState icon="pricetags-outline" title="No categories found" />
         ) : (
-          <FlatList data={filtered} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={ItemSpacer} />
+          <FlatList data={filtered} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={Divider} />
         )}
       </KeyboardScreen>
     </SafeAreaView>
@@ -261,6 +273,7 @@ const createStyles = (colors: ThemeColors) =>
     addForm: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.md },
     addActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
     editActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+    flexBtn: { flex: 1 },
     imagePreview: { width: '100%', height: 120, borderRadius: RADIUS.md, marginBottom: SPACING.sm },
     imagePlaceholder: {
       width: '100%',

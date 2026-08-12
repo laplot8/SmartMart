@@ -17,22 +17,6 @@ export const findOrderByIdLean = async (id: string) => {
   return Order.findById(id).lean();
 };
 
-export const findOrders = async (
-  filter: FilterQuery<IOrder>,
-  sortOption: Record<string, 1 | -1>,
-  skip: number,
-  limitNum: number,
-  populate?: string[],
-) => {
-  let query = Order.find(filter).sort(sortOption).skip(skip).limit(limitNum);
-  if (populate) {
-    for (const p of populate) {
-      query = query.populate(p);
-    }
-  }
-  return query.lean();
-};
-
 export const countOrders = async (filter: FilterQuery<IOrder>): Promise<number> => {
   return Order.countDocuments(filter);
 };

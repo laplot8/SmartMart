@@ -14,6 +14,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
+import Divider from '../../../components/common/Divider';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { showToast } from '../../../utils/toast';
 import { adminApi, AdminUserData } from '../../../features/admin/api/adminApi';
@@ -37,15 +38,6 @@ const activityStatus = (user: Pick<AdminUserData, 'suspension' | 'isActive'>): s
 };
 
 const SUSPEND_DURATIONS = [10, 30, 60, 90];
-
-const RowSeparator = () => {
-  const { colors } = useTheme();
-  return <View style={[rowSeparatorStyles.separator, { backgroundColor: colors.border }]} />;
-};
-
-const rowSeparatorStyles = StyleSheet.create({
-  separator: { height: 1, marginVertical: SPACING.xxs },
-});
 
 const UsersScreen = ({ navigation: _navigation, route }: Props) => {
   const { colors } = useTheme();
@@ -222,7 +214,7 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
           ) : users.length === 0 ? (
             <EmptyState icon="people-outline" title="No users found" />
           ) : (
-            <FlatList data={users} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={RowSeparator} scrollEnabled={false} />
+            <FlatList data={users} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
           )}
         </ModalScrollView>
       )}
@@ -244,6 +236,25 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
             <Text style={[styles.lastActiveText, { color: colors.textSecondary }]}>
               Last active {new Date(selectedUser.lastLogin).toLocaleDateString()}
             </Text>
+
+            <View style={[styles.honorScoreRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.honorScoreLabel, { color: colors.textSecondary }]}>Honor Score</Text>
+              <Text
+                style={[
+                  styles.honorScoreValue,
+                  {
+                    color:
+                      selectedUser.honorScore >= 85
+                        ? '#16A34A'
+                        : selectedUser.honorScore >= 60
+                        ? '#D68910'
+                        : '#EF4444',
+                  },
+                ]}
+              >
+                {selectedUser.honorScore}/100
+              </Text>
+            </View>
 
             {selectedUser.suspension ? (
               <View style={[styles.suspensionNotice, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -351,11 +362,24 @@ const createStyles = (_colors: ThemeColors) =>
     roleText: { fontSize: FONT_SIZE.xs, fontWeight: FONT_WEIGHT.semibold },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: SPACING.md, borderRadius: RADIUS.md, borderWidth: 1, marginBottom: SPACING.xs, gap: SPACING.sm },
     separator: { height: 1, marginVertical: SPACING.xxs },
+    // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },
     modalName: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },
     modalEmail: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs },
     modalBadgeRow: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md, alignItems: 'center' },
     lastActiveText: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xs },
+    honorScoreRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      paddingVertical: SPACING.sm,
+      paddingHorizontal: SPACING.md,
+      marginTop: SPACING.md,
+    },
+    honorScoreLabel: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.medium },
+    honorScoreValue: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
     modalActions: { gap: SPACING.sm, marginTop: SPACING.xl },
     suspensionNotice: { borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.md, marginTop: SPACING.md },
     suspensionText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
