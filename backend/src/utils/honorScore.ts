@@ -68,10 +68,7 @@ export const applyHonorScoreDelta = async (
 // penalty tier is based on how many *other* cancellations this same
 // customer has racked up in the trailing 30 days, so a one-off cancellation
 // barely registers but a pattern escalates quickly.
-export const penalizeOrderCancellation = async (
-  userId: string,
-  orderId: string,
-): Promise<void> => {
+export const penalizeOrderCancellation = async (userId: string, orderId: string): Promise<void> => {
   const since = new Date(Date.now() - CANCELLATION_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
   const priorCancellations = await Order.countDocuments({
     userId,

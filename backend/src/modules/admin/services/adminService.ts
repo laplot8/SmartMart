@@ -204,7 +204,9 @@ export const getUserInterests = async (query: AdminListQuery) => {
       name: `${u.firstName} ${u.lastName}`,
       email: u.email,
       role: u.role,
-      interests: ranked.slice(0, INTEREST_TOP_LIMIT).map(([category, score]) => ({ category, score })),
+      interests: ranked
+        .slice(0, INTEREST_TOP_LIMIT)
+        .map(([category, score]) => ({ category, score })),
       strength,
     };
   });
@@ -584,7 +586,9 @@ export const getAdminProducts = async (query: AdminListQuery) => {
 // path ever needing to do that.
 export const updateAdminProduct = async (id: string, body: { status?: string }) => {
   if (!body.status) throw new AppError('status is required', 400);
-  const product = await adminRepository.updateProductById(id, { status: body.status as IProduct['status'] });
+  const product = await adminRepository.updateProductById(id, {
+    status: body.status as IProduct['status'],
+  });
   if (!product) throw new AppError('Product not found', 404);
   return { product };
 };
@@ -1072,11 +1076,13 @@ export const getAnalytics = async (query: AnalyticsPeriodQuery) => {
       status: s._id,
       count: s.count,
     })),
-    categoryPerformance: categoryPerfRaw.map((c: { _id: string; revenue: number; orderCount: number }) => ({
-      category: c._id,
-      revenue: c.revenue,
-      orderCount: c.orderCount,
-    })),
+    categoryPerformance: categoryPerfRaw.map(
+      (c: { _id: string; revenue: number; orderCount: number }) => ({
+        category: c._id,
+        revenue: c.revenue,
+        orderCount: c.orderCount,
+      }),
+    ),
     topProducts: topBottom.top.map(mapProduct),
     bottomProducts: topBottom.bottom.map(mapProduct),
     refundAnalytics,
@@ -1348,7 +1354,11 @@ export const rejectSellerApplication = async (id: string, reason?: string) => {
   const existing = await adminRepository.findUserByIdRaw(id);
   if (!existing) throw new AppError('User not found', 404);
 
-  const user = await adminRepository.claimSellerApplicationTransition(id, 'rejected', reason.trim());
+  const user = await adminRepository.claimSellerApplicationTransition(
+    id,
+    'rejected',
+    reason.trim(),
+  );
   if (!user) {
     throw new AppError('This user has no pending seller application', 400);
   }

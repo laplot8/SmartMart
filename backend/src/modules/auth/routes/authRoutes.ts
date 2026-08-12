@@ -60,7 +60,13 @@ router.post('/send-reset-otp', authLimiter, validate(sendOtpSchema), sendResetOt
 router.post('/verify-reset-otp', authLimiter, validate(verifyResetOtpSchema), verifyResetOtp);
 router.post('/reset-with-otp', authLimiter, validate(resetPasswordSchema), resetWithOtp);
 router.post('/reset-password', authLimiter, validate(resetPasswordTokenSchema), resetPassword);
-router.post('/change-password', authenticate, authLimiter, validate(changePasswordSchema), changePassword);
+router.post(
+  '/change-password',
+  authenticate,
+  authLimiter,
+  validate(changePasswordSchema),
+  changePassword,
+);
 router.post('/logout', authenticate, logout);
 router.post(
   '/seller-application',

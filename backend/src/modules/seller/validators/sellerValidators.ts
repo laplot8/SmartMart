@@ -34,8 +34,7 @@ export const analyticsQuerySchema = z
     path: ['endDate'],
   })
   .refine(
-    (data) =>
-      !data.startDate || !data.endDate || new Date(data.endDate) > new Date(data.startDate),
+    (data) => !data.startDate || !data.endDate || new Date(data.endDate) > new Date(data.startDate),
     { message: 'endDate must be after startDate', path: ['endDate'] },
   )
   .refine(

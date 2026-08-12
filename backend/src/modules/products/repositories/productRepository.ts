@@ -125,7 +125,12 @@ export const incrementProductStats = async (
 // delivery, not on placement) — so cancelling only needs to give the stock
 // back, not reverse sale stats that were never recorded.
 export const restoreStockForOrder = async (
-  items: { productId: string | { toString(): string }; quantity: number; total: number; color?: string }[],
+  items: {
+    productId: string | { toString(): string };
+    quantity: number;
+    total: number;
+    color?: string;
+  }[],
 ): Promise<void> => {
   for (const item of items) {
     await incrementProductStats(item.productId.toString(), item.quantity, 0, 0, item.color);
@@ -136,7 +141,12 @@ export const restoreStockForOrder = async (
 // totalSold/totalRevenue were already recorded — approving one needs to
 // both restock and reverse those stats.
 export const reverseSaleForOrder = async (
-  items: { productId: string | { toString(): string }; quantity: number; total: number; color?: string }[],
+  items: {
+    productId: string | { toString(): string };
+    quantity: number;
+    total: number;
+    color?: string;
+  }[],
 ): Promise<void> => {
   for (const item of items) {
     await incrementProductStats(

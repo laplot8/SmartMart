@@ -66,7 +66,9 @@ export const addVariantImages = async (
     }
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
     if (!files.length) {
-      res.status(400).json({ success: false, error: { message: 'At least one image is required' } });
+      res
+        .status(400)
+        .json({ success: false, error: { message: 'At least one image is required' } });
       return;
     }
     const result = await sellerService.addVariantImages(

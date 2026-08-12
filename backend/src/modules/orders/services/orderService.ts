@@ -88,7 +88,7 @@ export const createOrder = async (
       firstSellerId = productSellerId;
     } else if (productSellerId !== firstSellerId) {
       throw new AppError(
-        'Your cart has items from more than one seller. Please check out each seller\'s items separately.',
+        "Your cart has items from more than one seller. Please check out each seller's items separately.",
         400,
       );
     }
@@ -96,9 +96,7 @@ export const createOrder = async (
     // Price/image (and stock, when the variant tracks its own) are always
     // re-derived server-side from the live product/variant — never trusted
     // from the client's cart snapshot, same as the flat-price path below.
-    const variant = item.color
-      ? product.variants?.find((v) => v.color === item.color)
-      : undefined;
+    const variant = item.color ? product.variants?.find((v) => v.color === item.color) : undefined;
     if (item.color && !variant) {
       throw new AppError(`"${product.name}" has no "${item.color}" color option`, 400);
     }
@@ -175,7 +173,12 @@ export const createOrder = async (
     if (!updated) {
       if (reserved.length > 0) {
         await productRepository.restoreStockForOrder(
-          reserved.map((r) => ({ productId: r.productId, quantity: r.quantity, total: 0, color: r.color })),
+          reserved.map((r) => ({
+            productId: r.productId,
+            quantity: r.quantity,
+            total: 0,
+            color: r.color,
+          })),
         );
       }
       if (couponSlotClaimed) {
@@ -208,7 +211,12 @@ export const createOrder = async (
     });
   } catch (err) {
     await productRepository.restoreStockForOrder(
-      reserved.map((r) => ({ productId: r.productId, quantity: r.quantity, total: 0, color: r.color })),
+      reserved.map((r) => ({
+        productId: r.productId,
+        quantity: r.quantity,
+        total: 0,
+        color: r.color,
+      })),
     );
     if (couponSlotClaimed) {
       await releaseCouponUserSlot(redeemedCoupon!._id as Types.ObjectId, userId);

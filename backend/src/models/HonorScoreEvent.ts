@@ -2,10 +2,7 @@ import mongoose, { Schema } from 'mongoose';
 import { IBaseDocument } from './baseModel';
 
 export type HonorScoreEventReason =
-  | 'order_cancelled'
-  | 'report_rejected'
-  | 'clean_order_streak'
-  | 'admin_adjustment';
+  'order_cancelled' | 'report_rejected' | 'clean_order_streak' | 'admin_adjustment';
 
 export interface IHonorScoreEvent extends IBaseDocument {
   userId: mongoose.Types.ObjectId;

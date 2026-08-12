@@ -77,12 +77,20 @@ export const getSuggestedProducts = async (
 ): Promise<void> => {
   try {
     const userId = getOptionalUserId(req);
-    const categories = typeof req.query.categories === 'string'
-      ? req.query.categories.split(',').map((c) => c.trim()).filter(Boolean)
-      : [];
-    const excludeIds = typeof req.query.excludeIds === 'string'
-      ? req.query.excludeIds.split(',').map((c) => c.trim()).filter(Boolean)
-      : [];
+    const categories =
+      typeof req.query.categories === 'string'
+        ? req.query.categories
+            .split(',')
+            .map((c) => c.trim())
+            .filter(Boolean)
+        : [];
+    const excludeIds =
+      typeof req.query.excludeIds === 'string'
+        ? req.query.excludeIds
+            .split(',')
+            .map((c) => c.trim())
+            .filter(Boolean)
+        : [];
     const limit = parseInt(req.query.limit as string, 10) || 8;
     const result = await productService.getSuggestedProducts(userId, categories, excludeIds, limit);
     res.json({ success: true, data: result });

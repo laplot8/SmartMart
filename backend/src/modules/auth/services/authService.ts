@@ -164,7 +164,9 @@ export const login = async (dto: LoginRequestDto): Promise<AuthResponseDto> => {
   await authRepository.saveUser(user);
 
   if (isDormantReturn(previousLoginAt)) {
-    notifyWelcomeBack(user).catch((err) => console.error('Failed to send welcome-back notification:', err));
+    notifyWelcomeBack(user).catch((err) =>
+      console.error('Failed to send welcome-back notification:', err),
+    );
   }
 
   return buildAuthResponse(user);
@@ -261,7 +263,9 @@ export const googleAuth = async (idToken: string): Promise<AuthResponseDto> => {
   if (isNewUser) {
     notifyWelcome(user).catch((err) => console.error('Failed to send welcome notification:', err));
   } else if (isDormantReturn(previousLoginAt)) {
-    notifyWelcomeBack(user).catch((err) => console.error('Failed to send welcome-back notification:', err));
+    notifyWelcomeBack(user).catch((err) =>
+      console.error('Failed to send welcome-back notification:', err),
+    );
   }
 
   return buildAuthResponse(user);

@@ -216,9 +216,7 @@ export const createProduct = async (
     sku,
     status: status || 'active',
     tags: tags || [],
-    variants: variants?.length
-      ? variants.map((v) => ({ ...v, images: [] }))
-      : undefined,
+    variants: variants?.length ? variants.map((v) => ({ ...v, images: [] })) : undefined,
     hasVariantPricing: hasVariantPricing || false,
     refundPeriodDays: refundPeriodDays ?? 7,
   });
@@ -399,7 +397,8 @@ export const computeAvailableBalance = async (userId: string) => {
     const refundPeriodDays = Math.min(
       ...o.items.map((i) => refundPeriodByProduct.get(i.productId.toString()) ?? 7),
     );
-    const windowEndMs = new Date(o.deliveredAt as Date).getTime() + refundPeriodDays * 24 * 60 * 60 * 1000;
+    const windowEndMs =
+      new Date(o.deliveredAt as Date).getTime() + refundPeriodDays * 24 * 60 * 60 * 1000;
     return now >= windowEndMs;
   });
 
@@ -486,7 +485,8 @@ export const getSellerEarnings = async (userId: string, query: ListQuery) => {
   // totalWithdrawn below is the seller's total *paid-out* withdrawals
   // (Withdrawal.status === 'paid'); reused below to attribute withdrawn
   // earnings to specific orders.
-  const { totalPaid, totalHeld, totalWithdrawn, availableBalance } = await computeAvailableBalance(userId);
+  const { totalPaid, totalHeld, totalWithdrawn, availableBalance } =
+    await computeAvailableBalance(userId);
 
   // Withdrawal records aren't linked to specific orders — a withdrawal just
   // draws down the seller's pooled available balance (see
@@ -513,8 +513,7 @@ export const getSellerEarnings = async (userId: string, query: ListQuery) => {
   // `status=paid` is kept as the external filter name (matches the
   // frontend's existing "Paid" filter chip) but now maps onto the renamed
   // deliveryStatus field.
-  if (earningFilter === 'paid')
-    filtered = earnings.filter((e) => e.deliveryStatus === 'delivered');
+  if (earningFilter === 'paid') filtered = earnings.filter((e) => e.deliveryStatus === 'delivered');
   else if (earningFilter === 'pending')
     filtered = earnings.filter((e) => e.deliveryStatus === 'pending');
   else if (earningFilter === 'withdrawn')
@@ -683,11 +682,13 @@ export const getAnalytics = async (sellerId: string, query: AnalyticsPeriodQuery
       status: s._id,
       count: s.count,
     })),
-    categoryPerformance: categoryPerfRaw.map((c: { _id: string; revenue: number; orderCount: number }) => ({
-      category: c._id,
-      revenue: c.revenue,
-      orderCount: c.orderCount,
-    })),
+    categoryPerformance: categoryPerfRaw.map(
+      (c: { _id: string; revenue: number; orderCount: number }) => ({
+        category: c._id,
+        revenue: c.revenue,
+        orderCount: c.orderCount,
+      }),
+    ),
     topProducts: topBottom.top.map(mapProduct),
     bottomProducts: topBottom.bottom.map(mapProduct),
     refundAnalytics,

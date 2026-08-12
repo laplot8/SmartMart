@@ -321,7 +321,11 @@ describe('PUT /admin/products/:id — narrow moderation-only surface', () => {
     const res = await request(app)
       .put(`/admin/products/${product._id}`)
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ status: 'inactive', sellerId: new mongoose.Types.ObjectId().toString(), totalRevenue: 999999 });
+      .send({
+        status: 'inactive',
+        sellerId: new mongoose.Types.ObjectId().toString(),
+        totalRevenue: 999999,
+      });
 
     expect(res.status).toBe(200);
     const updated = await Product.findById(product._id);

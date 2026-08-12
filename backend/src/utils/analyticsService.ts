@@ -32,7 +32,18 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const MAX_CUSTOM_RANGE_DAYS = 730; // ~2 years
 
 export const MONTH_LABELS = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -149,7 +160,11 @@ export const getRevenueBuckets = async (
   };
   const idExpr =
     unit === 'day'
-      ? { year: { $year: '$createdAt' }, month: { $month: '$createdAt' }, day: { $dayOfMonth: '$createdAt' } }
+      ? {
+          year: { $year: '$createdAt' },
+          month: { $month: '$createdAt' },
+          day: { $dayOfMonth: '$createdAt' },
+        }
       : unit === 'month'
         ? { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } }
         : { year: { $year: '$createdAt' } };
@@ -169,7 +184,10 @@ export const getRevenueBuckets = async (
 };
 
 // Formats a getRevenueBuckets() row into a chart-axis label matching its bucketUnit.
-export const bucketLabel = (row: { _id: { year: number; month?: number }; firstDate: Date }, unit: BucketUnit): string => {
+export const bucketLabel = (
+  row: { _id: { year: number; month?: number }; firstDate: Date },
+  unit: BucketUnit,
+): string => {
   if (unit === 'day') return DAY_LABELS[new Date(row.firstDate).getDay()];
   if (unit === 'month') return MONTH_LABELS[(row._id.month ?? 1) - 1];
   return String(row._id.year);
@@ -283,7 +301,11 @@ export interface RefundAnalytics {
 // order that ever had a refund *requested* (any refundStatus other than
 // 'none'), not just granted ones — that captures why customers are asking,
 // which is useful independent of the outcome.
-export const getRefundAnalytics = async (scope: Scope, from?: Date, to?: Date): Promise<RefundAnalytics> => {
+export const getRefundAnalytics = async (
+  scope: Scope,
+  from?: Date,
+  to?: Date,
+): Promise<RefundAnalytics> => {
   const baseMatch: Record<string, unknown> = { ...scope };
   const dm = dateMatch(from, to);
   if (dm) baseMatch.createdAt = dm;
@@ -319,7 +341,10 @@ export interface CustomerActivity {
 // storefront. A customer is "new" if the window contains their very first
 // order ever; "returning" if they ordered in the window but also had at
 // least one order before it started.
-export const getNewVsReturningCustomers = async (from: Date, to?: Date): Promise<CustomerActivity> => {
+export const getNewVsReturningCustomers = async (
+  from: Date,
+  to?: Date,
+): Promise<CustomerActivity> => {
   const windowMatch: Record<string, unknown> = { createdAt: dateMatch(from, to) };
 
   const customerIdsInWindow: Types.ObjectId[] = await Order.distinct('userId', windowMatch);
