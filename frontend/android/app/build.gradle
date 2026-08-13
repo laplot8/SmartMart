@@ -94,12 +94,12 @@ android {
     }
     // Real release signing, per RELEASE_CHECKLIST.md step 2: create
     // android/keystore.properties (gitignored — never commit it) pointing at
-    // your real upload keystore. Until that file exists, release builds fall
-    // back to the debug keystore, same as the previous unconditional
-    // default — so this is a strict improvement, not a breaking requirement
-    // for local/CI builds that don't need a real signature yet. A release
-    // APK/AAB signed with the debug keystore cannot be published to Google
-    // Play.
+    // your real upload keystore. A release build must NEVER silently fall
+    // back to the debug keystore — an APK signed with the well-known public
+    // debug key (same key on every Android SDK install, password "android")
+    // is a textbook Play Protect red flag, since it proves nothing about who
+    // signed it. If keystore.properties is missing, the build fails loudly
+    // below instead of quietly reusing the debug signature.
     def keystorePropertiesFile = rootProject.file('keystore.properties')
     def keystoreProperties = new Properties()
     def hasReleaseSigning = keystorePropertiesFile.exists()
@@ -114,8 +114,8 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        if (hasReleaseSigning) {
-            release {
+        release {
+            if (hasReleaseSigning) {
                 storeFile file(keystoreProperties['storeFile'])
                 storePassword keystoreProperties['storePassword']
                 keyAlias keystoreProperties['keyAlias']
@@ -128,10 +128,25 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+
+    // Fail fast, only when a release variant is actually being assembled —
+    // never allow signingConfigs.release to be left unconfigured (which
+    // AGP would otherwise either leave unsigned or, worse, resolve some
+    // other way) and never allow it to fall back to signingConfigs.debug.
+    gradle.taskGraph.whenReady { graph ->
+        def buildingRelease = graph.allTasks.any { it.name.toLowerCase().contains('release') }
+        if (buildingRelease && !hasReleaseSigning) {
+            throw new GradleException(
+                "Cannot build a release variant: android/keystore.properties is missing, " +
+                "so there is no real signing key configured. Release builds must never " +
+                "fall back to the debug keystore. See RELEASE_CHECKLIST.md step 2."
+            )
         }
     }
 
