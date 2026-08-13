@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
-import { FlatList, Text, View, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
+import { FlatList, Text, View, TouchableOpacity, StyleSheet, BackHandler, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -37,6 +37,10 @@ const HomeScreen = () => {
   const isFocused = useIsFocused();
   const scrollRef = useRef<FlatList | null>(null);
   const { t } = useLanguage();
+  const { width: screenWidth } = useWindowDimensions();
+  // Matches CategoryDetailScreen/BestSellersScreen's 2-column math exactly,
+  // so every product grid in the app feels like the same layout system.
+  const cardWidth = (screenWidth - SPACING.screen * 2 - SPACING.sm) / 2;
 
   React.useEffect(() => {
     const unsubscribe = navigation.addListener('tabPress', (e: any) => {
@@ -174,8 +178,12 @@ const HomeScreen = () => {
   const featuredViewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
 
   const renderProduct = useCallback(
-    ({ item }: { item: MappedProduct }) => <ProductCard key={item.id} product={item as any} />,
-    [],
+    ({ item }: { item: MappedProduct }) => (
+      <View style={{ width: cardWidth }}>
+        <ProductCard product={item as any} />
+      </View>
+    ),
+    [cardWidth],
   );
 
   const renderCategory = useCallback(
@@ -300,12 +308,17 @@ const HomeScreen = () => {
         data={visibleFeaturedProducts}
         keyExtractor={item => item.id}
         renderItem={renderProduct}
+        numColumns={2}
+        columnWrapperStyle={visibleFeaturedProducts.length > 0 ? styles.columnWrapper : undefined}
         ListHeaderComponent={HomeHeader}
         ListEmptyComponent={
           loading ? (
             <View>
-              {Array.from({ length: 3 }).map((_, i) => (
-                <ProductCardSkeleton key={i} imageHeight={180} />
+              {[0, 1].map(row => (
+                <View key={row} style={styles.skeletonGridRow}>
+                  <ProductCardSkeleton width={cardWidth} imageHeight={180} />
+                  <ProductCardSkeleton width={cardWidth} imageHeight={180} />
+                </View>
               ))}
             </View>
           ) : hasError ? (
@@ -362,6 +375,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     viewAllText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
     listContent: { paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
+    columnWrapper: { justifyContent: 'space-between', marginBottom: SPACING.md },
+    skeletonGridRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACING.md },
   });
 
 export default HomeScreen;
