@@ -51,7 +51,7 @@ const BestSellerCard = ({ product, rank, width = DEFAULT_WIDTH }: Props) => {
 
   return (
     <TouchableOpacity
-      style={[styles.card, { width, backgroundColor: colors.card }]}
+      style={[styles.card, { width, backgroundColor: colors.card, borderColor: colors.border }]}
       activeOpacity={0.9}
       onPress={() => navigation.navigate('ProductDetail', { productId: product.id })}
     >
@@ -86,11 +86,9 @@ const BestSellerCard = ({ product, rank, width = DEFAULT_WIDTH }: Props) => {
         )}
       </View>
       <View style={styles.info}>
-        <View style={styles.nameBox}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-            {product.name}
-          </Text>
-        </View>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+          {product.name}
+        </Text>
         <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={11} showCount={false} />
         {product.totalSold > 0 && (
           <Text style={[styles.soldText, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -115,6 +113,7 @@ const BestSellerCard = ({ product, rank, width = DEFAULT_WIDTH }: Props) => {
 const styles = StyleSheet.create({
   card: {
     borderRadius: RADIUS.md,
+    borderWidth: 1,
     overflow: 'hidden',
     ...shadow(1),
   },
@@ -177,16 +176,6 @@ const styles = StyleSheet.create({
   info: {
     padding: SPACING.sm,
     gap: SPACING.xxs,
-  },
-  nameBox: {
-    // Reserve exactly 2 lines of height so every card in the horizontal
-    // row is the same total height regardless of name length, but
-    // bottom-align the text within that box so a short 1-line name sits
-    // directly above the rating row instead of leaving a gap beneath it
-    // (any slack collapses to padding between the image and the name
-    // instead, which reads as intentional rather than a layout bug).
-    height: FONT_SIZE.sm * 2.6,
-    justifyContent: 'flex-end',
   },
   name: {
     fontSize: FONT_SIZE.sm,
