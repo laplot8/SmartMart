@@ -32,6 +32,30 @@ import {
 // A login only counts as a "welcome back" moment, not routine daily use,
 // once the account has been dormant this long.
 const WELCOME_BACK_DORMANCY_DAYS = 14;
+
+// The client only registers its FCM device token *after* it receives this
+// same request's response (see AuthContext.tsx — initPushNotifications()
+// runs after login/verifyEmail/googleAuth resolve), so a welcome/welcome-back
+// push sent synchronously here always fires before any device is
+// registered to receive it — the in-app notification still gets created,
+// but the push banner silently never arrives. Delaying the push (not the
+// DB write) past that client round-trip is what actually fixes it, rather
+// than the two ever racing.
+const WELCOME_PUSH_DELAY_MS = 8000;
+
+const sendWelcomeNotification = (user: IUser): void => {
+  setTimeout(() => {
+    notifyWelcome(user).catch((err) => console.error('Failed to send welcome notification:', err));
+  }, WELCOME_PUSH_DELAY_MS);
+};
+
+const sendWelcomeBackNotification = (user: IUser): void => {
+  setTimeout(() => {
+    notifyWelcomeBack(user).catch((err) =>
+      console.error('Failed to send welcome-back notification:', err),
+    );
+  }, WELCOME_PUSH_DELAY_MS);
+};
 import { IUser, IAddress } from '../../../models/User';
 import type {
   RegisterRequestDto,
@@ -164,9 +188,7 @@ export const login = async (dto: LoginRequestDto): Promise<AuthResponseDto> => {
   await authRepository.saveUser(user);
 
   if (isDormantReturn(previousLoginAt)) {
-    notifyWelcomeBack(user).catch((err) =>
-      console.error('Failed to send welcome-back notification:', err),
-    );
+    sendWelcomeBackNotification(user);
   }
 
   return buildAuthResponse(user);
@@ -261,11 +283,9 @@ export const googleAuth = async (idToken: string): Promise<AuthResponseDto> => {
   await authRepository.saveUser(user);
 
   if (isNewUser) {
-    notifyWelcome(user).catch((err) => console.error('Failed to send welcome notification:', err));
+    sendWelcomeNotification(user);
   } else if (isDormantReturn(previousLoginAt)) {
-    notifyWelcomeBack(user).catch((err) =>
-      console.error('Failed to send welcome-back notification:', err),
-    );
+    sendWelcomeBackNotification(user);
   }
 
   return buildAuthResponse(user);
@@ -351,7 +371,7 @@ export const verifyEmail = async (email: string, otp: string): Promise<AuthRespo
   user.lastLoginAt = new Date();
   await authRepository.saveUser(user);
 
-  notifyWelcome(user).catch((err) => console.error('Failed to send welcome notification:', err));
+  sendWelcomeNotification(user);
 
   return buildAuthResponse(user);
 };
