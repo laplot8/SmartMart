@@ -2,10 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../app/theme/ThemeContext';
-import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { Product } from '../../constants/Products';
-import { showToast } from '../../utils/toast';
 import { formatPrice } from '../../utils/format';
 import RatingStars from '../common/RatingStars';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,7 +26,6 @@ type Props = {
 const ProductCard = ({ product, compact = false }: Props) => {
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<any>();
-  const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const wishlisted = isWishlisted(product.id);
   const [currentStock, setCurrentStock] = useState(product.stock);
@@ -56,29 +53,6 @@ const ProductCard = ({ product, compact = false }: Props) => {
   const isOutOfStock = currentStock <= 0;
   const isLowStock = currentStock > 0 && currentStock <= 5;
   const hasDiscount = !!product.discountPercent && product.discountPercent > 0 && product.retailPrice !== undefined;
-
-  const handleAddToCart = (e: any) => {
-    e.stopPropagation();
-    if (isOutOfStock) {
-      showToast.error('This product is out of stock.');
-      return;
-    }
-    addToCart(product, 1);
-    showToast.success(`${product.name} added to cart.`);
-  };
-
-  const handleBuyNow = (e: any) => {
-    e.stopPropagation();
-    if (isOutOfStock) {
-      showToast.error('This product is out of stock.');
-      return;
-    }
-    navigation.navigate('Checkout', {
-      mode: 'buynow',
-      product,
-      quantity: 1,
-    });
-  };
 
   const handleToggleWishlist = (e: any) => {
     e.stopPropagation();
@@ -164,38 +138,6 @@ const ProductCard = ({ product, compact = false }: Props) => {
         <View style={styles.ratingRow}>
           <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={13} />
         </View>
-        {!compact && (
-          <View style={styles.buttonsRow}>
-            <TouchableOpacity
-              style={[
-                styles.addToCartButton,
-                {
-                  backgroundColor: isOutOfStock
-                    ? colors.border
-                    : colors.primary,
-                },
-              ]}
-              onPress={handleAddToCart}
-              disabled={isOutOfStock}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.buttonText, { color: colors.primaryText }]}>
-                {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
-              </Text>
-            </TouchableOpacity>
-            {!isOutOfStock && (
-              <TouchableOpacity
-                style={[styles.buyNowButton, { borderColor: colors.primary }]}
-                onPress={handleBuyNow}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.buyNowText, { color: colors.primary }]}>
-                  Buy Now
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
       </View>
     </TouchableOpacity>
   );
@@ -295,31 +237,6 @@ const styles = StyleSheet.create({
   },
   stockText: {
     fontSize: FONT_SIZE.sm,
-    fontWeight: FONT_WEIGHT.semibold,
-  },
-  buttonsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  addToCartButton: {
-    flex: 1,
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-  },
-  buyNowButton: {
-    flex: 1,
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    borderWidth: 1.5,
-  },
-  buttonText: {
-    fontSize: FONT_SIZE.md,
-    fontWeight: FONT_WEIGHT.semibold,
-  },
-  buyNowText: {
-    fontSize: FONT_SIZE.md,
     fontWeight: FONT_WEIGHT.semibold,
   },
   ratingRow: {
