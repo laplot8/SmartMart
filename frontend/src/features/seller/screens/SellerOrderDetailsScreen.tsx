@@ -17,6 +17,22 @@ type Props = NativeStackScreenProps<SellerStackParamList, 'SellerOrderDetails'>;
 
 const STATUS_OPTIONS = ['placed', 'packed', 'shipped', 'delivered', 'cancelled'];
 
+// The forward fulfillment path — a seller can only ever advance one step at
+// a time (never skip ahead or go back), or cancel any time before delivery.
+// Mirrored on the backend (sellerService.updateOrderStatus) so the rule
+// holds even if this screen's buttons are somehow bypassed.
+const ORDER_FULFILLMENT_FLOW = ['placed', 'packed', 'shipped', 'delivered'];
+
+const isStatusSelectable = (status: string, currentStatus: string): boolean => {
+  if (currentStatus === 'cancelled' || currentStatus === 'delivered' || currentStatus === 'received') {
+    return false;
+  }
+  if (status === 'cancelled') return true;
+  const currentIndex = ORDER_FULFILLMENT_FLOW.indexOf(currentStatus);
+  const nextIndex = ORDER_FULFILLMENT_FLOW.indexOf(status);
+  return nextIndex === currentIndex + 1;
+};
+
 const SellerOrderDetailsScreen = ({ route }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -142,6 +158,7 @@ const SellerOrderDetailsScreen = ({ route }: Props) => {
           <View style={styles.statusGrid}>
             {STATUS_OPTIONS.map((s) => {
               const isActive = order.status === s;
+              const selectable = !isActive && isStatusSelectable(s, order.status);
               return (
                 <TouchableOpacity
                   key={s}
@@ -149,9 +166,10 @@ const SellerOrderDetailsScreen = ({ route }: Props) => {
                     styles.statusOption,
                     { borderColor: colors.border },
                     isActive && { backgroundColor: colors.primary, borderColor: colors.primary },
+                    !isActive && !selectable && styles.statusOptionDisabled,
                   ]}
                   onPress={() => handleStatusChange(s)}
-                  disabled={isActive || updating}
+                  disabled={!selectable || updating}
                   activeOpacity={0.7}
                 >
                   <Text style={[
@@ -204,6 +222,7 @@ const createStyles = (colors: ThemeColors) =>
     statusCard: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.md },
     statusGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
     statusOption: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.md, borderWidth: 1 },
+    statusOptionDisabled: { opacity: 0.4 },
     statusOptionText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
     bottomSpacing: { height: SPACING.xl },
   });

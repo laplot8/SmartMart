@@ -64,14 +64,18 @@ export const applyHonorScoreDelta = async (
   return after;
 };
 
-// Called from orderService.cancelOrder right after a customer cancels — the
-// penalty tier is based on how many *other* cancellations this same
-// customer has racked up in the trailing 30 days, so a one-off cancellation
-// barely registers but a pattern escalates quickly.
-export const penalizeOrderCancellation = async (userId: string, orderId: string): Promise<void> => {
+// Shared by both cancellation penalty entry points below — only the field
+// used to scope "how many cancellations has this actor racked up" differs
+// (a customer's own placed orders vs. a seller's own fulfilled orders).
+const applyCancellationPenalty = async (
+  actorId: string,
+  orderId: string,
+  matchField: 'userId' | 'sellerId',
+  noteLabel: string,
+): Promise<void> => {
   const since = new Date(Date.now() - CANCELLATION_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
   const priorCancellations = await Order.countDocuments({
-    userId,
+    [matchField]: actorId,
     status: 'cancelled',
     _id: { $ne: orderId },
     updatedAt: { $gte: since },
@@ -80,10 +84,31 @@ export const penalizeOrderCancellation = async (userId: string, orderId: string)
   const tier = Math.min(priorCancellations, CANCELLATION_PENALTY_TIERS.length - 1);
   const delta = CANCELLATION_PENALTY_TIERS[tier];
 
-  await applyHonorScoreDelta(userId, delta, 'order_cancelled', {
+  await applyHonorScoreDelta(actorId, delta, 'order_cancelled', {
     relatedId: orderId,
-    note: `Cancellation #${priorCancellations + 1} in the last ${CANCELLATION_LOOKBACK_DAYS} days`,
+    note: `${noteLabel} — cancellation #${priorCancellations + 1} in the last ${CANCELLATION_LOOKBACK_DAYS} days`,
   });
+};
+
+// Called from orderService.cancelOrder right after a customer cancels — the
+// penalty tier is based on how many *other* orders this same customer has
+// cancelled in the trailing 30 days, so a one-off cancellation barely
+// registers but a pattern escalates quickly.
+export const penalizeOrderCancellation = async (userId: string, orderId: string): Promise<void> => {
+  await applyCancellationPenalty(userId, orderId, 'userId', 'Cancelled order');
+};
+
+// Called from sellerService.updateOrderStatus when a seller cancels an
+// order themselves — same escalating logic and the same shared honorScore
+// field, just scoped to the seller's own fulfilment history instead of a
+// customer's purchase history. A seller who repeatedly cancels orders they
+// can't fulfil is exactly as much of a trust problem as a customer who
+// repeatedly backs out of purchases.
+export const penalizeSellerOrderCancellation = async (
+  sellerId: string,
+  orderId: string,
+): Promise<void> => {
+  await applyCancellationPenalty(sellerId, orderId, 'sellerId', 'Cancelled order as seller');
 };
 
 // Called when Admin rejects a report as invalid/unfounded (see

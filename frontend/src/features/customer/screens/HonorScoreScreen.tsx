@@ -35,7 +35,7 @@ const RULES = [
     icon: 'checkmark-circle-outline',
     color: '#16A34A',
     title: 'Completing an order cleanly',
-    desc: 'Receiving an order without cancelling it earns +1 point, up to a maximum of 100.',
+    desc: 'When an order is received without being cancelled, both the buyer and the seller earn +1 point, up to a maximum of 100.',
   },
   {
     icon: 'trending-up-outline',
@@ -44,10 +44,10 @@ const RULES = [
     desc: 'If your score is below 100 and nothing new has happened for 14 days, it automatically recovers +3 points — and keeps recovering every 14 days until it reaches 100.',
   },
   {
-    icon: 'shield-checkmark-outline',
-    color: '#6B7280',
-    title: 'Admin adjustment',
-    desc: "In exceptional cases, SmartMart's team may manually adjust your score.",
+    icon: 'warning-outline',
+    color: '#EF4444',
+    title: 'Low score risk',
+    desc: 'If your Honor Score drops below 30, your account may be suspended. Keep it in good standing to avoid interruptions.',
   },
 ];
 

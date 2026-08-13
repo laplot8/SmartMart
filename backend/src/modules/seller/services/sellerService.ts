@@ -3,6 +3,7 @@ import { AppError } from '../../../errors';
 import { escapeRegex } from '../../../utils/escape';
 import { standardizeBrandName } from '../../../utils/brandName';
 import { updateOrderStatus as orderUpdateStatus } from '../../orders/services/orderService';
+import { penalizeSellerOrderCancellation } from '../../../utils/honorScore';
 import {
   notifyOrderShipped,
   notifyOrderDelivered,
@@ -347,6 +348,36 @@ export const getSellerOrderById = async (userId: string, orderId: string) => {
   return { order };
 };
 
+// The forward fulfillment path a seller drives — 'received' isn't here
+// since that's the customer's own action (see orderService.markOrderReceived),
+// not something a seller sets.
+const ORDER_FULFILLMENT_FLOW = ['placed', 'packed', 'shipped', 'delivered'];
+
+// Mirrors the button-gating logic in SellerOrderDetailsScreen.tsx: a seller
+// can only ever advance one step at a time, or cancel (allowed any time
+// before delivery, since that's an exception path rather than a forward
+// step) — never skip ahead or move backward. Enforced here too, not just in
+// the UI, so the rule holds even against a direct API call.
+const assertValidOrderTransition = (currentStatus: string, nextStatus: string): void => {
+  if (
+    currentStatus === 'cancelled' ||
+    currentStatus === 'delivered' ||
+    currentStatus === 'received'
+  ) {
+    throw new AppError(`Order is already ${currentStatus} and cannot be updated further`, 400);
+  }
+  if (nextStatus === 'cancelled') return;
+
+  const currentIndex = ORDER_FULFILLMENT_FLOW.indexOf(currentStatus);
+  const nextIndex = ORDER_FULFILLMENT_FLOW.indexOf(nextStatus);
+  if (nextIndex !== currentIndex + 1) {
+    throw new AppError(
+      `Orders must progress one step at a time — cannot move from "${currentStatus}" to "${nextStatus}"`,
+      400,
+    );
+  }
+};
+
 export const updateOrderStatus = async (userId: string, orderId: string, status: string) => {
   const validStatuses = ['placed', 'packed', 'shipped', 'delivered', 'cancelled'];
   if (!status || !validStatuses.includes(status)) {
@@ -358,13 +389,20 @@ export const updateOrderStatus = async (userId: string, orderId: string, status:
   if (order.sellerId.toString() !== userId)
     throw new AppError('Unauthorized to update this order', 403);
 
+  assertValidOrderTransition(order.status, status);
+
   await orderUpdateStatus(orderId, status);
 
   const updated = await sellerRepository.findOrderByIdRaw(orderId);
   if (updated) {
     if (status === 'shipped') notifyOrderShipped(updated);
     else if (status === 'delivered') notifyOrderDelivered(updated);
-    else if (status === 'cancelled') notifyOrderCancelled(updated);
+    else if (status === 'cancelled') {
+      notifyOrderCancelled(updated);
+      penalizeSellerOrderCancellation(userId, orderId).catch((err) =>
+        console.error('Failed to apply honor-score penalty for seller order cancellation:', err),
+      );
+    }
   }
   return { order: updated };
 };

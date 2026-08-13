@@ -343,6 +343,13 @@ export const markOrderReceived = async (userId: string, orderId: string) => {
   rewardCleanOrderCompletion(userId, orderId).catch((err) =>
     console.error('Failed to apply honor-score reward for order completion:', err),
   );
+  // The seller earns the same clean-completion reward as the buyer here —
+  // until now sellers only ever lost honor score (cancellations) and never
+  // gained any back through good performance, which meant a seller's score
+  // could only trend downward over time aside from the passive recovery job.
+  rewardCleanOrderCompletion(order.sellerId.toString(), orderId).catch((err) =>
+    console.error('Failed to apply honor-score reward for seller order completion:', err),
+  );
 
   return { order };
 };
