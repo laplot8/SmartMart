@@ -95,7 +95,7 @@ const NotificationScreen = () => {
 
   // Per-action visual: a tinted icon chip so each CTA is instantly
   // recognizable (track, view order, profile, ...).
-  const getActionVisual = (label: string, colors: ThemeColors) => {
+  const getActionVisual = (label: string, themeColors: ThemeColors) => {
     const lower = label.toLowerCase();
     if (lower.includes('track')) {
       return { icon: 'navigate-circle-outline', bg: SEMANTIC.infoBg, color: SEMANTIC.info };
@@ -109,7 +109,11 @@ const NotificationScreen = () => {
     if (lower.includes('report')) {
       return { icon: 'flag-outline', bg: SEMANTIC.dangerBg, color: SEMANTIC.danger };
     }
-    return { icon: 'arrow-forward-circle-outline', bg: colors.surface, color: colors.primary };
+    return {
+      icon: 'arrow-forward-circle-outline',
+      bg: themeColors.surface,
+      color: themeColors.primary,
+    };
   };
 
   const handleDeleteNotification = (id: string) => {

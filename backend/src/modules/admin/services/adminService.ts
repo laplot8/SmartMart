@@ -41,6 +41,7 @@ import { cancelCategoryLabel } from '../../../utils/cancelCategory';
 import { generateUniqueCouponCode } from '../../../utils/couponService';
 import {
   AnalyticsPeriodQuery,
+  RevenueBucketRow,
   resolveAnalyticsPeriod,
   trendPct,
   sumRevenueAndCount,
@@ -1054,11 +1055,11 @@ export const getAnalytics = async (query: AnalyticsPeriodQuery) => {
   const avgOrderValue = periodStats.count > 0 ? periodStats.revenue / periodStats.count : 0;
   const totalUsers = customerActivity.newCustomers + customerActivity.returningCustomers;
 
-  const monthlyRevenue = revenueBucketsRaw.map((row: any) => ({
+  const monthlyRevenue = revenueBucketsRaw.map((row: RevenueBucketRow) => ({
     month: bucketLabel(row, period.bucketUnit),
     revenue: row.revenue,
   }));
-  const ordersChart = revenueBucketsRaw.map((row: any) => ({
+  const ordersChart = revenueBucketsRaw.map((row: RevenueBucketRow) => ({
     month: bucketLabel(row, period.bucketUnit),
     orders: row.orders,
   }));

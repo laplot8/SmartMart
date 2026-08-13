@@ -156,7 +156,7 @@ const SellerApplicationScreen = ({ navigation }: Props) => {
             />
 
             <View style={styles.switchRow}>
-              <Text style={[styles.label, { color: colors.text, marginBottom: 0 }]}>
+              <Text style={[styles.label, styles.labelNoMargin, { color: colors.text }]}>
                 I sell from home (no physical shop)
               </Text>
               <Switch
@@ -210,6 +210,7 @@ const createStyles = (_colors: ThemeColors) =>
     content: { padding: SPACING.screen, paddingBottom: SPACING.xxxl },
     hint: { fontSize: FONT_SIZE.md, marginBottom: SPACING.lg },
     label: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, marginBottom: SPACING.xs, marginTop: SPACING.md },
+    labelNoMargin: { marginBottom: 0 },
     switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: SPACING.lg },
     statusCard: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.lg },
     statusTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold, marginBottom: SPACING.xs },

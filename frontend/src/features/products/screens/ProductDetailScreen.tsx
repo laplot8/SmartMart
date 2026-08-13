@@ -381,6 +381,7 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
                 {product.variants.map((variant) => {
                   const selected = variant.color === selectedColor;
                   const variantOutOfStock = (variant.stock ?? product.stock ?? 0) <= 0;
+                  const chipOpacity = variantOutOfStock ? 0.5 : 1;
                   return (
                     <TouchableOpacity
                       key={variant.color}
@@ -389,7 +390,7 @@ const ProductDetailScreen = ({ navigation, route }: Props) => {
                         {
                           borderColor: selected ? colors.primary : colors.border,
                           backgroundColor: selected ? colors.primary + '1A' : colors.surface,
-                          opacity: variantOutOfStock ? 0.5 : 1,
+                          opacity: chipOpacity,
                         },
                       ]}
                       onPress={() => {

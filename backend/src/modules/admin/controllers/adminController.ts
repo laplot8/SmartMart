@@ -34,7 +34,7 @@ export const getUserInterests = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const result = await adminService.getUserInterests(req.query as any);
+    const result = await adminService.getUserInterests(req.query);
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

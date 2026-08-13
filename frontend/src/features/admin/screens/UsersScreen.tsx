@@ -36,6 +36,12 @@ const activityStatus = (user: Pick<AdminUserData, 'suspension' | 'isActive'>): s
   return user.isActive ? 'Active' : 'Inactive';
 };
 
+const honorScoreColor = (score: number): string => {
+  if (score >= 85) return '#16A34A';
+  if (score >= 60) return '#D68910';
+  return '#EF4444';
+};
+
 const SUSPEND_DURATIONS = [10, 30, 60, 90];
 const PAGE_SIZE = 20;
 
@@ -272,14 +278,7 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
               <Text
                 style={[
                   styles.honorScoreValue,
-                  {
-                    color:
-                      selectedUser.honorScore >= 85
-                        ? '#16A34A'
-                        : selectedUser.honorScore >= 60
-                        ? '#D68910'
-                        : '#EF4444',
-                  },
+                  { color: honorScoreColor(selectedUser.honorScore) },
                 ]}
               >
                 {selectedUser.honorScore}/100
@@ -342,14 +341,14 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
                       variant="secondary"
                       loading={actionLoading}
                       disabled={actionLoading}
-                      style={{ flex: 1 }}
+                      style={styles.flexButton}
                     />
                     <Button
                       title="Cancel"
                       onPress={() => setShowSuspendForm(false)}
                       variant="secondary"
                       disabled={actionLoading}
-                      style={{ flex: 1 }}
+                      style={styles.flexButton}
                     />
                   </View>
                 </View>
@@ -434,6 +433,7 @@ const createStyles = (_colors: ThemeColors) =>
     suspensionReason: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     fieldLabel: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold, marginBottom: SPACING.xs },
     durationRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm },
+    flexButton: { flex: 1 },
     durationChip: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.pill, borderWidth: 1 },
     durationChipText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
     reasonInput: { borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.sm, fontSize: FONT_SIZE.md },

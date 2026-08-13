@@ -464,7 +464,7 @@ const AddProductScreen = ({ navigation }: Props) => {
           subtitle="Add color options — each color's photos can be uploaded after the product is created, from Edit Product"
         >
           <View style={styles.row}>
-            <View style={{ flex: 1 }}>
+            <View style={styles.flexOne}>
               <InputField
                 label="Color name"
                 placeholder="e.g. Blue"
@@ -532,6 +532,7 @@ const createStyles = (_colors: ThemeColors) =>
     container: { flex: 1 },
     content: { padding: SPACING.screen, paddingBottom: SPACING.lg },
     row: { flexDirection: 'row', gap: SPACING.sm },
+    flexOne: { flex: 1 },
     halfField: { flex: 1 },
     finalPriceRow: {
       flexDirection: 'row',

@@ -579,7 +579,7 @@ const EditProductScreen = ({ navigation }: Props) => {
           subtitle="Save the color first, then tap it to add photos"
         >
           <View style={styles.row}>
-            <View style={{ flex: 1 }}>
+            <View style={styles.flexOne}>
               <InputField
                 label="Color name"
                 placeholder="e.g. Blue"
@@ -615,7 +615,7 @@ const EditProductScreen = ({ navigation }: Props) => {
 
               {variantColors.map((c) => (
                 <View key={c.color} style={[styles.colorRow, { borderColor: colors.border }]}>
-                  <View style={{ flex: 1 }}>
+                  <View style={styles.flexOne}>
                     <Text style={[styles.colorName, { color: colors.text }]}>{c.color}</Text>
                     <Text style={[styles.colorImageCount, { color: colors.textSecondary }]}>
                       {c.imageCount} photo{c.imageCount === 1 ? '' : 's'}
@@ -670,6 +670,7 @@ const createStyles = (_colors: ThemeColors) =>
     container: { flex: 1 },
     content: { padding: SPACING.screen, paddingBottom: SPACING.lg },
     row: { flexDirection: 'row', gap: SPACING.sm },
+    flexOne: { flex: 1 },
     halfField: { flex: 1 },
     finalPriceRow: {
       flexDirection: 'row',

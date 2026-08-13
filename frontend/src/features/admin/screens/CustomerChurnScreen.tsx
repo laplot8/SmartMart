@@ -150,13 +150,14 @@ const CustomerChurnScreen = ({ navigation: _navigation }: Props) => {
 
   const renderRow = ({ item }: { item: ChurnCustomerData }) => {
     const selected = selectedIds.has(item._id);
+    const checkboxBg = selected ? colors.primary : 'transparent';
     return (
       <TouchableOpacity
         style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
         onPress={() => toggleSelect(item._id)}
         activeOpacity={0.7}
       >
-        <View style={[styles.checkbox, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : 'transparent' }]}>
+        <View style={[styles.checkbox, { borderColor: selected ? colors.primary : colors.border, backgroundColor: checkboxBg }]}>
           {selected ? <Ionicons name="checkmark" size={14} color={colors.primaryText} /> : null}
         </View>
         <View style={styles.rowInfo}>

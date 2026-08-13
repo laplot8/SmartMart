@@ -144,7 +144,7 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
               fulfillment itself is seller-owned, this is oversight only), and
               finally the catch-all "More" menu last. */}
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('AdminWithdrawals')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#E8F5E9' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxGreen]}>
               <Ionicons name="cash-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Withdrawals</Text>
@@ -156,19 +156,19 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Refunds</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('Sellers')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#EDE9FE' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxPurple]}>
               <Ionicons name="storefront-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Sellers</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('Users')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#FFF3E0' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxOrange]}>
               <Ionicons name="people-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Manage Users</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('AdminOrders')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#E3F2FD' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxBlue]}>
               <Ionicons name="clipboard-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>View Orders</Text>
@@ -205,6 +205,10 @@ const createStyles = (_colors: ThemeColors) =>
     quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.md },
     actionBtn: { width: '48%', padding: SPACING.lg, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', gap: SPACING.sm, ...shadow(1) },
     actionIconBox: { width: 40, height: 40, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+    iconBoxGreen: { backgroundColor: '#E8F5E9' },
+    iconBoxPurple: { backgroundColor: '#EDE9FE' },
+    iconBoxOrange: { backgroundColor: '#FFF3E0' },
+    iconBoxBlue: { backgroundColor: '#E3F2FD' },
     actionBtnText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.medium },
     bottomSpacing: { height: SPACING.xl },
   });

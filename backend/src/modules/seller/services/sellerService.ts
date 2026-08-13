@@ -22,6 +22,7 @@ import { User } from '../../../models/User';
 import { reconcileStockStatus } from '../../../utils/stockStatus';
 import {
   AnalyticsPeriodQuery,
+  RevenueBucketRow,
   resolveAnalyticsPeriod,
   trendPct,
   sumRevenueAndCount,
@@ -650,14 +651,20 @@ export const getDashboard = async (sellerId: string) => {
     User.findById(sellerId).select('honorScore').lean(),
   ]);
 
-  const recentOrders = recentOrdersRaw.map((o: any) => ({
-    id: String(o._id),
-    orderNumber: o.orderNumber,
-    date: o.createdAt,
-    customerName: o.userId ? `${o.userId.firstName} ${o.userId.lastName}` : 'Unknown',
-    total: o.total,
-    status: o.status,
-  }));
+  const recentOrders = recentOrdersRaw.map((o) => {
+    const populatedUser = o.userId as unknown as
+      { firstName: string; lastName: string } | null | undefined;
+    return {
+      id: String(o._id),
+      orderNumber: o.orderNumber,
+      date: o.createdAt,
+      customerName: populatedUser
+        ? `${populatedUser.firstName} ${populatedUser.lastName}`
+        : 'Unknown',
+      total: o.total,
+      status: o.status,
+    };
+  });
 
   return {
     totalRevenue: allTime.revenue,
@@ -698,11 +705,11 @@ export const getAnalytics = async (sellerId: string, query: AnalyticsPeriodQuery
     sellerRepository.countUniqueCustomers(sellerId, period.from, period.to),
   ]);
 
-  const monthlyRevenue = revenueBucketsRaw.map((row: any) => ({
+  const monthlyRevenue = revenueBucketsRaw.map((row: RevenueBucketRow) => ({
     month: bucketLabel(row, period.bucketUnit),
     revenue: row.revenue,
   }));
-  const ordersChart = revenueBucketsRaw.map((row: any) => ({
+  const ordersChart = revenueBucketsRaw.map((row: RevenueBucketRow) => ({
     month: bucketLabel(row, period.bucketUnit),
     orders: row.orders,
   }));

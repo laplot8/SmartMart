@@ -391,8 +391,8 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
                   multiline
                 />
                 <View style={styles.modalActions}>
-                  <Button title="Reply" onPress={handleReply} loading={busy} disabled={busy} style={{ flex: 1 }} />
-                  <Button title="Mark Resolved" onPress={handleResolve} variant="secondary" disabled={busy} style={{ flex: 1 }} />
+                  <Button title="Reply" onPress={handleReply} loading={busy} disabled={busy} style={styles.flexButton} />
+                  <Button title="Mark Resolved" onPress={handleResolve} variant="secondary" disabled={busy} style={styles.flexButton} />
                 </View>
 
                 {rejecting ? (
@@ -411,7 +411,7 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
                         onPress={() => { setRejecting(false); setRejectReason(''); }}
                         variant="outline"
                         disabled={busy}
-                        style={{ flex: 1 }}
+                        style={styles.flexButton}
                       />
                       <Button
                         title="Confirm Rejection"
@@ -419,7 +419,7 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
                         variant="danger"
                         loading={busy}
                         disabled={busy}
-                        style={{ flex: 1 }}
+                        style={styles.flexButton}
                       />
                     </View>
                   </View>
@@ -468,6 +468,7 @@ const createStyles = (_colors: ThemeColors) =>
     messageText: { fontSize: FONT_SIZE.md },
     replyInput: { borderWidth: 1, borderRadius: RADIUS.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, fontSize: FONT_SIZE.md, minHeight: 60, marginTop: SPACING.md },
     modalActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
+    flexButton: { flex: 1 },
     rejectBox: { marginTop: SPACING.md },
     rejectTrigger: { marginTop: SPACING.md },
     loadMoreBtn: {

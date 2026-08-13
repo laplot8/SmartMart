@@ -23,7 +23,7 @@ const ListRowSkeleton: React.FC<ListRowSkeletonProps> = ({ count = 5, withAvatar
       {Array.from({ length: count }).map((_, i) => (
         <View key={i} style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {withAvatar && <Skeleton width={40} height={40} borderRadius={20} style={{ marginRight: SPACING.md }} />}
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex1}>
             <Skeleton width="60%" height={13} />
             <Skeleton width="40%" height={11} style={{ marginTop: SPACING.xs }} />
           </View>
@@ -34,6 +34,9 @@ const ListRowSkeleton: React.FC<ListRowSkeletonProps> = ({ count = 5, withAvatar
 };
 
 const styles = StyleSheet.create({
+  flex1: {
+    flex: 1,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

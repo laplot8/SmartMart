@@ -232,43 +232,43 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
         </View>
         <View style={styles.quickActions}>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerOrderList')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#E1F5FE' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxCyan]}>
               <Ionicons name="receipt-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Orders</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerProductList')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#F3E5F5' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxPink]}>
               <Ionicons name="cube-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Products</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerAnalytics')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#E3F2FD' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxBlue]}>
               <Ionicons name="stats-chart-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Analytics</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerEarnings')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#E8F5E9' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxGreen]}>
               <Ionicons name="cash-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Earnings</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerCustomers')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#FFF3E0' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxOrange]}>
               <Ionicons name="people-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Customers</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerReports')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#FFEBEE' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxRed]}>
               <Ionicons name="flag-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Reports</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('ShopProfile')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#EDE9FE' }]}>
+            <View style={[styles.actionIconBox, styles.iconBoxPurple]}>
               <Ionicons name="storefront-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Shop Profile</Text>
@@ -376,6 +376,13 @@ const createStyles = (_colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    iconBoxCyan: { backgroundColor: '#E1F5FE' },
+    iconBoxPink: { backgroundColor: '#F3E5F5' },
+    iconBoxBlue: { backgroundColor: '#E3F2FD' },
+    iconBoxGreen: { backgroundColor: '#E8F5E9' },
+    iconBoxOrange: { backgroundColor: '#FFF3E0' },
+    iconBoxRed: { backgroundColor: '#FFEBEE' },
+    iconBoxPurple: { backgroundColor: '#EDE9FE' },
     actionBtnText: {
       fontSize: FONT_SIZE.md,
       fontWeight: FONT_WEIGHT.medium,

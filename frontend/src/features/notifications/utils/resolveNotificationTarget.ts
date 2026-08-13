@@ -58,7 +58,6 @@ export const resolveNotificationTarget = (
   const productId = str(data.productId);
   const reportId = str(data.reportId);
   const sellerId = str(data.sellerId);
-  const userId = str(data.userId);
   if (!type) return null;
 
   switch (type) {
