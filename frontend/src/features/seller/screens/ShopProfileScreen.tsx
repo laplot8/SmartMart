@@ -95,7 +95,7 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
       <ScreenHeader title="Shop Profile" />
       <KeyboardScreen contentContainerStyle={styles.content}>
         <View style={[styles.avatarContainer, { backgroundColor: colors.primary + '20' }]}>
-          <Ionicons name="storefront" size={48} color={colors.primary} />
+          <Ionicons name="storefront" size={32} color={colors.primary} />
           <Text style={[styles.shopName, { color: colors.text }]}>{shopName}</Text>
         </View>
 
@@ -109,6 +109,7 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
           blurOnSubmit={false}
           onSubmitEditing={() => descriptionRef.current?.focus()}
           required
+          compact
         />
 
         <InputField
@@ -120,6 +121,7 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
           returnKeyType="next"
           blurOnSubmit={false}
           onSubmitEditing={() => locationRef.current?.focus()}
+          compact
         />
 
         <InputField
@@ -131,6 +133,7 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
           returnKeyType="next"
           blurOnSubmit={false}
           onSubmitEditing={() => emailRef.current?.focus()}
+          compact
         />
 
         <InputField
@@ -142,6 +145,7 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
           returnKeyType="next"
           blurOnSubmit={false}
           onSubmitEditing={() => phoneRef.current?.focus()}
+          compact
         />
 
         <InputField
@@ -153,6 +157,7 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
           returnKeyType="next"
           blurOnSubmit={false}
           onSubmitEditing={() => websiteRef.current?.focus()}
+          compact
         />
 
         <InputField
@@ -163,9 +168,10 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
           type="text"
           returnKeyType="done"
           onSubmitEditing={handleSave}
+          compact
         />
 
-        <Button title="Save Profile" onPress={handleSave} loading={loading} disabled={loading} style={{ marginTop: SPACING.lg }} />
+        <Button title="Save Profile" onPress={handleSave} loading={loading} disabled={loading} style={{ marginTop: SPACING.sm }} />
       </KeyboardScreen>
     </SafeAreaView>
   );
@@ -174,9 +180,9 @@ const ShopProfileScreen = ({ navigation: _navigation }: Props) => {
 const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    content: { padding: SPACING.screen, paddingBottom: SPACING.xl },
-    avatarContainer: { alignItems: 'center', paddingVertical: SPACING.xxl, borderRadius: RADIUS.lg, marginBottom: SPACING.lg },
-    shopName: { fontSize: FONT_SIZE['3xl'], fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.md },
+    content: { padding: SPACING.screen, paddingTop: SPACING.sm, paddingBottom: SPACING.lg },
+    avatarContainer: { alignItems: 'center', paddingVertical: SPACING.md, borderRadius: RADIUS.lg, marginBottom: SPACING.sm },
+    shopName: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold, marginTop: SPACING.xs },
   });
 
 export default ShopProfileScreen;

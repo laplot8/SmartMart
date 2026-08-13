@@ -22,6 +22,7 @@ import NotificationBell from '../../../components/notifications/NotificationBell
 import { useUnreadNotificationCount } from '../../../hooks/useUnreadNotificationCount';
 import { formatPrice } from '../../../utils/format';
 import { logger } from '../../../utils/logger';
+import { honorScoreBand } from '../../../utils/honorScore';
 import {
   SPACING,
   RADIUS,
@@ -50,20 +51,18 @@ const getStatusColor = (status: string) => {
   }
 };
 
-// Honor score bands: 85+ good standing, 60-84 fair (worth keeping an eye
-// on), below 60 flagged — mirrors the thresholds admin sees on the same
-// score in Manage Users, so a seller and an admin looking at the same
-// number always read the same "temperature" from it.
-const honorScoreBand = (score: number): { label: string; color: string } => {
-  if (score >= 85) return { label: 'Good standing', color: '#16A34A' };
-  if (score >= 60) return { label: 'Fair standing', color: '#D68910' };
-  return { label: 'Needs attention', color: '#EF4444' };
-};
-
-const HonorScoreBanner: React.FC<{ score: number; colors: ThemeColors }> = ({ score, colors }) => {
+const HonorScoreBanner: React.FC<{ score: number; colors: ThemeColors; onPress: () => void }> = ({
+  score,
+  colors,
+  onPress,
+}) => {
   const band = honorScoreBand(score);
   return (
-    <View style={[bannerStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <TouchableOpacity
+      style={[bannerStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
       <View style={[bannerStyles.iconBox, { backgroundColor: band.color + '1A' }]}>
         <Ionicons name="shield-checkmark-outline" size={22} color={band.color} />
       </View>
@@ -74,7 +73,8 @@ const HonorScoreBanner: React.FC<{ score: number; colors: ThemeColors }> = ({ sc
       <View style={[bannerStyles.badge, { backgroundColor: band.color + '1A' }]}>
         <Text style={[bannerStyles.badgeText, { color: band.color }]}>{band.label}</Text>
       </View>
-    </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+    </TouchableOpacity>
   );
 };
 
@@ -204,7 +204,11 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
           <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <HonorScoreBanner score={data.honorScore} colors={colors} />
+        <HonorScoreBanner
+          score={data.honorScore}
+          colors={colors}
+          onPress={() => (navigation.getParent() as any)?.navigate('HonorScore')}
+        />
 
         <View style={styles.statGrid}>
           {statCards.map((item, i) => (
@@ -227,6 +231,12 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Actions</Text>
         </View>
         <View style={styles.quickActions}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerOrderList')} activeOpacity={0.7}>
+            <View style={[styles.actionIconBox, { backgroundColor: '#E1F5FE' }]}>
+              <Ionicons name="receipt-outline" size={20} color={colors.primary} />
+            </View>
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Orders</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerProductList')} activeOpacity={0.7}>
             <View style={[styles.actionIconBox, { backgroundColor: '#F3E5F5' }]}>
               <Ionicons name="cube-outline" size={20} color={colors.primary} />
@@ -239,17 +249,23 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Analytics</Text>
           </TouchableOpacity>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerEarnings')} activeOpacity={0.7}>
+            <View style={[styles.actionIconBox, { backgroundColor: '#E8F5E9' }]}>
+              <Ionicons name="cash-outline" size={20} color={colors.primary} />
+            </View>
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Earnings</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerCustomers')} activeOpacity={0.7}>
             <View style={[styles.actionIconBox, { backgroundColor: '#FFF3E0' }]}>
               <Ionicons name="people-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Customers</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerEarnings')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#E8F5E9' }]}>
-              <Ionicons name="cash-outline" size={20} color={colors.primary} />
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerReports')} activeOpacity={0.7}>
+            <View style={[styles.actionIconBox, { backgroundColor: '#FFEBEE' }]}>
+              <Ionicons name="flag-outline" size={20} color={colors.primary} />
             </View>
-            <Text style={[styles.actionBtnText, { color: colors.text }]}>Earnings</Text>
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Reports</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('ShopProfile')} activeOpacity={0.7}>
             <View style={[styles.actionIconBox, { backgroundColor: '#EDE9FE' }]}>
@@ -262,12 +278,6 @@ const SellerDashboardScreen = ({ navigation }: Props) => {
               <Ionicons name="document-text-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>Terms & Service</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('SellerReports')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#FFEBEE' }]}>
-              <Ionicons name="flag-outline" size={20} color={colors.primary} />
-            </View>
-            <Text style={[styles.actionBtnText, { color: colors.text }]}>Reports</Text>
           </TouchableOpacity>
         </View>
 

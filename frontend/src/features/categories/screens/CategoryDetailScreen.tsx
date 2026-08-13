@@ -64,7 +64,7 @@ const CategoryDetailScreen = ({ route }: Props) => {
   const renderProduct = useCallback(
     ({ item }: { item: MappedProduct }) => (
       <View style={{ width: cardWidth }}>
-        <ProductCard product={item as any} />
+        <ProductCard product={item as any} compact />
       </View>
     ),
     [cardWidth],
@@ -119,7 +119,7 @@ const createStyles = (colors: ThemeColors) =>
     container: { flex: 1, backgroundColor: colors.background },
     center: { justifyContent: 'flex-start' },
     list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
-    columnWrapper: { justifyContent: 'space-between', marginBottom: SPACING.md },
+    columnWrapper: { justifyContent: 'space-between', marginBottom: SPACING.xxs },
   });
 
 export default CategoryDetailScreen;

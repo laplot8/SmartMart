@@ -2,7 +2,6 @@ import React, {
   useState,
   useMemo,
   useEffect,
-  useRef,
   useCallback,
 } from 'react';
 import {
@@ -12,14 +11,13 @@ import {
   TouchableOpacity,
   FlatList,
   StyleSheet,
-  Animated,
   LayoutAnimation,
-  Easing,
   Keyboard,
   useWindowDimensions,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -213,10 +211,16 @@ const SearchScreen = () => {
   );
 
   const renderResultCard = useCallback(
-    ({ item, index }: { item: MappedProduct; index: number }) => (
-      <AnimatedProductCard product={item as any} index={index} width={cardWidth} />
+    ({ item }: { item: MappedProduct }) => (
+      <Animated.View entering={FadeIn.duration(180)} style={{ width: cardWidth, marginBottom: SPACING.sm }}>
+        <ProductCard
+          product={item as any}
+          compact
+          onOpen={() => saveRecent(searchQuery)}
+        />
+      </Animated.View>
     ),
-    [cardWidth],
+    [cardWidth, searchQuery, saveRecent],
   );
 
   const removeFilterValue = (key: 'brands' | 'priceRanges', value: string) => {
@@ -347,16 +351,6 @@ const SearchScreen = () => {
     </View>
   );
 
-  if (loading) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
-        <View style={[styles.searchRow, { paddingTop: SPACING.xl }]}>
-          <ActivityIndicator size="large" color={colors.primary} style={styles.flex1} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <View style={styles.searchRow}>
@@ -420,7 +414,11 @@ const SearchScreen = () => {
 
       {renderActiveChips()}
 
-      {isIdle ? (
+      {loading ? (
+        <View style={styles.initialLoading}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : isIdle ? (
         <ModalScrollView
           contentContainerStyle={styles.discoveryScroll}
           showsVerticalScrollIndicator={false}
@@ -467,49 +465,10 @@ const SearchScreen = () => {
   );
 };
 
-const AnimatedProductCard = ({
-  product,
-  index,
-  width,
-}: {
-  product: any;
-  index: number;
-  width: number;
-}) => {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(14)).current;
-
-  useEffect(() => {
-    const delay = Math.min(index * 35, 350);
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 320,
-        delay,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 320,
-        delay,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [index, opacity, translateY]);
-
-  return (
-    <Animated.View style={{ opacity, transform: [{ translateY }], width, marginBottom: SPACING.sm }}>
-      <ProductCard product={product} compact />
-    </Animated.View>
-  );
-};
-
 const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    flex1: { flex: 1 },
+    initialLoading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     searchRow: {
       flexDirection: 'row',
       alignItems: 'center',

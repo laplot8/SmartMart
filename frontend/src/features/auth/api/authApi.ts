@@ -17,6 +17,27 @@ export interface RegisterResponse {
   };
 }
 
+export type HonorScoreReason =
+  | 'order_cancelled'
+  | 'report_rejected'
+  | 'clean_order_streak'
+  | 'admin_adjustment'
+  | 'time_recovery';
+
+export interface HonorScoreEvent {
+  _id: string;
+  delta: number;
+  scoreAfter: number;
+  reason: HonorScoreReason;
+  note?: string;
+  createdAt: string;
+}
+
+export interface HonorScoreData {
+  score: number;
+  history: HonorScoreEvent[];
+}
+
 export interface User {
   id: string;
   email: string;
@@ -173,6 +194,11 @@ export const authApi = {
 
   getProfile: async (): Promise<User> => {
     const response = await api.get<{ success: boolean; data: User }>('/auth/profile');
+    return response.data.data;
+  },
+
+  getHonorScore: async (): Promise<HonorScoreData> => {
+    const response = await api.get<{ success: boolean; data: HonorScoreData }>('/auth/honor-score');
     return response.data.data;
   },
 

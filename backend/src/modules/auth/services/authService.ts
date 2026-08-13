@@ -22,6 +22,7 @@ import { toImageDataUri } from '../../../utils/imageUpload';
 import { softDeleteUser, requestSellerShopDeletion } from '../../../utils/accountDeletion';
 import { assertSellerCanDeleteShop } from '../../seller/services/sellerService';
 import { liftSuspension, buildSuspensionMessage } from '../../../utils/suspensionService';
+import { getHonorScore, getHonorScoreHistory } from '../../../utils/honorScore';
 import {
   notifySellerApplicationReceived,
   notifyAdminNewSellerApplication,
@@ -488,6 +489,19 @@ export const getProfile = async (userId: string): Promise<UserProfileDto> => {
   }
 
   return toProfileDto(user);
+};
+
+// Same shape as the admin-facing lookup (adminService.getUserHonorScoreHistory)
+// but scoped to the authenticated user's own record — this is what powers
+// the customer/seller-facing Honor Score screen.
+export const getOwnHonorScore = async (userId: string) => {
+  const user = await authRepository.findUserById(userId);
+  if (!user) {
+    throw new AppError('User not found', 404);
+  }
+
+  const history = await getHonorScoreHistory(userId);
+  return { score: getHonorScore(user), history };
 };
 
 export const updateProfile = async (

@@ -19,6 +19,7 @@ import NotificationScreen from '../features/notifications/screens/NotificationSc
 import LoginScreen from '../features/auth/screens/LoginScreen';
 import RegisterScreen from '../features/auth/screens/RegisterScreen';
 import CategoryDetailScreen from '../features/categories/screens/CategoryDetailScreen';
+import AllCategoriesScreen from '../features/categories/screens/AllCategoriesScreen';
 import BestSellersScreen from '../features/products/screens/BestSellersScreen';
 import CheckoutScreen from '../features/checkout/screens/CheckoutScreen';
 import MyOrdersScreen from '../features/orders/screens/MyOrdersScreen';
@@ -47,6 +48,7 @@ import OTPVerificationScreen from '../features/auth/screens/OTPVerificationScree
 import ForgotPasswordScreen from '../features/auth/screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../features/auth/screens/ResetPasswordScreen';
 import ChooseRoleScreen from '../features/auth/screens/ChooseRoleScreen';
+import HonorScoreScreen from '../features/customer/screens/HonorScoreScreen';
 import ComponentPreviewScreen from '../features/dev/screens/ComponentPreviewScreen';
 import { useTheme } from '../app/theme/ThemeContext';
 import { Product } from '../constants/Products';
@@ -59,6 +61,7 @@ export type RootStackParamList = {
   ProductDetail: { productId: string };
   Cart: undefined;
   CategoryDetail: { categoryName: string };
+  AllCategories: undefined;
   BestSellers: undefined;
   Login: { from?: string; returnTo?: string };
   Register: { from?: string; returnTo?: string };
@@ -92,6 +95,7 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   ResetPassword: { email: string; otp: string };
   ChooseRole: { from?: string };
+  HonorScore: undefined;
   Seller: NavigatorScreenParams<SellerStackParamList> | undefined;
   Admin: NavigatorScreenParams<AdminStackParamList> | undefined;
   ComponentPreview: undefined;
@@ -141,6 +145,7 @@ const AppNavigator = () => {
             name="CategoryDetail"
             component={CategoryDetailScreen}
           />
+          <Stack.Screen name="AllCategories" component={AllCategoriesScreen} />
           <Stack.Screen name="BestSellers" component={BestSellersScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
@@ -183,6 +188,7 @@ const AppNavigator = () => {
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
           <Stack.Screen name="ChooseRole" component={ChooseRoleScreen} />
+          <Stack.Screen name="HonorScore" component={HonorScoreScreen} />
           <Stack.Screen name="Seller" component={SellerAccessGate} />
            <Stack.Screen name="Admin" component={AdminNavigator} />
            {__DEV__ ? <Stack.Screen name="ComponentPreview" component={ComponentPreviewScreen} /> : null}

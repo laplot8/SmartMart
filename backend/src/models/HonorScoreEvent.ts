@@ -2,7 +2,11 @@ import mongoose, { Schema } from 'mongoose';
 import { IBaseDocument } from './baseModel';
 
 export type HonorScoreEventReason =
-  'order_cancelled' | 'report_rejected' | 'clean_order_streak' | 'admin_adjustment';
+  | 'order_cancelled'
+  | 'report_rejected'
+  | 'clean_order_streak'
+  | 'admin_adjustment'
+  | 'time_recovery';
 
 export interface IHonorScoreEvent extends IBaseDocument {
   userId: mongoose.Types.ObjectId;
@@ -20,7 +24,13 @@ const HonorScoreEventSchema = new Schema<IHonorScoreEvent>(
     scoreAfter: { type: Number, required: true },
     reason: {
       type: String,
-      enum: ['order_cancelled', 'report_rejected', 'clean_order_streak', 'admin_adjustment'],
+      enum: [
+        'order_cancelled',
+        'report_rejected',
+        'clean_order_streak',
+        'admin_adjustment',
+        'time_recovery',
+      ],
       required: true,
     },
     note: { type: String },

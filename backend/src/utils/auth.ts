@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
-import jwt, { SignOptions } from 'jsonwebtoken';
+import jwt, { JwtPayload, SignOptions } from 'jsonwebtoken';
+import { Request } from 'express';
 import {
   JWT_ACCESS_SECRET,
   JWT_REFRESH_SECRET,
@@ -41,6 +42,20 @@ export const verifyAccessToken = (token: string): jwt.JwtPayload | string => {
 
 export const verifyRefreshToken = (token: string): jwt.JwtPayload | string => {
   return jwt.verify(token, JWT_REFRESH_SECRET);
+};
+
+// Decodes a Bearer token if present, but never throws — used on public
+// endpoints (featured products, categories, search tracking) that
+// personalize for logged-in users without requiring authentication.
+export const getOptionalUserId = (req: Request): string | null => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    const decoded = verifyAccessToken(authHeader.split(' ')[1]);
+    return (decoded as JwtPayload).userId || null;
+  } catch {
+    return null;
+  }
 };
 
 // Plain `===`/`!==` on secrets short-circuits at the first differing byte,

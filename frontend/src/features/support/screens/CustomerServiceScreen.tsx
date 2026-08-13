@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   FlatList,
   StyleSheet,
   Linking,
+  LayoutAnimation,
 } from 'react-native';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -79,6 +80,12 @@ const CONTACT_OPTIONS = [
 const CustomerServiceScreen = ({}: Props) => {
   const { colors } = useTheme();
   const styles = createStyles();
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+
+  const toggleFaq = (index: number) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedIndex(prev => (prev === index ? null : index));
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -136,18 +143,34 @@ const CustomerServiceScreen = ({}: Props) => {
           initialNumToRender={FAQS.length}
           maxToRenderPerBatch={FAQS.length}
           removeClippedSubviews={true}
-          renderItem={({ item: faq }) => (
-            <View
-              style={[styles.faqItem, { backgroundColor: colors.surface }]}
-            >
-              <Text style={[styles.faqQuestion, { color: colors.text }]}>
-                {faq.q}
-              </Text>
-              <Text style={[styles.faqAnswer, { color: colors.textSecondary }]}>
-                {faq.a}
-              </Text>
-            </View>
-          )}
+          renderItem={({ item: faq, index }) => {
+            const expanded = expandedIndex === index;
+            return (
+              <View
+                style={[styles.faqItem, { backgroundColor: colors.surface }]}
+              >
+                <TouchableOpacity
+                  style={styles.faqHeader}
+                  onPress={() => toggleFaq(index)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.faqQuestion, { color: colors.text }]}>
+                    {faq.q}
+                  </Text>
+                  <Ionicons
+                    name={expanded ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={colors.textSecondary}
+                  />
+                </TouchableOpacity>
+                {expanded && (
+                  <Text style={[styles.faqAnswer, { color: colors.textSecondary }]}>
+                    {faq.a}
+                  </Text>
+                )}
+              </View>
+            );
+          }}
         />
       </ModalScrollView>
     </SafeAreaView>
@@ -198,7 +221,14 @@ const createStyles = () =>
       marginBottom: SPACING.sm,
       ...shadow(1),
     },
+    faqHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
     faqQuestion: {
+      flex: 1,
       fontSize: FONT_SIZE.lg,
       fontWeight: FONT_WEIGHT.semibold,
     },

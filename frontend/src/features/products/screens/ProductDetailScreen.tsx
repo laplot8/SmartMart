@@ -532,8 +532,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.background,
     },
     centerContent: {
-      justifyContent: 'center',
-      alignItems: 'center',
+      justifyContent: 'flex-start',
     },
     errorText: {
       fontSize: FONT_SIZE.lg,

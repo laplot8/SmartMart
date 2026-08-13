@@ -211,6 +211,11 @@ const ProfileScreen = ({ navigation }: any) => {
                   onPress: () => navigation.navigate('MyOrders'),
                 },
                 {
+                  icon: 'shield-checkmark-outline',
+                  label: 'Honor Score',
+                  onPress: () => navigation.navigate('HonorScore'),
+                },
+                {
                   icon: 'flag-outline',
                   label: t('profile.myReports'),
                   onPress: () => navigation.navigate('MyReports'),

@@ -1,19 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { JwtPayload } from 'jsonwebtoken';
-import { verifyAccessToken } from '../../../utils/auth';
+import { getOptionalUserId } from '../../../utils/auth';
 import * as productService from '../services/productService';
 import type { ProductQueryDto } from '../dto/productDto';
-
-const getOptionalUserId = (req: Request): string | null => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  try {
-    const decoded = verifyAccessToken(authHeader.split(' ')[1]);
-    return (decoded as JwtPayload).userId || null;
-  } catch {
-    return null;
-  }
-};
 
 export const getProducts = async (
   req: Request,

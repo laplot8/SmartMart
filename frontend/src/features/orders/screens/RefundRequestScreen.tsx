@@ -84,26 +84,26 @@ const sectionCardStyles = StyleSheet.create({
   card: {
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm,
+    padding: SPACING.sm,
+    marginBottom: SPACING.xs,
     ...shadow(1),
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: SPACING.xs,
+    marginBottom: SPACING.xxs,
   },
   cardIconBox: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     borderRadius: RADIUS.xs,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.sm,
   },
   cardHeaderText: { flex: 1 },
-  cardTitle: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },
-  cardSubtitle: { fontSize: FONT_SIZE.sm, marginTop: 1 },
+  cardTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
+  cardSubtitle: { fontSize: FONT_SIZE.xs, marginTop: 1 },
 });
 
 const RefundRequestScreen = ({ route, navigation }: Props) => {
@@ -266,7 +266,7 @@ const RefundRequestScreen = ({ route, navigation }: Props) => {
             }}
             error={errors.details}
             multiline
-            numberOfLines={4}
+            numberOfLines={3}
             maxLength={500}
             returnKeyType="default"
             compact
@@ -346,23 +346,23 @@ const RefundRequestScreen = ({ route, navigation }: Props) => {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    content: { padding: SPACING.screen, paddingBottom: SPACING.xxxl },
+    content: { padding: SPACING.screen, paddingTop: SPACING.sm, paddingBottom: SPACING.lg },
     orderRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginTop: SPACING.xs,
+      marginTop: SPACING.xxs,
     },
     orderIconBox: {
-      width: 44,
-      height: 44,
+      width: 36,
+      height: 36,
       borderRadius: RADIUS.md,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: SPACING.md,
+      marginRight: SPACING.sm,
     },
     orderText: { flex: 1 },
-    orderNumber: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.semibold },
-    orderDate: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
+    orderNumber: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
+    orderDate: { fontSize: FONT_SIZE.xs, marginTop: SPACING.xxs },
     photoScroll: { marginTop: SPACING.sm, marginBottom: SPACING.xs },
     photoContainer: {
       position: 'relative',
@@ -393,21 +393,21 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1.5,
       borderStyle: 'dashed',
       borderRadius: RADIUS.md,
-      paddingVertical: SPACING.lg,
-      marginTop: SPACING.xs,
+      paddingVertical: SPACING.sm,
+      marginTop: SPACING.xxs,
     },
-    addPhotoText: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.semibold },
+    addPhotoText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
     infoBox: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: SPACING.sm,
       borderRadius: RADIUS.md,
       borderWidth: 1,
-      padding: SPACING.md,
-      marginTop: SPACING.xs,
-      marginBottom: SPACING.lg,
+      padding: SPACING.sm,
+      marginTop: SPACING.xxs,
+      marginBottom: SPACING.sm,
     },
-    infoText: { flex: 1, fontSize: FONT_SIZE.sm, lineHeight: 18 },
+    infoText: { flex: 1, fontSize: FONT_SIZE.xs, lineHeight: 16 },
     reRequestNote: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -422,7 +422,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: SPACING.xxs,
-      marginBottom: SPACING.lg,
+      marginBottom: SPACING.sm,
     },
     policyLinkText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
   });

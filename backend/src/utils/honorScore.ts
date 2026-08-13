@@ -122,3 +122,43 @@ export const getHonorScoreHistory = async (userId: string, limit = 50) => {
 
 export const getHonorScore = (user: Pick<IUser, 'honorScore'>): number =>
   user.honorScore ?? HONOR_SCORE_DEFAULT;
+
+// Nobody stays penalized forever just because they never place another
+// order — a score that can only ever go up via new activity would trap an
+// inactive account below 100 indefinitely. Instead, any account sitting
+// below the max quietly recovers a little every RECOVERY_INTERVAL_DAYS, as
+// long as nothing new (a fresh penalty *or* a previous recovery) has
+// happened more recently than that — so a repeat offender's clock keeps
+// resetting, while someone who just went quiet after one slip-up climbs
+// back out gradually instead of being stuck.
+export const RECOVERY_INTERVAL_DAYS = 14;
+const RECOVERY_AMOUNT = 3;
+
+export const runHonorScoreRecoveryTick = async (): Promise<void> => {
+  const cutoff = new Date(Date.now() - RECOVERY_INTERVAL_DAYS * 24 * 60 * 60 * 1000);
+
+  const candidates = await User.find({ honorScore: { $lt: HONOR_SCORE_MAX } })
+    .select('_id')
+    .lean();
+
+  for (const candidate of candidates) {
+    const userId = String(candidate._id);
+    try {
+      const lastEvent = await HonorScoreEvent.findOne({ userId })
+        .sort({ createdAt: -1 })
+        .select('createdAt')
+        .lean();
+
+      // A score below the max always has at least one prior event (it's the
+      // only way the score could have moved away from the default), but
+      // guard defensively rather than assume it.
+      if (lastEvent && lastEvent.createdAt > cutoff) continue;
+
+      await applyHonorScoreDelta(userId, RECOVERY_AMOUNT, 'time_recovery', {
+        note: `Gradual recovery after ${RECOVERY_INTERVAL_DAYS} days of good standing`,
+      });
+    } catch (err) {
+      console.error(`honorScoreRecoveryJob: failed to recover user ${userId}`, err);
+    }
+  }
+};

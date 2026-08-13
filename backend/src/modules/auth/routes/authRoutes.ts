@@ -37,6 +37,7 @@ import {
   getSellerApplicationStatus,
   deleteAccount,
   getProfile,
+  getHonorScore,
   updateProfile,
   uploadAvatar,
   logout,
@@ -77,6 +78,7 @@ router.post(
 router.get('/seller-application', authenticate, getSellerApplicationStatus);
 router.delete('/account', authenticate, validate(deleteAccountSchema), deleteAccount);
 router.get('/profile', authenticate, getProfile);
+router.get('/honor-score', authenticate, getHonorScore);
 router.put('/profile', authenticate, validate(updateProfileSchema), updateProfile);
 router.post('/avatar', authenticate, upload.single('avatar'), uploadAvatar);
 router.get('/addresses', authenticate, getAddresses);

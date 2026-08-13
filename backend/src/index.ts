@@ -5,6 +5,7 @@ import { PORT, NODE_ENV, IS_PRODUCTION } from './config/constants';
 import { startCronJobs } from './jobs/accountCleanupJob';
 import { startProductLifecycleCron } from './jobs/productLifecycleJob';
 import { startOrderReceiptReminderCron } from './jobs/orderReceiptReminderJob';
+import { startHonorScoreRecoveryCron } from './jobs/honorScoreRecoveryJob';
 
 // Fails fast on missing config that would otherwise only surface later, as
 // a confusing runtime error the first time a seller/admin tries to upload an
@@ -28,6 +29,7 @@ const start = async (): Promise<void> => {
     startCronJobs();
     startProductLifecycleCron();
     startOrderReceiptReminderCron();
+    startHonorScoreRecoveryCron();
     app.listen(PORT, () => {
       console.log(`Server running in ${NODE_ENV} mode on port ${PORT}`);
     });

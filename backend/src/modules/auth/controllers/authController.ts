@@ -150,6 +150,23 @@ export const getProfile = async (
   }
 };
 
+export const getHonorScore = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: { message: 'Authentication required' } });
+      return;
+    }
+    const result = await authService.getOwnHonorScore(req.user.userId);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateProfile = async (
   req: AuthenticatedRequest,
   res: Response,

@@ -21,9 +21,13 @@ import { logger } from '../../utils/logger';
 type Props = {
   product: Product;
   compact?: boolean;
+  // Fired right before navigating to the product's detail screen — lets a
+  // caller (e.g. Search) record a side-effect (like "this search led to an
+  // open") without owning navigation itself.
+  onOpen?: () => void;
 };
 
-const ProductCard = ({ product, compact = false }: Props) => {
+const ProductCard = ({ product, compact = false, onOpen }: Props) => {
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<any>();
   const { isWishlisted, toggleWishlist } = useWishlist();
@@ -60,6 +64,7 @@ const ProductCard = ({ product, compact = false }: Props) => {
   };
 
   const handleNavigateToDetail = () => {
+    onOpen?.();
     navigation.navigate('ProductDetail', { productId: product.id });
   };
 
@@ -120,23 +125,21 @@ const ProductCard = ({ product, compact = false }: Props) => {
         )}
       </View>
       <View style={styles.info}>
-        <View style={styles.namePriceRow}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-            {product.name}
-          </Text>
-          <View style={styles.priceColumn}>
-            {hasDiscount && (
-              <Text style={[styles.oldPrice, { color: colors.textSecondary }]}>
-                {formatPrice(product.retailPrice!)}
-              </Text>
-            )}
-            <Text style={[styles.price, { color: colors.primary }]}>
-              {formatPrice(product.priceNum)}
-            </Text>
-          </View>
-        </View>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+          {product.name}
+        </Text>
         <View style={styles.ratingRow}>
           <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={13} />
+        </View>
+        <View style={styles.priceRow}>
+          <Text style={[styles.price, { color: colors.primary }]} numberOfLines={1}>
+            {formatPrice(product.priceNum)}
+          </Text>
+          {hasDiscount && (
+            <Text style={[styles.oldPrice, { color: colors.textSecondary }]} numberOfLines={1}>
+              {formatPrice(product.retailPrice!)}
+            </Text>
+          )}
         </View>
       </View>
     </TouchableOpacity>
@@ -189,20 +192,15 @@ const styles = StyleSheet.create({
   info: {
     padding: SPACING.md,
   },
-  namePriceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: SPACING.xs,
-  },
   name: {
-    flex: 1,
     fontSize: FONT_SIZE.lg,
     fontWeight: FONT_WEIGHT.semibold,
-    marginRight: SPACING.sm,
+    marginBottom: SPACING.xs,
   },
-  priceColumn: {
-    alignItems: 'flex-end',
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: SPACING.xs,
   },
   price: {
     fontSize: FONT_SIZE.xl,

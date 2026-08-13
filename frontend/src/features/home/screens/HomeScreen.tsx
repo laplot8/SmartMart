@@ -29,6 +29,7 @@ interface MappedCategory {
 }
 
 const BEST_SELLERS_LIMIT = 10;
+const CATEGORIES_LIMIT = 6;
 
 const HomeScreen = () => {
   const { colors } = useTheme();
@@ -186,18 +187,40 @@ const HomeScreen = () => {
     [cardWidth],
   );
 
+  const categoriesHasMore = homeCategories.length > CATEGORIES_LIMIT;
+  const categoryRowData: Array<MappedCategory | { id: 'view-all' }> = categoriesHasMore
+    ? [...homeCategories.slice(0, CATEGORIES_LIMIT), { id: 'view-all' }]
+    : homeCategories;
+
   const renderCategory = useCallback(
-    ({ item }: { item: MappedCategory }) => (
-      <CategoryCard
-        key={item.id}
-        title={item.title}
-        image={item.image}
-        onPress={() =>
-          navigation.navigate('CategoryDetail', { categoryName: item.title })
-        }
-      />
-    ),
-    [navigation],
+    ({ item }: { item: MappedCategory | { id: 'view-all' } }) => {
+      if (item.id === 'view-all') {
+        return (
+          <TouchableOpacity
+            style={[styles.viewAllCategoryCard, { backgroundColor: colors.card }]}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('AllCategories')}
+          >
+            <View style={[styles.viewAllIconBoxSmall, { backgroundColor: colors.primary + '18' }]}>
+              <Ionicons name="arrow-forward" size={18} color={colors.primary} />
+            </View>
+            <Text style={[styles.viewAllTextSmall, { color: colors.primary }]}>View All</Text>
+          </TouchableOpacity>
+        );
+      }
+      const category = item as MappedCategory;
+      return (
+        <CategoryCard
+          key={category.id}
+          title={category.title}
+          image={category.image}
+          onPress={() =>
+            navigation.navigate('CategoryDetail', { categoryName: category.title })
+          }
+        />
+      );
+    },
+    [navigation, styles, colors],
   );
 
   const bestSellerRowData: Array<MappedProduct | { id: 'view-all' }> = bestSellersHasMore
@@ -250,12 +273,12 @@ const HomeScreen = () => {
       ) : (
         <FlatList
           horizontal
-          data={homeCategories}
+          data={categoryRowData}
           keyExtractor={item => item.id}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryScroll}
-          initialNumToRender={homeCategories.length}
-          maxToRenderPerBatch={homeCategories.length}
+          initialNumToRender={categoryRowData.length}
+          maxToRenderPerBatch={categoryRowData.length}
           removeClippedSubviews={true}
           renderItem={renderCategory}
         />
@@ -290,10 +313,7 @@ const HomeScreen = () => {
         </>
       ) : null}
       <Text
-        style={[
-          styles.sectionTitle,
-          sectionTitleStyle(colors, { paddingHorizontal: 0, textAlign: 'left' }),
-        ]}
+        style={sectionTitleStyle(colors, { paddingHorizontal: 0, textAlign: 'left' })}
       >
         Featured Products
       </Text>
@@ -353,12 +373,16 @@ const createStyles = (colors: ThemeColors) =>
     container: { flex: 1, backgroundColor: colors.background },
     sectionTitle: { marginTop: SPACING.sm },
     categoryScroll: { paddingLeft: 0, paddingRight: 0 },
-    bestSellerScroll: { paddingLeft: 0, paddingRight: 0, gap: SPACING.sm },
+    bestSellerScroll: {
+      paddingLeft: 0,
+      paddingRight: 0,
+      paddingBottom: SPACING.sm,
+      gap: SPACING.sm,
+    },
     skeletonRow: { flexDirection: 'row' },
     categorySkeletonItem: { width: 92, alignItems: 'center' },
     viewAllCard: {
       width: 100,
-      height: 229,
       borderRadius: RADIUS.md,
       borderWidth: 1,
       alignItems: 'center',
@@ -374,6 +398,25 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     viewAllText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold },
+    viewAllCategoryCard: {
+      width: 92,
+      borderRadius: RADIUS.md,
+      marginHorizontal: SPACING.xxs,
+      marginVertical: SPACING.xs,
+      padding: SPACING.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...shadow(1),
+    },
+    viewAllIconBoxSmall: {
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: SPACING.sm,
+    },
+    viewAllTextSmall: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, textAlign: 'center' },
     listContent: { paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
     columnWrapper: { justifyContent: 'space-between', marginBottom: SPACING.md },
     skeletonGridRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACING.md },
