@@ -16,7 +16,6 @@ import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
 import Dropdown from '../../../components/forms/Dropdown';
 import DatePicker from '../../../components/forms/DatePicker';
-import Divider from '../../../components/common/Divider';
 import { adminApi, AdminCouponData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
@@ -298,7 +297,7 @@ const CouponsScreen = ({ navigation: _navigation }: Props) => {
         ) : coupons.length === 0 ? (
           <EmptyState icon="pricetag-outline" title="No coupons yet" />
         ) : (
-          <FlatList data={coupons} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={Divider} />
+          <FlatList data={coupons} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} />
         )}
       </ModalScrollView>
 
@@ -404,7 +403,7 @@ const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
-    card: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, ...shadow(1) },
+    card: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.sm, ...shadow(1) },
     cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.sm },
     cardHeaderLeft: { flex: 1, marginRight: SPACING.sm },
     codeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },

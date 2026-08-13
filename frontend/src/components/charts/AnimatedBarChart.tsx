@@ -26,6 +26,46 @@ interface AnimatedBarChartProps {
 const GRIDLINE_STEPS = [0, 0.25, 0.5, 0.75, 1];
 const BAR_MAX_WIDTH = 24;
 const LABEL_ROW_HEIGHT = 18;
+// Caps how many bars actually get a value/axis label — a "day" bucket
+// period can span a full month (up to 31 bars), and with that many
+// flex-column bars each gets so narrow that a value like "$259.98" no
+// longer fits inside its own column and spills horizontally into its
+// neighbor's. Every bar still renders; this only thins out which ones get
+// labeled.
+const MAX_LABELS = 7;
+
+/**
+ * Evenly-spaced index selection with one refinement: if the natural last
+ * pick already lands close enough to the true final index, replace it
+ * instead of adding a second, near-duplicate label right next to it (which
+ * would otherwise crowd two labels into adjacent — sometimes visually
+ * touching — columns for no benefit, since both would say almost the same
+ * thing). The true last index is always shown either way.
+ */
+const selectVisibleLabels = (count: number): Set<number> => {
+  const step = Math.max(1, Math.ceil(count / MAX_LABELS));
+  const chosen: number[] = [];
+  for (let i = 0; i < count; i += step) chosen.push(i);
+  const lastIndex = count - 1;
+  const lastChosen = chosen[chosen.length - 1];
+  if (lastChosen !== lastIndex) {
+    if (lastIndex - lastChosen < step) chosen[chosen.length - 1] = lastIndex;
+    else chosen.push(lastIndex);
+  }
+  return new Set(chosen);
+};
+
+// A day-bucket label from the backend is "D MMM" (e.g. "13 Aug") — needed
+// there so a range spanning more than one month never shows two different
+// dates as identical numbers. Here, each label still lives in its own
+// flex:1 column sized for however many bars are in the chart (up to 31 for
+// a month view), which is nowhere near wide enough for "13 Aug" even once
+// thinned down to MAX_LABELS — it just clips to "13…". A bare day number
+// always fits, and a "month" period is by construction never more than one
+// calendar month, so there's no dates-collide risk here the way there would
+// be for a longer custom range. Month/year-bucket labels ("Jan", "2026")
+// have no leading-digit-plus-space to strip, so they pass through as-is.
+const shortAxisLabel = (label: string): string => label.match(/^(\d+)\s/)?.[1] ?? label;
 
 const AnimatedBar: React.FC<{ targetHeight: number; delay: number; color: string }> = ({
   targetHeight,
@@ -66,6 +106,8 @@ const AnimatedBarChart: React.FC<AnimatedBarChartProps> = ({
     );
   }
 
+  const visibleLabels = selectVisibleLabels(data.length);
+
   return (
     <View>
       <View style={[styles.chartArea, { height: plotHeight }]}>
@@ -82,7 +124,7 @@ const AnimatedBarChart: React.FC<AnimatedBarChartProps> = ({
             const barHeight = item.value > 0 ? Math.max(4, (item.value / maxValue) * plotHeight) : 0;
             return (
               <View key={`${item.label}-${index}`} style={styles.barColumn}>
-                {item.value > 0 ? (
+                {item.value > 0 && visibleLabels.has(index) ? (
                   <Text style={[styles.valueLabel, { color: colors.text }]} numberOfLines={1}>
                     {formatValue(item.value)}
                   </Text>
@@ -100,7 +142,7 @@ const AnimatedBarChart: React.FC<AnimatedBarChartProps> = ({
             style={[styles.axisLabel, { color: colors.textSecondary }]}
             numberOfLines={1}
           >
-            {item.label}
+            {visibleLabels.has(index) ? shortAxisLabel(item.label) : ''}
           </Text>
         ))}
       </View>

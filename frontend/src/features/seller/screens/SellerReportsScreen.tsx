@@ -33,6 +33,9 @@ const SellerReportsScreen = ({ navigation: _navigation, route }: Props) => {
   const { colors, isDark } = useTheme();
   const styles = createStyles(colors);
   const [reports, setReports] = useState<ApiReport[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<ReportCategory | 'all'>('all');
   const [selected, setSelected] = useState<ApiReport | null>(null);
@@ -46,8 +49,13 @@ const SellerReportsScreen = ({ navigation: _navigation, route }: Props) => {
   const fetchReports = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await sellerApi.getMyReports(categoryFilter === 'all' ? undefined : { category: categoryFilter });
+      const res = await sellerApi.getMyReports({
+        page: 1,
+        category: categoryFilter === 'all' ? undefined : categoryFilter,
+      });
       setReports(res.data.reports);
+      setTotal(res.data.pagination.total);
+      setPage(1);
     } catch (e) {
       logger.error('SellerReportsScreen: fetchReports error', e);
     } finally {
@@ -64,6 +72,25 @@ const SellerReportsScreen = ({ navigation: _navigation, route }: Props) => {
       await fetchReports();
     }, [fetchReports]),
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || reports.length >= total) return;
+    setLoadingMore(true);
+    try {
+      const next = page + 1;
+      const res = await sellerApi.getMyReports({
+        page: next,
+        category: categoryFilter === 'all' ? undefined : categoryFilter,
+      });
+      setReports(prev => [...prev, ...res.data.reports]);
+      setTotal(res.data.pagination.total);
+      setPage(next);
+    } catch (e) {
+      logger.error('SellerReportsScreen: loadMore error', e);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, reports.length, total, page, categoryFilter]);
 
   useEffect(() => {
     if (!selected) return;
@@ -173,7 +200,25 @@ const SellerReportsScreen = ({ navigation: _navigation, route }: Props) => {
         ) : reports.length === 0 ? (
           <EmptyState icon="flag-outline" title="No reports" subtitle="Reports against your products will show up here." />
         ) : (
-          reports.map(renderRow)
+          <>
+            {reports.map(renderRow)}
+            {reports.length < total && (
+              <TouchableOpacity
+                style={[styles.loadMoreBtn, { borderColor: colors.border }]}
+                onPress={loadMore}
+                disabled={loadingMore}
+                activeOpacity={0.7}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Text style={[styles.loadMoreText, { color: colors.primary }]}>
+                    Load More ({reports.length} of {total})
+                  </Text>
+                )}
+              </TouchableOpacity>
+            )}
+          </>
         )}
       </ModalScrollView>
 
@@ -362,6 +407,15 @@ const createStyles = (_colors: ThemeColors) =>
     },
     resolvedNoticeText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, flex: 1 },
     bottomSpacing: { height: SPACING.xl },
+    loadMoreBtn: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderRadius: RADIUS.md,
+      paddingVertical: SPACING.md,
+      marginTop: SPACING.xs,
+    },
+    loadMoreText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
   });
 
 export default SellerReportsScreen;

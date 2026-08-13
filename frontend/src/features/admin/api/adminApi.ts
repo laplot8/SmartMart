@@ -88,6 +88,8 @@ export interface AdminProductData {
   name: string;
   seller: string;
   category: string;
+  description: string;
+  sku: string;
   price: number;
   stock: number;
   status: string;
@@ -256,8 +258,6 @@ export interface AdminAnalyticsData {
   totalOrders: number;
   totalUsers: number;
   avgOrderValue: number;
-  periodRevenue: number;
-  periodOrders: number;
   revenueChartLabel: string;
   monthlyRevenue: Array<{ month: string; revenue: number }>;
   ordersChartLabel: string;

@@ -36,12 +36,18 @@ const StatCard: React.FC<StatCardProps> = ({
   const trendIcon = trend === 'up' ? 'trending-up' : trend === 'down' ? 'trending-down' : 'remove';
 
   const scale = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const opacity = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
+  }));
   const onPressIn = () => {
     scale.value = withTiming(0.97, { duration: 120, easing: Easing.out(Easing.quad) });
+    opacity.value = withTiming(0.7, { duration: 120, easing: Easing.out(Easing.quad) });
   };
   const onPressOut = () => {
     scale.value = withTiming(1, { duration: 150, easing: Easing.out(Easing.quad) });
+    opacity.value = withTiming(1, { duration: 150, easing: Easing.out(Easing.quad) });
   };
 
   const content = (

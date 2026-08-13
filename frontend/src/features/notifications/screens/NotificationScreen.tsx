@@ -46,6 +46,8 @@ const NotificationScreen = () => {
     markAsRead,
     markAllAsRead,
     reloadNotifications,
+    loadMoreNotifications,
+    loadingMoreNotifications,
   } = useNotifications() as any;
 
   const { refreshing, onRefresh } = useRefresh(
@@ -288,6 +290,13 @@ const NotificationScreen = () => {
         updateCellsBatchingPeriod={50}
         removeClippedSubviews={true}
         showsVerticalScrollIndicator={false}
+        onEndReachedThreshold={0.5}
+        onEndReached={loadMoreNotifications}
+        ListFooterComponent={
+          loadingMoreNotifications ? (
+            <ActivityIndicator color={colors.primary} style={{ marginVertical: SPACING.md }} />
+          ) : null
+        }
         refreshControl={
           <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

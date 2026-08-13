@@ -34,6 +34,9 @@ const WithdrawScreen = ({ navigation: _navigation }: Props) => {
   const [accountName, setAccountName] = useState('');
   const [availableBalance, setAvailableBalance] = useState(0);
   const [history, setHistory] = useState<SellerWithdrawalItem[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const accountNumberRef = useRef<TextInput>(null);
   const accountNameRef = useRef<TextInput>(null);
@@ -42,10 +45,12 @@ const WithdrawScreen = ({ navigation: _navigation }: Props) => {
     try {
       const [earningsRes, withdrawalsRes] = await Promise.all([
         sellerApi.getEarnings(),
-        sellerApi.getWithdrawals(),
+        sellerApi.getWithdrawals({ page: 1 }),
       ]);
       setAvailableBalance(earningsRes.data.summary.availableBalance);
       setHistory(withdrawalsRes.data.withdrawals);
+      setHistoryTotal(withdrawalsRes.data.pagination.total);
+      setHistoryPage(1);
     } catch {
     } finally {
       setLoading(false);
@@ -57,6 +62,21 @@ const WithdrawScreen = ({ navigation: _navigation }: Props) => {
       fetchData();
     }, [fetchData]),
   );
+
+  const loadMoreHistory = useCallback(async () => {
+    if (loadingMore || history.length >= historyTotal) return;
+    setLoadingMore(true);
+    try {
+      const next = historyPage + 1;
+      const res = await sellerApi.getWithdrawals({ page: next });
+      setHistory(prev => [...prev, ...res.data.withdrawals]);
+      setHistoryTotal(res.data.pagination.total);
+      setHistoryPage(next);
+    } catch {
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, history.length, historyTotal, historyPage]);
 
   const handleWithdraw = async () => {
     const numAmount = parseFloat(amount);
@@ -167,17 +187,35 @@ const WithdrawScreen = ({ navigation: _navigation }: Props) => {
         {history.length === 0 ? (
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No withdrawal requests yet.</Text>
         ) : (
-          history.map((w) => (
-            <View key={w._id} style={[styles.historyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.historyRow}>
-                <Text style={[styles.historyAmount, { color: colors.text }]}>{formatPrice(w.amount)}</Text>
-                <StatusBadge status={STATUS_BADGE_MAP[w.status] ?? w.status} size="sm" />
+          <>
+            {history.map((w) => (
+              <View key={w._id} style={[styles.historyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.historyRow}>
+                  <Text style={[styles.historyAmount, { color: colors.text }]}>{formatPrice(w.amount)}</Text>
+                  <StatusBadge status={STATUS_BADGE_MAP[w.status] ?? w.status} size="sm" />
+                </View>
+                <Text style={[styles.historyMeta, { color: colors.textSecondary }]}>
+                  {w.method} • {new Date(w.createdAt).toLocaleDateString()}
+                </Text>
               </View>
-              <Text style={[styles.historyMeta, { color: colors.textSecondary }]}>
-                {w.method} • {new Date(w.createdAt).toLocaleDateString()}
-              </Text>
-            </View>
-          ))
+            ))}
+            {history.length < historyTotal && (
+              <TouchableOpacity
+                style={[styles.loadMoreBtn, { borderColor: colors.border }]}
+                onPress={loadMoreHistory}
+                disabled={loadingMore}
+                activeOpacity={0.7}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Text style={[styles.loadMoreText, { color: colors.primary }]}>
+                    Load More ({history.length} of {historyTotal})
+                  </Text>
+                )}
+              </TouchableOpacity>
+            )}
+          </>
         )}
 
         <View style={styles.bottomSpacing} />
@@ -204,6 +242,15 @@ const createStyles = (_colors: ThemeColors) =>
     historyAmount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
     historyMeta: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     bottomSpacing: { height: SPACING.xl },
+    loadMoreBtn: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderRadius: RADIUS.md,
+      paddingVertical: SPACING.md,
+      marginTop: SPACING.xs,
+    },
+    loadMoreText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
   });
 
 export default WithdrawScreen;

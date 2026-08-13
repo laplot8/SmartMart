@@ -150,16 +150,17 @@ const enqueueRequest = (config: RetryableConfig, error: AxiosError): Promise<Axi
 };
 
 /**
- * Probes a candidate host with a short timeout instead of guessing — the
+ * Probes a candidate base URL with a short timeout instead of guessing — the
  * whole point of this resolver is that we never trust a single address
- * blindly, USB and Wi-Fi are both live possibilities at any moment and only
- * an actual round-trip proves which one currently works.
+ * blindly, USB, Wi-Fi, and "no local server running at all" are all live
+ * possibilities at any moment and only an actual round-trip proves which one
+ * currently works.
  */
-const probeHost = async (host: string, timeoutMs = 1200): Promise<boolean> => {
+const probeUrl = async (baseUrl: string, timeoutMs = 1200): Promise<boolean> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`http://${host}:${API_PORT}/health`, { signal: controller.signal });
+    const res = await fetch(`${baseUrl}/health`, { signal: controller.signal });
     return res.ok;
   } catch {
     return false;
@@ -168,8 +169,11 @@ const probeHost = async (host: string, timeoutMs = 1200): Promise<boolean> => {
   }
 };
 
+const probeHost = (host: string, timeoutMs = 1200): Promise<boolean> =>
+  probeUrl(`http://${host}:${API_PORT}`, timeoutMs);
+
 /**
- * Resolves the dev machine's current API host by racing every plausible
+ * Resolves the API base URL for a dev build by racing every plausible local
  * address instead of hardcoding one — this is what lets the app work over
  * USB (adb reverse tunnel → 'localhost') AND over Wi-Fi (real LAN IP) AND
  * survive switching between them mid-session (e.g. unplugging USB and
@@ -194,12 +198,21 @@ const probeHost = async (host: string, timeoutMs = 1200): Promise<boolean> => {
  *     AsyncStorage — a last-resort safety net if the generated file is
  *     stale for some reason (e.g. app reload skipped after a network
  *     switch).
+ *  5. PROD_API_BASE_URL (the deployed Render backend) — tried only if none
+ *     of the above answered, i.e. no local dev server is running at all.
+ *     This lets a dev build work standalone against live data without
+ *     anyone having to keep `npm run dev` running in backend/.
  *
  * Whichever candidate actually answers wins and gets cached/persisted; nothing
  * here is a fixed fallback that can go stale.
  */
-const resolveDevApiHost = async (): Promise<string> => {
-  if (isAndroidEmulator()) return '10.0.2.2';
+const resolveDevApiBaseUrl = async (): Promise<string> => {
+  if (isAndroidEmulator()) {
+    const emulatorHost = '10.0.2.2';
+    if (await probeHost(emulatorHost)) return `http://${emulatorHost}:${API_PORT}`;
+    if (await probeUrl(PROD_API_BASE_URL)) return PROD_API_BASE_URL;
+    return `http://${emulatorHost}:${API_PORT}`;
+  }
 
   const scriptURL: string | undefined = NativeModules.SourceCode?.scriptURL;
   const scriptHost = scriptURL?.match(/^https?:\/\/([^/:]+)/)?.[1];
@@ -221,28 +234,36 @@ const resolveDevApiHost = async (): Promise<string> => {
       if (host !== 'localhost') {
         await AsyncStorage.setItem(LAST_KNOWN_LAN_HOST_KEY, host);
       }
-      return host;
+      return `http://${host}:${API_PORT}`;
     }
   }
 
-  // Nothing answered — fall back to whatever looked most plausible so the
-  // resulting request fails with a clear connection error rather than
-  // silently resolving to a placeholder.
-  return realScriptHost ?? DEV_LAN_HOST ?? lastKnownLanHost ?? 'localhost';
+  // No local dev server answered — fall back to the live deployed backend
+  // instead of failing every request with "can't reach server".
+  if (await probeUrl(PROD_API_BASE_URL)) {
+    return PROD_API_BASE_URL;
+  }
+
+  // Nothing answered at all (not even Render) — fall back to whatever looked
+  // most plausible so the resulting request fails with a clear connection
+  // error rather than silently resolving to a placeholder.
+  const fallbackHost = realScriptHost ?? DEV_LAN_HOST ?? lastKnownLanHost ?? 'localhost';
+  return `http://${fallbackHost}:${API_PORT}`;
 };
 
-let hostResolutionPromise: Promise<string> | null = null;
+let baseUrlResolutionPromise: Promise<string> | null = null;
 
-const getResolvedDevHost = (): Promise<string> => {
-  if (!hostResolutionPromise) hostResolutionPromise = resolveDevApiHost();
-  return hostResolutionPromise;
+const getResolvedDevApiBaseUrl = (): Promise<string> => {
+  if (!baseUrlResolutionPromise) baseUrlResolutionPromise = resolveDevApiBaseUrl();
+  return baseUrlResolutionPromise;
 };
 
 // Forces the next call to re-probe every candidate from scratch — used when
-// a request fails with a network error, so a live USB<->Wi-Fi switch
-// self-heals within one retry instead of requiring an app reload.
+// a request fails with a network error, so a live USB<->Wi-Fi switch (or a
+// local dev server starting/stopping) self-heals within one retry instead of
+// requiring an app reload.
 const invalidateResolvedDevHost = (): void => {
-  hostResolutionPromise = null;
+  baseUrlResolutionPromise = null;
 };
 
 export interface ForceLogoutPayload {
@@ -262,8 +283,7 @@ export const setForceLogoutHandler = (handler: ((payload: ForceLogoutPayload) =>
 
 const getApiBaseUrl = async (): Promise<string> => {
   if (!__DEV__) return PROD_API_BASE_URL;
-  const host = await getResolvedDevHost();
-  return `http://${host}:${API_PORT}`;
+  return getResolvedDevApiBaseUrl();
 };
 
 /**

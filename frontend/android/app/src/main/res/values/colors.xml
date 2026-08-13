@@ -1,0 +1,6 @@
+<resources>
+    <!-- Backs the adaptive-icon foreground (ic_launcher.png, which already
+         has a white backdrop baked in) so there's no color seam wherever an
+         OEM launcher's mask shape doesn't perfectly line up with it. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -8,10 +8,9 @@ import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
 import Button from '../../../components/buttons/Button';
-import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import ModalSheet from '../../../components/layouts/ModalSheet';
-import Divider from '../../../components/common/Divider';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { adminApi, AdminSellerData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
@@ -30,6 +29,7 @@ const STATUS_BADGE_MAP: Record<string, string> = {
 };
 
 const formatSimplePrice = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${n}`);
+const PAGE_SIZE = 20;
 
 const SellersScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
@@ -40,13 +40,18 @@ const SellersScreen = ({ navigation: _navigation }: Props) => {
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<AdminSellerData | null>(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchSellers = useCallback(async () => {
     try {
       setLoading(true);
       setError(false);
-      const res = await adminApi.getSellers({ search: search || undefined });
+      const res = await adminApi.getSellers({ page: 1, limit: PAGE_SIZE, search: search || undefined });
       setSellers(res.data.sellers ?? []);
+      setPage(1);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
     } catch {
       setError(true);
     } finally {
@@ -63,6 +68,21 @@ const SellersScreen = ({ navigation: _navigation }: Props) => {
       await fetchSellers();
     }, [fetchSellers]),
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore || loading) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const res = await adminApi.getSellers({ page: nextPage, limit: PAGE_SIZE, search: search || undefined });
+      setSellers(prev => [...prev, ...(res.data.sellers ?? [])]);
+      setPage(nextPage);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
+    } catch {
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [page, hasMore, loading, loadingMore, search]);
 
   // Keep the open modal's data in sync with the freshly-refetched list
   // (e.g. right after approve/reject/suspend) instead of stale content.
@@ -191,10 +211,9 @@ const SellersScreen = ({ navigation: _navigation }: Props) => {
         </View>
         <Text style={[styles.colEmail, { color: colors.textSecondary }]} numberOfLines={1}>{item.name}</Text>
       </View>
-      <Text style={[styles.colStat, { color: colors.text }]}>{item.totalProducts}</Text>
-      <Text style={[styles.colStat, { color: colors.text }]}>{formatSimplePrice(item.totalRevenue)}</Text>
+      <Text style={[styles.colStat, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{formatSimplePrice(item.totalRevenue)}</Text>
       <View style={styles.colCenter}>
-        <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} />
+        <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} size="sm" style={styles.badgeCenter} />
       </View>
     </TouchableOpacity>
   );
@@ -208,33 +227,43 @@ const SellersScreen = ({ navigation: _navigation }: Props) => {
           message="Something went wrong while loading sellers. Please try again."
           onRetry={fetchSellers}
         />
-      ) : (
-        <ModalScrollView
-          contentContainerStyle={styles.content}
-          refreshControl={
-            <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-        >
-          <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      ) : loading ? (
+        <>
+          <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: SPACING.screen, marginTop: SPACING.screen }]}>
             <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
             <TextInput placeholder="Search sellers..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
           </View>
-
-          <View style={styles.tableHeader}>
-            <View style={styles.colFlex}><Text style={[styles.headerText, { color: colors.textSecondary }]}>Seller</Text></View>
-            <Text style={[styles.headerText, styles.headerTextCenter, { color: colors.textSecondary }]}>Products</Text>
-            <Text style={[styles.headerText, styles.headerTextCenter, { color: colors.textSecondary }]}>Revenue</Text>
-            <Text style={[styles.headerText, styles.headerTextCenter, { color: colors.textSecondary }]}>Status</Text>
-          </View>
-
-          {loading ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
-          ) : sellers.length === 0 ? (
-            <EmptyState icon="storefront-outline" title="No sellers found" />
-          ) : (
-            <FlatList data={sellers} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
-          )}
-        </ModalScrollView>
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        </>
+      ) : (
+        <ModalFlatList
+          data={sellers}
+          keyExtractor={item => item._id}
+          renderItem={renderRow}
+          ListHeaderComponent={
+            <>
+              <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
+                <TextInput placeholder="Search sellers..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
+              </View>
+              <View style={styles.tableHeader}>
+                <View style={styles.colFlex}><Text style={[styles.headerText, { color: colors.textSecondary }]} numberOfLines={1}>Seller</Text></View>
+                <Text style={[styles.headerStatFixed, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Revenue</Text>
+                <View style={styles.colCenter}><Text style={[styles.headerCenterText, { color: colors.textSecondary }]} numberOfLines={1}>Status</Text></View>
+              </View>
+            </>
+          }
+          ListEmptyComponent={<EmptyState icon="storefront-outline" title="No sellers found" />}
+          contentContainerStyle={styles.content}
+          onEndReachedThreshold={0.5}
+          onEndReached={loadMore}
+          ListFooterComponent={
+            loadingMore ? <ActivityIndicator color={colors.primary} style={{ marginVertical: SPACING.md }} /> : null
+          }
+          refreshControl={
+            <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        />
       )}
 
       <ModalSheet visible={!!selected} onClose={closeModal} title="Seller Details">
@@ -330,16 +359,44 @@ const createStyles = (colors: ThemeColors) =>
     content: { padding: SPACING.screen },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, gap: SPACING.sm },
     searchInput: { flex: 1, fontSize: FONT_SIZE.md },
-    tableHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.sm, marginBottom: SPACING.xs },
+    // Horizontal padding and gap must match `row` exactly (SPACING.lg /
+    // SPACING.sm below) — the header has no border to eat into its box like
+    // the row cards do, but sharing the same padding/gap keeps every column
+    // lined up with the values underneath it instead of drifting left.
+    tableHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg, marginBottom: SPACING.xs },
     headerText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, flex: 1 },
-    headerTextCenter: { textAlign: 'center' },
-    colFlex: { flex: 2 },
-    colCenter: { flex: 1, alignItems: 'center' },
+    // Plain text style for the Status header's label — the width comes from
+    // wrapping it in a colCenter View (same box colCenter uses below), not
+    // from a width/minWidth on the Text itself. A bare Text with minWidth
+    // resolves its space-between position slightly differently than a View
+    // with minWidth does, which is what was pushing "Status" to drift right
+    // of the badge underneath it.
+    headerCenterText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, textAlign: 'center' },
+    // Matches colStat's width exactly, same reasoning as headerTextFixed —
+    // a fixed pixel width (not flex:1) also stops "Revenue" wrapping onto a
+    // second line in the narrow column that flex:1 gave it.
+    headerStatFixed: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, width: 72, textAlign: 'center' },
+    // Sole flexible column — it absorbs whatever space the two fixed
+    // columns leave. minWidth:0 (not a pixel floor) is deliberate: a floor
+    // here can exceed the space actually available on a narrow device, and
+    // the row then overflows its card and clips the Status badge off the
+    // right edge. Letting it shrink keeps the row inside the card; the name
+    // Texts already carry numberOfLines={1} so they truncate cleanly.
+    colFlex: { flex: 1, minWidth: 0 },
+    // Fixed width (not flex, not minWidth) so the header cell and the row
+    // cell below it are always the exact same box — a minWidth cell grows
+    // with a wide badge and silently stops matching the header.
+    colCenter: { width: 84, alignItems: 'center' },
+    // StatusBadge defaults to alignSelf:'flex-start', which overrides this
+    // column's alignItems:'center' and pins the badge to the column's left
+    // edge while the header label stays centered. This puts it back.
+    badgeCenter: { alignSelf: 'center' },
     shopNameRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xxs },
     lockIcon: { marginTop: 1 },
     colName: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.medium, flexShrink: 1 },
     colEmail: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
-    colStat: { fontSize: FONT_SIZE.sm, color: colors.textSecondary, flex: 1, textAlign: 'center' },
+    // Matches headerStatFixed's width exactly.
+    colStat: { fontSize: FONT_SIZE.sm, color: colors.textSecondary, width: 72, textAlign: 'center' },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm, borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.xs, ...shadow(1) },
     separator: { height: 1, marginVertical: SPACING.xxs },
     // paddingTop stays 0: ModalSheet's body already applies the default top padding.

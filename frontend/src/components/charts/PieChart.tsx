@@ -21,7 +21,8 @@ interface PieChartProps {
 }
 
 const DEFAULT_SIZE = 160;
-const GAP = 3;
+// No gap between segments — they sit flush against each other.
+const GAP = 0;
 
 // Renders as a ring built from stacked <Circle> strokes with
 // strokeDasharray/strokeDashoffset — a full "donut" when `donut` is true,

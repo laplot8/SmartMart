@@ -1,11 +1,17 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../../app/theme/ThemeContext';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../app/theme/design';
 
 interface StatusBadgeProps {
   status: string;
   size?: 'sm' | 'md' | 'lg';
+  // Applied last so callers can override the badge's own layout defaults.
+  // The main use is `alignSelf: 'center'` in table-style rows: the badge
+  // defaults to `alignSelf: 'flex-start'` (see styles.badge), and because
+  // alignSelf always beats the parent's alignItems, a centering column
+  // cannot center the badge without this escape hatch.
+  style?: StyleProp<ViewStyle>;
 }
 
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
@@ -34,7 +40,7 @@ const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
   'Out of Stock': { bg: '#FFF7ED', text: '#F97316' },
 };
 
-const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
+const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md', style }) => {
   const { colors, isDark } = useTheme();
   const palette = STATUS_COLORS[status];
   // In dark mode the light pastel backgrounds read as bright, out-of-place
@@ -49,7 +55,7 @@ const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
   };
 
   return (
-    <View style={[styles.badge, { backgroundColor: badgeBg }, sizeStyles[size]]}>
+    <View style={[styles.badge, { backgroundColor: badgeBg }, sizeStyles[size], style]}>
       <Text
         style={[styles.text, { color: badgeText }, sizeStyles[size]]}
         numberOfLines={1}

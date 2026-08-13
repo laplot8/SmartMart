@@ -399,9 +399,16 @@ export const updateOrderStatus = async (userId: string, orderId: string, status:
     else if (status === 'delivered') notifyOrderDelivered(updated);
     else if (status === 'cancelled') {
       notifyOrderCancelled(updated);
-      penalizeSellerOrderCancellation(userId, orderId).catch((err) =>
-        console.error('Failed to apply honor-score penalty for seller order cancellation:', err),
-      );
+      // Awaited (not fire-and-forget) — honor score is core state the
+      // seller can immediately go check (dashboard refocus, pull-to-
+      // refresh), not a best-effort side channel. Returning before this
+      // landed is what made a fast subsequent fetch see the pre-penalty
+      // score, looking like it needed a logout/login to actually update.
+      try {
+        await penalizeSellerOrderCancellation(userId, orderId);
+      } catch (err) {
+        console.error('Failed to apply honor-score penalty for seller order cancellation:', err);
+      }
     }
   }
   return { order: updated };

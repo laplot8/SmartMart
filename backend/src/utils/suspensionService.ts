@@ -12,6 +12,12 @@ import {
   notifySellerDashboardSuspended,
   notifySellerDashboardLifted,
 } from '../services/notificationService';
+import {
+  sendAccountSuspendedEmail,
+  sendSuspensionLiftedEmail,
+  sendSellerDashboardSuspendedEmail,
+  sendSellerDashboardLiftedEmail,
+} from './accountEmails';
 
 type SuspendableUser = IUser & { save: () => Promise<unknown> };
 
@@ -79,6 +85,7 @@ export const applySuspension = async (
   }
 
   await notifyAccountSuspended(user, endsAt, reason);
+  await sendAccountSuspendedEmail(user, buildSuspensionMessage({ endsAt, reason }));
 };
 
 export const liftSuspension = async (
@@ -99,6 +106,7 @@ export const liftSuspension = async (
 
   if (options.notify !== false) {
     await notifySuspensionLifted(user);
+    await sendSuspensionLiftedEmail(user);
   }
 };
 
@@ -120,6 +128,7 @@ export const applySellerSuspension = async (
   await Product.updateMany({ sellerId: userId }, { hiddenByAccountAction: true });
 
   await notifySellerDashboardSuspended(user, reason);
+  await sendSellerDashboardSuspendedEmail(user, reason);
 };
 
 export const liftSellerSuspension = async (user: SuspendableUser): Promise<void> => {
@@ -134,6 +143,7 @@ export const liftSellerSuspension = async (user: SuspendableUser): Promise<void>
   );
 
   await notifySellerDashboardLifted(user);
+  await sendSellerDashboardLiftedEmail(user);
 };
 
 // Called from the cron tick — a purely lazy per-request check would leave

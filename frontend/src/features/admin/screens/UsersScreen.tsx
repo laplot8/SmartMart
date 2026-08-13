@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { logger } from '../../../utils/logger';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
-import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
 import StatusBadge from '../../../components/common/StatusBadge';
@@ -14,7 +14,6 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
-import Divider from '../../../components/common/Divider';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { showToast } from '../../../utils/toast';
 import { adminApi, AdminUserData } from '../../../features/admin/api/adminApi';
@@ -38,6 +37,7 @@ const activityStatus = (user: Pick<AdminUserData, 'suspension' | 'isActive'>): s
 };
 
 const SUSPEND_DURATIONS = [10, 30, 60, 90];
+const PAGE_SIZE = 20;
 
 const UsersScreen = ({ navigation: _navigation, route }: Props) => {
   const { colors } = useTheme();
@@ -51,13 +51,18 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
   const [showSuspendForm, setShowSuspendForm] = useState(false);
   const [suspendDays, setSuspendDays] = useState<number>(SUSPEND_DURATIONS[0]);
   const [suspendReason, setSuspendReason] = useState('');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       setError(false);
-      const res = await adminApi.getUsers({ search: search || undefined });
+      const res = await adminApi.getUsers({ page: 1, limit: PAGE_SIZE, search: search || undefined });
       setUsers(res.data.users ?? []);
+      setPage(1);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
     } catch {
       setError(true);
     } finally {
@@ -68,6 +73,21 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore || loading) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const res = await adminApi.getUsers({ page: nextPage, limit: PAGE_SIZE, search: search || undefined });
+      setUsers(prev => [...prev, ...(res.data.users ?? [])]);
+      setPage(nextPage);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
+    } catch {
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [page, hasMore, loading, loadingMore, search]);
 
   // Deep-link from a "consider suspending this seller" notification — jumps
   // straight to that user's detail modal instead of making admin search.
@@ -168,12 +188,12 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
         <Text style={[styles.colEmail, { color: colors.textSecondary }]} numberOfLines={1}>{item.email}</Text>
       </View>
       <View style={styles.colCenter}>
-        <View style={[styles.roleBadge, { backgroundColor: (roleColors[item.role] ?? roleColors.customer).bg, alignSelf: 'center' }]}>
+        <View style={[styles.roleBadge, styles.badgeCenter, { backgroundColor: (roleColors[item.role] ?? roleColors.customer).bg }]}>
           <Text style={[styles.roleText, { color: (roleColors[item.role] ?? roleColors.customer).text }]}>{item.role}</Text>
         </View>
       </View>
       <View style={styles.colCenter}>
-        <StatusBadge status={activityStatus(item)} />
+        <StatusBadge status={activityStatus(item)} size="sm" style={styles.badgeCenter} />
         {item.suspension ? (
           <Text style={[styles.suspendedUntilText, { color: colors.textSecondary }]}>
             until {new Date(item.suspension.endsAt).toLocaleDateString()}
@@ -192,31 +212,41 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
           message="Something went wrong while loading users. Please try again."
           onRetry={fetchUsers}
         />
+      ) : loading ? (
+        <>
+          <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: SPACING.screen, marginTop: SPACING.screen }]}>
+            <TextInput placeholder="Search users..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
+          </View>
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        </>
       ) : (
-        <ModalScrollView
+        <ModalFlatList
+          data={users}
+          keyExtractor={item => item._id}
+          renderItem={renderRow}
+          ListHeaderComponent={
+            <>
+              <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <TextInput placeholder="Search users..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
+              </View>
+              <View style={styles.tableHeader}>
+                <View style={styles.colFlex}><Text style={[styles.headerText, { color: colors.textSecondary }]}>User</Text></View>
+                <View style={styles.colCenter}><Text style={[styles.headerCenterText, { color: colors.textSecondary }]}>Role</Text></View>
+                <View style={styles.colCenter}><Text style={[styles.headerCenterText, { color: colors.textSecondary }]}>Status</Text></View>
+              </View>
+            </>
+          }
+          ListEmptyComponent={<EmptyState icon="people-outline" title="No users found" />}
           contentContainerStyle={styles.content}
+          onEndReachedThreshold={0.5}
+          onEndReached={loadMore}
+          ListFooterComponent={
+            loadingMore ? <ActivityIndicator color={colors.primary} style={{ marginVertical: SPACING.md }} /> : null
+          }
           refreshControl={
             <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
-        >
-          <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <TextInput placeholder="Search users..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
-          </View>
-
-          <View style={styles.tableHeader}>
-            <View style={styles.colFlex}><Text style={[styles.headerText, { color: colors.textSecondary }]}>User</Text></View>
-            <Text style={[styles.headerText, styles.headerTextCenter, { color: colors.textSecondary }]}>Role</Text>
-            <Text style={[styles.headerText, styles.headerTextCenter, { color: colors.textSecondary }]}>Status</Text>
-          </View>
-
-          {loading ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
-          ) : users.length === 0 ? (
-            <EmptyState icon="people-outline" title="No users found" />
-          ) : (
-            <FlatList data={users} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
-          )}
-        </ModalScrollView>
+        />
       )}
 
       <ModalSheet visible={!!selectedUser} onClose={closeModal} title="User Details">
@@ -351,11 +381,29 @@ const createStyles = (_colors: ThemeColors) =>
     content: { padding: SPACING.screen },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, gap: SPACING.sm },
     searchInput: { flex: 1, fontSize: FONT_SIZE.md },
-    tableHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.sm, marginBottom: SPACING.xs },
+    // Horizontal padding and gap must match `row` exactly (SPACING.md /
+    // SPACING.sm below) — the header has no border to eat into its box like
+    // the row cards do, but sharing the same padding/gap keeps every column
+    // lined up with the values underneath it instead of drifting left.
+    tableHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, marginBottom: SPACING.xs },
     headerText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, flex: 1 },
-    headerTextCenter: { textAlign: 'center' },
+    // Plain text style for the Role/Status header labels — the width comes
+    // from wrapping each in a colCenter View (same box colCenter uses
+    // below), not from a width/minWidth on the Text itself. A bare Text
+    // with minWidth resolves its space-between position slightly
+    // differently than a View with minWidth does, which is what was
+    // pushing these headers out of line with the badges underneath them.
+    headerCenterText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.bold, textAlign: 'center' },
     colFlex: { flex: 2 },
-    colCenter: { flex: 1, alignItems: 'center' },
+    // Fixed width (not flex, not minWidth) so the header cell and the row
+    // cell below it are always the exact same box — a minWidth cell grows
+    // with a wide badge ("Suspended") and silently stops matching the
+    // header. Sized to fit that longest label on one line.
+    colCenter: { width: 90, alignItems: 'center' },
+    // Both badges default to alignSelf:'flex-start', which overrides this
+    // column's alignItems:'center' and pins them to the column's left edge
+    // while the header label stays centered. This puts them back.
+    badgeCenter: { alignSelf: 'center' },
     colName: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.medium },
     colEmail: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     roleBadge: { paddingHorizontal: SPACING.xs, paddingVertical: SPACING.xxs, borderRadius: RADIUS.pill, alignSelf: 'flex-start' },

@@ -24,9 +24,6 @@ const REPORT_REJECTED_PENALTY = -8;
 // penalty in the same tick.
 const CLEAN_ORDER_REWARD = 1;
 
-const clamp = (score: number): number =>
-  Math.max(HONOR_SCORE_MIN, Math.min(HONOR_SCORE_MAX, score));
-
 interface ApplyDeltaOptions {
   note?: string;
   relatedId?: string;
@@ -36,21 +33,51 @@ interface ApplyDeltaOptions {
 // persists on the User doc, and writes an audit event in the same pass so
 // the admin-facing history (see modules/admin honor-score endpoints) is
 // always in sync with the live score.
+//
+// The write itself is a single atomic aggregation-pipeline update (compute
+// clamp(currentScore + delta) and set it, in one round trip) rather than a
+// read-then-save — this can have several independent callers landing for
+// the same user close together (a completion reward, a cancellation
+// penalty, the recovery cron), and a plain findById+save would let one
+// silently clobber another's delta under real concurrency. The `before`
+// read below is best-effort and only feeds the audit event's displayed
+// delta/skip-decision, never the persisted score itself, so it can't
+// desync the actual number even in the rare case where another write
+// lands in between.
 export const applyHonorScoreDelta = async (
   userId: string,
   delta: number,
   reason: HonorScoreEventReason,
   opts: ApplyDeltaOptions = {},
 ): Promise<number> => {
-  const user = await User.findById(userId).select('honorScore');
-  if (!user) return HONOR_SCORE_DEFAULT;
+  const before =
+    (await User.findById(userId).select('honorScore').lean())?.honorScore ?? HONOR_SCORE_DEFAULT;
 
-  const before = user.honorScore ?? HONOR_SCORE_DEFAULT;
-  const after = clamp(before + delta);
+  const updated = await User.findByIdAndUpdate(
+    userId,
+    [
+      {
+        $set: {
+          honorScore: {
+            $min: [
+              HONOR_SCORE_MAX,
+              {
+                $max: [
+                  HONOR_SCORE_MIN,
+                  { $add: [{ $ifNull: ['$honorScore', HONOR_SCORE_DEFAULT] }, delta] },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    ],
+    { new: true },
+  ).select('honorScore');
+  if (!updated) return HONOR_SCORE_DEFAULT;
+
+  const after = updated.honorScore ?? HONOR_SCORE_DEFAULT;
   if (after === before) return after;
-
-  user.honorScore = after;
-  await user.save();
 
   await HonorScoreEvent.create({
     userId,

@@ -12,7 +12,6 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
-import Divider from '../../../components/common/Divider';
 import { adminApi, PendingDeletionData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
@@ -131,7 +130,6 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
               data={accounts}
               keyExtractor={item => item._id}
               renderItem={renderRow}
-              ItemSeparatorComponent={Divider}
               scrollEnabled={false}
             />
           )}
@@ -206,6 +204,7 @@ const createStyles = (_colors: ThemeColors) =>
       borderRadius: RADIUS.md,
       borderWidth: 1,
       gap: SPACING.sm,
+      marginBottom: SPACING.sm,
     },
     rowLeft: { flex: 1 },
     rowRight: { alignItems: 'flex-end', gap: SPACING.xs },

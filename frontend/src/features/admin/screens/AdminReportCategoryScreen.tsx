@@ -35,6 +35,9 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [reports, setReports] = useState<AdminReportData[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'open' | 'resolved' | 'rejected' | 'all'>('open');
   const [selected, setSelected] = useState<AdminReportData | null>(null);
@@ -47,10 +50,13 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
     try {
       setLoading(true);
       const res = await adminApi.getReports({
+        page: 1,
         category,
         status: statusFilter === 'all' ? undefined : statusFilter,
       });
       setReports(res.data.reports);
+      setTotal(res.data.pagination.total);
+      setPage(1);
     } catch (e) {
       logger.error('AdminReportCategoryScreen: fetchReports error', e);
     } finally {
@@ -67,6 +73,26 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
       await fetchReports();
     }, [fetchReports]),
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || reports.length >= total) return;
+    setLoadingMore(true);
+    try {
+      const next = page + 1;
+      const res = await adminApi.getReports({
+        page: next,
+        category,
+        status: statusFilter === 'all' ? undefined : statusFilter,
+      });
+      setReports(prev => [...prev, ...res.data.reports]);
+      setTotal(res.data.pagination.total);
+      setPage(next);
+    } catch (e) {
+      logger.error('AdminReportCategoryScreen: loadMore error', e);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, reports.length, total, page, category, statusFilter]);
 
   // Keep the open modal's data in sync with the freshly-refetched list
   // (e.g. after a reply or resolve) instead of showing stale content.
@@ -262,7 +288,25 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
         ) : reports.length === 0 ? (
           <EmptyState icon="flag-outline" title="No reports here" />
         ) : (
-          reports.map(renderRow)
+          <>
+            {reports.map(renderRow)}
+            {reports.length < total && (
+              <TouchableOpacity
+                style={[styles.loadMoreBtn, { borderColor: colors.border }]}
+                onPress={loadMore}
+                disabled={loadingMore}
+                activeOpacity={0.7}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Text style={[styles.loadMoreText, { color: colors.primary }]}>
+                    Load More ({reports.length} of {total})
+                  </Text>
+                )}
+              </TouchableOpacity>
+            )}
+          </>
         )}
       </ModalScrollView>
 
@@ -426,6 +470,15 @@ const createStyles = (_colors: ThemeColors) =>
     modalActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
     rejectBox: { marginTop: SPACING.md },
     rejectTrigger: { marginTop: SPACING.md },
+    loadMoreBtn: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderRadius: RADIUS.md,
+      paddingVertical: SPACING.md,
+      marginTop: SPACING.xs,
+    },
+    loadMoreText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
   });
 
 export default AdminReportCategoryScreen;

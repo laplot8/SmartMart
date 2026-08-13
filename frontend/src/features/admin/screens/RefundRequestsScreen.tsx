@@ -12,7 +12,6 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
-import Divider from '../../../components/common/Divider';
 import { adminApi, AdminRefundData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
@@ -104,8 +103,10 @@ const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
         <Text style={[styles.categoryText, { color: colors.textSecondary }]} numberOfLines={1}>{item.categoryLabel}</Text>
       </View>
       <View style={styles.rowRight}>
-        <Text style={[styles.amount, { color: colors.primary }]}>{formatPrice(item.amount)}</Text>
-        <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} size="sm" />
+        <Text style={[styles.amount, { color: colors.primary }]} numberOfLines={1}>{formatPrice(item.amount)}</Text>
+        <View style={styles.badgeWrap}>
+          <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} size="sm" style={styles.badgeCenter} />
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -134,7 +135,7 @@ const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
         ) : refunds.length === 0 ? (
           <EmptyState icon="cash-outline" title="No refund requests" />
         ) : (
-          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
+          <FlatList data={refunds} keyExtractor={item => item._id} renderItem={renderRow} scrollEnabled={false} />
         )}
       </ModalScrollView>
 
@@ -187,6 +188,14 @@ const createStyles = (colors: ThemeColors) =>
     customerName: { fontSize: FONT_SIZE.md, marginTop: SPACING.xxs },
     categoryText: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     amount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
+    // Fixed width so every row's badge sits at the exact same horizontal
+    // position down the whole list — a straight column — instead of
+    // drifting left/right based on how wide "Pending" vs "Approved" vs
+    // "Rejected" happens to render for that row.
+    badgeWrap: { width: 92, alignItems: 'flex-end' },
+    // StatusBadge defaults to alignSelf:'flex-start', which would pin it to
+    // badgeWrap's left edge instead of its right edge. This puts it back.
+    badgeCenter: { alignSelf: 'flex-end' },
     separator: { height: 1, marginVertical: SPACING.xxs },
     // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },

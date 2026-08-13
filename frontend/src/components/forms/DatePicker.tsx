@@ -105,8 +105,8 @@ const DatePicker = ({ value, onChange, label, minDate, maxDate, disabled = false
               </TouchableOpacity>
             </View>
             <View style={styles.weekdayRow}>
-              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => (
-                <Text key={d} style={[styles.weekday, { color: colors.textSecondary }]}>{d}</Text>
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                <Text key={i} style={[styles.weekday, { color: colors.textSecondary }]}>{d}</Text>
               ))}
             </View>
             <FlatList

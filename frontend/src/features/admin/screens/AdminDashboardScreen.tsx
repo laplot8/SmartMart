@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
@@ -117,15 +116,9 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
           <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <FlatList
-          data={statCards}
-          keyExtractor={(_, i) => String(i)}
-          numColumns={2}
-          key={2}
-          scrollEnabled={false}
-          contentContainerStyle={styles.statGrid}
-          renderItem={({ item }) => (
-            <View style={styles.statCardWrapper}>
+        <View style={styles.statGrid}>
+          {statCards.map((item, i) => (
+            <View key={i} style={styles.statCardWrapper}>
               <StatCard
                 title={item.title}
                 value={item.value}
@@ -137,13 +130,37 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
                 onPress={() => navigation.navigate('AdminAnalytics', { scrollTo: item.scrollTo })}
               />
             </View>
-          )}
-        />
+          ))}
+        </View>
 
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Actions</Text>
         </View>
         <View style={styles.quickActions}>
+          {/* Ordered by how urgently each screen needs the admin's attention:
+              money-approval queues first (a stalled withdrawal/refund directly
+              costs seller/customer trust), then the gatekeeping/moderation
+              screens (sellers, users), then the read-only Orders view (order
+              fulfillment itself is seller-owned, this is oversight only), and
+              finally the catch-all "More" menu last. */}
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('AdminWithdrawals')} activeOpacity={0.7}>
+            <View style={[styles.actionIconBox, { backgroundColor: '#E8F5E9' }]}>
+              <Ionicons name="cash-outline" size={20} color={colors.primary} />
+            </View>
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Withdrawals</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('RefundRequests')} activeOpacity={0.7}>
+            <View style={[styles.actionIconBox, { backgroundColor: SEMANTIC.dangerBg }]}>
+              <Ionicons name="cash-back-outline" size={20} color={SEMANTIC.danger} />
+            </View>
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Refunds</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('Sellers')} activeOpacity={0.7}>
+            <View style={[styles.actionIconBox, { backgroundColor: '#EDE9FE' }]}>
+              <Ionicons name="storefront-outline" size={20} color={colors.primary} />
+            </View>
+            <Text style={[styles.actionBtnText, { color: colors.text }]}>Sellers</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('Users')} activeOpacity={0.7}>
             <View style={[styles.actionIconBox, { backgroundColor: '#FFF3E0' }]}>
               <Ionicons name="people-outline" size={20} color={colors.primary} />
@@ -155,24 +172,6 @@ const AdminDashboardScreen = ({ navigation }: Props) => {
               <Ionicons name="clipboard-outline" size={20} color={colors.primary} />
             </View>
             <Text style={[styles.actionBtnText, { color: colors.text }]}>View Orders</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('RefundRequests')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: SEMANTIC.dangerBg }]}>
-              <Ionicons name="cash-back-outline" size={20} color={SEMANTIC.danger} />
-            </View>
-            <Text style={[styles.actionBtnText, { color: colors.text }]}>Refunds</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('AdminWithdrawals')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#E8F5E9' }]}>
-              <Ionicons name="cash-outline" size={20} color={colors.primary} />
-            </View>
-            <Text style={[styles.actionBtnText, { color: colors.text }]}>Withdrawals</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('Sellers')} activeOpacity={0.7}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#EDE9FE' }]}>
-              <Ionicons name="storefront-outline" size={20} color={colors.primary} />
-            </View>
-            <Text style={[styles.actionBtnText, { color: colors.text }]}>Sellers</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => navigation.navigate('AdminMenu')} activeOpacity={0.7}>
             <View style={[styles.actionIconBox, { backgroundColor: colors.surface }]}>
@@ -192,10 +191,14 @@ const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
-    statGrid: { gap: SPACING.md },
+    statGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      rowGap: SPACING.md,
+    },
     statCardWrapper: {
-      flex: 1,
-      minWidth: '48%',
+      width: '48%',
     },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md, marginTop: SPACING.lg },
     sectionTitle: { fontSize: FONT_SIZE.xl, fontWeight: FONT_WEIGHT.bold },

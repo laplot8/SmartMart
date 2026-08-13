@@ -43,6 +43,7 @@ cd android
 ### 5. Verify the artifact
 - [ ] Locate the AAB at `android/app/build/outputs/bundle/release/app-release.aab`
 - [ ] (Optional) Install APK on a device to smoke-test: `npx react-native run-android --variant=release`
+- [ ] Side-load the APK onto a **second, different device** (not the one used for `npm run android` during development) and confirm the launcher icon shows correctly — some OEM launchers (Samsung OneUI, MIUI, etc.) render a blank/generic icon for a sideloaded app if the adaptive-icon resources (`res/mipmap-anydpi-v26/`) are ever missing or malformed, and this is the one class of icon bug that a same-device dev install won't catch
 
 ### 6. Upload to Google Play Console
 - [ ] Sign in to [Google Play Console](https://play.google.com/console/)

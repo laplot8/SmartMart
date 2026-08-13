@@ -69,7 +69,20 @@ const sendPushToUser = async (
 // document's own _id (as `notificationId`) in its data payload. Without this,
 // a push-tap has no way to mark the specific notification read — it can only
 // navigate — which is what forced a second, in-app tap to actually clear it.
-const dispatch = async (params: CreateNotificationParams): Promise<INotification | null> => {
+//
+// `pushDelayMs` delays only the push half, never the DB write: a caller
+// that needs to wait out some external race (e.g. the client registering
+// its FCM device token right after login — see WELCOME_PUSH_DELAY_MS in
+// authService) still gets the in-app notification/badge showing up
+// immediately. Delaying the whole dispatch() call at the call site instead
+// (as welcome/welcome-back notifications used to) delays the DB write too,
+// so the notification is invisible in the in-app list for that whole
+// window — easy to mistake for "it never arrived" if nobody happens to
+// check back after the delay.
+const dispatch = async (
+  params: CreateNotificationParams,
+  pushDelayMs = 0,
+): Promise<INotification | null> => {
   const doc = await createNotification(params);
   const pushData: Record<string, string> = {
     ...((params.data as Record<string, string> | undefined) ?? {}),
@@ -77,7 +90,13 @@ const dispatch = async (params: CreateNotificationParams): Promise<INotification
   if (doc?._id) {
     pushData.notificationId = (doc._id as { toString(): string }).toString();
   }
-  await sendPushToUser(params.targetId, params.title, params.body, pushData);
+  if (pushDelayMs > 0) {
+    setTimeout(() => {
+      sendPushToUser(params.targetId, params.title, params.body, pushData);
+    }, pushDelayMs);
+  } else {
+    await sendPushToUser(params.targetId, params.title, params.body, pushData);
+  }
   return doc;
 };
 
@@ -586,31 +605,53 @@ export const notifyChurnOffer = async (
 // first-sign-in — the true "account activated" moment, since register()
 // alone only creates an unverified account. See authService.verifyEmail /
 // authService.googleAuth.
-export const notifyWelcome = async (user: IUser): Promise<void> => {
+//
+// `pushDelayMs` (see WELCOME_PUSH_DELAY_MS in authService) delays only the
+// push half of dispatch() — the in-app notification/badge shows up right
+// away, so it's actually there the next time the recipient checks instead
+// of silently missing for the whole delay window.
+export const notifyWelcome = async (user: IUser, pushDelayMs = 0): Promise<void> => {
   const userId = (user._id as { toString(): string }).toString();
-  await dispatch({
-    title: 'Welcome to SmartMart',
-    body: `Hi ${user.firstName}, welcome to SmartMart! Start exploring products picked for you.`,
-    type: 'system',
-    target: 'user',
-    targetId: userId,
-    data: { type: 'welcome' },
-  });
+  await dispatch(
+    {
+      title: 'Welcome to SmartMart',
+      body: `Hi ${user.firstName}, welcome to SmartMart! Start exploring products picked for you.`,
+      type: 'system',
+      // Registration always lands the account as role='customer' at this
+      // exact moment (see authService's own note on this), but computing it
+      // from the role rather than hardcoding 'user' keeps this consistent
+      // with notifyWelcomeBack below, where the role genuinely can differ
+      // by the time a dormant user logs back in.
+      target: targetForRole(user.role),
+      targetId: userId,
+      data: { type: 'welcome' },
+    },
+    pushDelayMs,
+  );
 };
 
 // Fired on login when the account has been dormant for a while (see
 // WELCOME_BACK_DORMANCY_DAYS in authService) — not on every login, since
 // that would just be noise for daily-active users.
-export const notifyWelcomeBack = async (user: IUser): Promise<void> => {
+export const notifyWelcomeBack = async (user: IUser, pushDelayMs = 0): Promise<void> => {
   const userId = (user._id as { toString(): string }).toString();
-  await dispatch({
-    title: 'Welcome Back',
-    body: `Good to see you again, ${user.firstName}! Check out what's new since your last visit.`,
-    type: 'system',
-    target: 'user',
-    targetId: userId,
-    data: { type: 'welcome_back' },
-  });
+  await dispatch(
+    {
+      title: 'Welcome Back',
+      body: `Good to see you again, ${user.firstName}! Check out what's new since your last visit.`,
+      type: 'system',
+      // A dormant returning user may well be a seller/admin by now even
+      // though they weren't at signup — hardcoding 'user' here meant this
+      // notification silently landed in a partition (see
+      // notifications/services/notificationService.ts's own target-scoping
+      // comment) that a seller's or admin's own notification screen never
+      // queries, so it would never actually be seen.
+      target: targetForRole(user.role),
+      targetId: userId,
+      data: { type: 'welcome_back' },
+    },
+    pushDelayMs,
+  );
 };
 
 const REPORT_CATEGORY_LABELS: Record<ReportCategory, string> = {

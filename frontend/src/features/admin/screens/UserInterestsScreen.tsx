@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
-import Divider from '../../../components/common/Divider';
 import EmptyState from '../../../components/common/EmptyState';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
@@ -117,7 +116,6 @@ const UserInterestsScreen = ({ navigation: _navigation }: Props) => {
           data={users}
           keyExtractor={(item) => item._id}
           renderItem={renderRow}
-          ItemSeparatorComponent={Divider}
           contentContainerStyle={styles.listContent}
           refreshControl={<ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         />
@@ -149,6 +147,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: RADIUS.lg,
       borderWidth: 1,
       padding: SPACING.md,
+      marginBottom: SPACING.sm,
       ...shadow(1),
     },
     rowHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: SPACING.sm },

@@ -1,18 +1,17 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
-import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
 import StatusBadge from '../../../components/common/StatusBadge';
 import Button from '../../../components/buttons/Button';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
-import Divider from '../../../components/common/Divider';
 import { adminApi, AdminWithdrawalData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
@@ -27,6 +26,8 @@ const STATUS_BADGE_MAP: Record<string, string> = {
   rejected: 'Rejected',
 };
 
+const PAGE_SIZE = 20;
+
 const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -35,12 +36,17 @@ const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'paid' | 'rejected'>('all');
   const [selected, setSelected] = useState<AdminWithdrawalData | null>(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchWithdrawals = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await adminApi.getWithdrawalRequests({ status: filter === 'all' ? undefined : filter });
+      const res = await adminApi.getWithdrawalRequests({ page: 1, limit: PAGE_SIZE, status: filter === 'all' ? undefined : filter });
       setWithdrawals(res.data.withdrawals ?? []);
+      setPage(1);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
     } catch {
     } finally {
       setLoading(false);
@@ -56,6 +62,21 @@ const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
       await fetchWithdrawals();
     }, [fetchWithdrawals]),
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore || loading) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const res = await adminApi.getWithdrawalRequests({ page: nextPage, limit: PAGE_SIZE, status: filter === 'all' ? undefined : filter });
+      setWithdrawals(prev => [...prev, ...(res.data.withdrawals ?? [])]);
+      setPage(nextPage);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
+    } catch {
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [page, hasMore, loading, loadingMore, filter]);
 
   // Keep the open modal's data in sync with the freshly-refetched list
   // (e.g. right after approve/reject/mark-paid) instead of stale content.
@@ -98,8 +119,10 @@ const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
         ) : null}
       </View>
       <View style={styles.rowRight}>
-        <Text style={[styles.amount, { color: colors.primary }]}>{formatPrice(item.amount)}</Text>
-        <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} size="sm" />
+        <Text style={[styles.amount, { color: colors.primary }]} numberOfLines={1}>{formatPrice(item.amount)}</Text>
+        <View style={styles.badgeWrap}>
+          <StatusBadge status={STATUS_BADGE_MAP[item.status] ?? item.status} size="sm" style={styles.badgeCenter} />
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -107,30 +130,47 @@ const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Withdrawal Requests" />
-      <ModalScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        <View style={styles.filterRow}>
-          {(['all', 'pending', 'approved', 'paid', 'rejected'] as const).map(f => (
-            <TouchableOpacity key={f} onPress={() => setFilter(f)} activeOpacity={0.5}>
-              <Text style={[styles.filterBtn, { color: filter === f ? colors.primary : colors.textSecondary, borderColor: colors.border }, filter === f && { fontWeight: FONT_WEIGHT.bold, borderColor: colors.primary }]}>
-                {f.charAt(0).toUpperCase() + f.slice(1)}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {loading ? (
+      {loading ? (
+        <>
+          <View style={[styles.filterRow, { paddingHorizontal: SPACING.screen, paddingTop: SPACING.screen }]}>
+            {(['all', 'pending', 'approved', 'paid', 'rejected'] as const).map(f => (
+              <TouchableOpacity key={f} onPress={() => setFilter(f)} activeOpacity={0.5}>
+                <Text style={[styles.filterBtn, { color: filter === f ? colors.primary : colors.textSecondary, borderColor: colors.border }, filter === f && { fontWeight: FONT_WEIGHT.bold, borderColor: colors.primary }]}>
+                  {f.charAt(0).toUpperCase() + f.slice(1)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
-        ) : withdrawals.length === 0 ? (
-          <EmptyState icon="cash-outline" title="No withdrawal requests" />
-        ) : (
-          <FlatList data={withdrawals} keyExtractor={item => item._id} renderItem={renderRow} ItemSeparatorComponent={Divider} scrollEnabled={false} />
-        )}
-      </ModalScrollView>
+        </>
+      ) : (
+        <ModalFlatList
+          data={withdrawals}
+          keyExtractor={item => item._id}
+          renderItem={renderRow}
+          ListHeaderComponent={
+            <View style={styles.filterRow}>
+              {(['all', 'pending', 'approved', 'paid', 'rejected'] as const).map(f => (
+                <TouchableOpacity key={f} onPress={() => setFilter(f)} activeOpacity={0.5}>
+                  <Text style={[styles.filterBtn, { color: filter === f ? colors.primary : colors.textSecondary, borderColor: colors.border }, filter === f && { fontWeight: FONT_WEIGHT.bold, borderColor: colors.primary }]}>
+                    {f.charAt(0).toUpperCase() + f.slice(1)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          }
+          ListEmptyComponent={<EmptyState icon="cash-outline" title="No withdrawal requests" />}
+          contentContainerStyle={styles.content}
+          onEndReachedThreshold={0.5}
+          onEndReached={loadMore}
+          ListFooterComponent={
+            loadingMore ? <ActivityIndicator color={colors.primary} style={{ marginVertical: SPACING.md }} /> : null
+          }
+          refreshControl={
+            <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        />
+      )}
 
       <ModalSheet visible={!!selected} onClose={closeModal} title="Withdrawal Details">
         {selected && (
@@ -194,6 +234,14 @@ const createStyles = (colors: ThemeColors) =>
     sellerEmail: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     methodText: { fontSize: FONT_SIZE.sm, marginTop: SPACING.xxs },
     amount: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold },
+    // Fixed width so every row's badge sits at the exact same horizontal
+    // position down the whole list — a straight column — instead of
+    // drifting left/right based on how wide "Paid" vs "Pending" vs
+    // "Approved" happens to render for that row.
+    badgeWrap: { width: 92, alignItems: 'flex-end' },
+    // StatusBadge defaults to alignSelf:'flex-start', which would pin it to
+    // badgeWrap's left edge instead of its right edge. This puts it back.
+    badgeCenter: { alignSelf: 'flex-end' },
     separator: { height: 1, marginVertical: SPACING.xxs },
     // paddingTop stays 0: ModalSheet's body already applies the default top padding.
     modalContent: { padding: SPACING.screen, paddingTop: 0 },

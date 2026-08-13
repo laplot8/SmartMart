@@ -88,7 +88,7 @@ export const createOrder = async (
       firstSellerId = productSellerId;
     } else if (productSellerId !== firstSellerId) {
       throw new AppError(
-        "Your cart has items from more than one seller. Please check out each seller's items separately.",
+        'Your cart has items from more than one seller. Check out each seller separately.',
         400,
       );
     }
@@ -321,9 +321,18 @@ export const cancelOrder = async (
 
   notifyOrderCancelled(order);
   notifySellerOrderCancelled(order);
-  penalizeOrderCancellation(userId, orderId).catch((err) =>
-    console.error('Failed to apply honor-score penalty for order cancellation:', err),
-  );
+  // Awaited (not fire-and-forget, unlike the notifications above) — honor
+  // score is core state a user can immediately go check (dashboard refocus,
+  // pull-to-refresh), not a best-effort side channel. Returning the response
+  // before this lands created a real race: a fast-enough subsequent fetch
+  // would read the pre-penalty score, "fixing itself" only once the
+  // fire-and-forget write eventually completed — which is exactly what made
+  // it look like it needed a logout/login to update.
+  try {
+    await penalizeOrderCancellation(userId, orderId);
+  } catch (err) {
+    console.error('Failed to apply honor-score penalty for order cancellation:', err);
+  }
 
   return { order };
 };
@@ -340,16 +349,24 @@ export const markOrderReceived = async (userId: string, orderId: string) => {
   await orderRepository.saveOrder(order);
 
   notifyOrderReceived(order);
-  rewardCleanOrderCompletion(userId, orderId).catch((err) =>
-    console.error('Failed to apply honor-score reward for order completion:', err),
-  );
+  // Awaited (not fire-and-forget) — see the matching comment in cancelOrder
+  // above for why: honor score is core state, not a best-effort side
+  // channel, and returning before this landed is what made a fast
+  // subsequent fetch see the pre-reward score.
+  try {
+    await rewardCleanOrderCompletion(userId, orderId);
+  } catch (err) {
+    console.error('Failed to apply honor-score reward for order completion:', err);
+  }
   // The seller earns the same clean-completion reward as the buyer here —
   // until now sellers only ever lost honor score (cancellations) and never
   // gained any back through good performance, which meant a seller's score
   // could only trend downward over time aside from the passive recovery job.
-  rewardCleanOrderCompletion(order.sellerId.toString(), orderId).catch((err) =>
-    console.error('Failed to apply honor-score reward for seller order completion:', err),
-  );
+  try {
+    await rewardCleanOrderCompletion(order.sellerId.toString(), orderId);
+  } catch (err) {
+    console.error('Failed to apply honor-score reward for seller order completion:', err);
+  }
 
   return { order };
 };

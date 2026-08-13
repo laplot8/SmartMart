@@ -19,6 +19,48 @@ interface AreaChartProps {
 const GRIDLINE_STEPS = [0, 0.25, 0.5, 0.75, 1];
 const LABEL_ROW_HEIGHT = 18;
 const DOT_RADIUS = 4;
+const VALUE_LABEL_WIDTH = 48;
+const VALUE_LABEL_HEIGHT = 16;
+// Reserved above the plot so a first/last point near the top of the chart
+// (where its value label clamps to the very top edge) never crowds the
+// chart's own title, and below/beside so it never hangs off screen.
+const VALUE_LABEL_TOP_SPACE = 20;
+const AXIS_LABEL_WIDTH = 44;
+// Minimum breathing room enforced between two adjacent axis labels' boxes —
+// part of what guarantees they can never visually overlap.
+const AXIS_LABEL_GAP = 4;
+
+/**
+ * Chooses which points get an x-axis label, guaranteeing by construction
+ * that no two rendered label boxes ever overlap — a "day" bucket period can
+ * span a full month (up to 31 points), so labeling every one of them is
+ * both unreadable and, once boxes start clamping at the chart edges, prone
+ * to actually colliding.
+ *
+ * Walks left to right and only keeps a point once its (edge-clamped) box
+ * would land fully clear of the previously kept box, plus a fixed gap. The
+ * last point is always kept — replacing, not appending to, the previous
+ * pick if it would otherwise collide — so the range's end date is never
+ * silently dropped, and (since clamped-left is non-decreasing in x) that
+ * replacement can only widen the gap from whatever came before it, never
+ * introduce a new collision.
+ */
+const selectVisibleAxisLabels = (points: { x: number }[], width: number): Set<number> => {
+  const clampedLeft = (x: number) => Math.min(Math.max(0, x - AXIS_LABEL_WIDTH / 2), width - AXIS_LABEL_WIDTH);
+  const chosen: number[] = [];
+  let nextAllowedLeft = -Infinity;
+  points.forEach((p, i) => {
+    const left = clampedLeft(p.x);
+    const isLast = i === points.length - 1;
+    if (left >= nextAllowedLeft) {
+      chosen.push(i);
+      nextAllowedLeft = left + AXIS_LABEL_WIDTH + AXIS_LABEL_GAP;
+    } else if (isLast && chosen.length > 0) {
+      chosen[chosen.length - 1] = i;
+    }
+  });
+  return new Set(chosen);
+};
 
 // Same line-chart layout as LineChart, plus a low-opacity gradient fill
 // under the line down to the zero baseline.
@@ -61,9 +103,10 @@ const AreaChart: React.FC<AreaChartProps> = ({
   const points = scaleToPoints(data, width, plotHeight);
   const linePath = buildLinePath(points);
   const areaPath = buildAreaPath(points, plotHeight);
+  const visibleAxisIndices = selectVisibleAxisLabels(points, width);
 
   return (
-    <View onLayout={onLayout}>
+    <View onLayout={onLayout} style={{ paddingTop: VALUE_LABEL_TOP_SPACE }}>
       <Animated.View style={[styles.chartArea, { height: plotHeight }, animatedStyle]}>
         <View style={styles.gridlines} pointerEvents="none">
           {GRIDLINE_STEPS.map((step) => (
@@ -85,17 +128,30 @@ const AreaChart: React.FC<AreaChartProps> = ({
             {linePath ? (
               <Path d={linePath} stroke={resolvedColor} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             ) : null}
-            {points.map((p, i) => (
-              <Circle
-                key={`${p.label}-${i}`}
-                cx={p.x}
-                cy={p.y}
-                r={DOT_RADIUS}
-                fill={colors.card}
-                stroke={resolvedColor}
-                strokeWidth={2}
-              />
-            ))}
+            {/* A dot per day (up to 31 for a month view) packed into one
+                narrow chart, with the line weaving between them, reads as
+                cluttered rather than a clean trend — especially wherever
+                the data zigzags. Only dotting the same points that already
+                get an axis label below them (see selectVisibleAxisLabels)
+                keeps dot density sane and ties each visible dot to a
+                visible label, instead of marking every single point.
+                Solid fill (not a hollow card-colored ring stroked in the
+                line color) — a hollow dot punches a visible gap in the
+                line exactly where it passes through, and at a sharp peak
+                or a tight local bump that gap reads as the line crossing
+                itself in a little knot. A solid dot in the same color as
+                the line leaves no gap for that illusion to happen in. */}
+            {points.map((p, i) =>
+              visibleAxisIndices.has(i) ? (
+                <Circle
+                  key={`${p.label}-${i}`}
+                  cx={p.x}
+                  cy={p.y}
+                  r={DOT_RADIUS - 1}
+                  fill={resolvedColor}
+                />
+              ) : null,
+            )}
           </Svg>
         )}
         {[points[0], points.length > 1 ? points[points.length - 1] : null]
@@ -105,7 +161,16 @@ const AreaChart: React.FC<AreaChartProps> = ({
               key={`endpoint-${i}`}
               style={[
                 styles.pointValueLabel,
-                { color: colors.text, left: p.x - 24, top: Math.max(0, p.y - 20) },
+                {
+                  color: colors.text,
+                  left: Math.min(Math.max(0, p.x - VALUE_LABEL_WIDTH / 2), width - VALUE_LABEL_WIDTH),
+                  // Clamped at both ends — for a point near the top, this
+                  // keeps the label from clamping to 0 and sitting right on
+                  // top of the dot; for a point near the bottom (a low
+                  // value), this stops it from sinking low enough to crowd
+                  // the axis-label row directly below.
+                  top: Math.max(0, Math.min(p.y - 20, plotHeight - VALUE_LABEL_HEIGHT - 6)),
+                },
               ]}
               numberOfLines={1}
             >
@@ -114,15 +179,28 @@ const AreaChart: React.FC<AreaChartProps> = ({
           ))}
       </Animated.View>
       <View style={styles.labelsRow}>
-        {data.map((item, index) => (
-          <Text
-            key={`${item.label}-${index}`}
-            style={[styles.axisLabel, { color: colors.textSecondary }]}
-            numberOfLines={1}
-          >
-            {item.label}
-          </Text>
-        ))}
+        {points.map((p, i) =>
+          visibleAxisIndices.has(i) ? (
+            <Text
+              key={`${p.label}-${i}`}
+              style={[
+                styles.axisLabel,
+                {
+                  color: colors.textSecondary,
+                  // Positioned at this point's own x — not flexbox
+                  // space-around, which distributes labels evenly across
+                  // the row with no relation to where the dots actually
+                  // are, so a label drifted further from its dot the
+                  // closer that dot was to either edge.
+                  left: Math.min(Math.max(0, p.x - AXIS_LABEL_WIDTH / 2), width - AXIS_LABEL_WIDTH),
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {p.label}
+            </Text>
+          ) : null,
+        )}
       </View>
     </View>
   );
@@ -156,19 +234,18 @@ const createStyles = (_colors: ThemeColors) =>
     },
     pointValueLabel: {
       position: 'absolute',
-      width: 48,
+      width: VALUE_LABEL_WIDTH,
       fontSize: FONT_SIZE.xs,
       fontWeight: FONT_WEIGHT.semibold,
       textAlign: 'center',
     },
     labelsRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      gap: SPACING.xs,
+      height: LABEL_ROW_HEIGHT,
       marginTop: SPACING.sm,
     },
     axisLabel: {
-      flex: 1,
+      position: 'absolute',
+      width: AXIS_LABEL_WIDTH,
       fontSize: FONT_SIZE.xs,
       fontWeight: FONT_WEIGHT.medium,
       textAlign: 'center',

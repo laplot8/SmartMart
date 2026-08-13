@@ -14,7 +14,6 @@ import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
 import Dropdown from '../../../components/forms/Dropdown';
-import Divider from '../../../components/common/Divider';
 import { showToast } from '../../../utils/toast';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { adminApi, ChurnCustomerData } from '../../../features/admin/api/adminApi';
@@ -213,7 +212,6 @@ const CustomerChurnScreen = ({ navigation: _navigation }: Props) => {
               data={customers}
               keyExtractor={(item) => item._id}
               renderItem={renderRow}
-              ItemSeparatorComponent={Divider}
               scrollEnabled={false}
             />
           </>
@@ -314,7 +312,7 @@ const createStyles = (_colors: ThemeColors) =>
     bucketChipText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
     selectAllRow: { alignSelf: 'flex-end', marginBottom: SPACING.sm },
     selectAllText: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
-    row: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.md, gap: SPACING.md, ...shadow(1) },
+    row: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, padding: SPACING.md, marginBottom: SPACING.sm, gap: SPACING.md, ...shadow(1) },
     checkbox: { width: 22, height: 22, borderRadius: RADIUS.xs, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
     rowInfo: { flex: 1 },
     rowName: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },

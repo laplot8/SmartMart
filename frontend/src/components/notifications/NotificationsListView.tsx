@@ -99,6 +99,9 @@ const NotificationsListView: React.FC<NotificationsListViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<MappedNotification | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   // A recessed surface for chips/insets so they stay distinct from card
   // backgrounds in both light and dark mode.
@@ -112,13 +115,15 @@ const NotificationsListView: React.FC<NotificationsListViewProps> = ({
       // queue, or is still in flight — same guarantee the customer-side
       // NotificationContext gives its own list.
       const localRead = await getReadIds(target);
-      const res = await notificationApi.list({ limit: 20, target });
+      const res = await notificationApi.list({ page: 1, limit: 20, target });
       setNotifications(
         res.data.notifications.map(n => {
           const mapped = mapNotification(n);
           return localRead.has(mapped.id) ? { ...mapped, read: true } : mapped;
         }),
       );
+      setPage(1);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
     } catch (e) {
       logger.error('NotificationsListView: fetch error', e);
       setError(true);
@@ -138,6 +143,27 @@ const NotificationsListView: React.FC<NotificationsListViewProps> = ({
       await fetchNotifications();
     }, [fetchNotifications]),
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore || loading) return;
+    setLoadingMore(true);
+    try {
+      const localRead = await getReadIds(target);
+      const nextPage = page + 1;
+      const res = await notificationApi.list({ page: nextPage, limit: 20, target });
+      const mapped = res.data.notifications.map(n => {
+        const m = mapNotification(n);
+        return localRead.has(m.id) ? { ...m, read: true } : m;
+      });
+      setNotifications(prev => [...prev, ...mapped]);
+      setPage(nextPage);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
+    } catch (e) {
+      logger.error('NotificationsListView: loadMore error', e);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [page, hasMore, loading, loadingMore, target]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
   const totalCount = notifications.length;
@@ -345,6 +371,11 @@ const NotificationsListView: React.FC<NotificationsListViewProps> = ({
         updateCellsBatchingPeriod={50}
         removeClippedSubviews={true}
         showsVerticalScrollIndicator={false}
+        onEndReachedThreshold={0.5}
+        onEndReached={loadMore}
+        ListFooterComponent={
+          loadingMore ? <ActivityIndicator color={colors.primary} style={{ marginVertical: SPACING.md }} /> : null
+        }
         refreshControl={<ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>

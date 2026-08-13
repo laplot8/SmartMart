@@ -17,7 +17,9 @@ export interface ResolvedPeriod {
   // Exclusive upper bound. Undefined = open-ended, through "now".
   to?: Date;
   bucketUnit: BucketUnit;
-  // Human label for the resulting trend chart ("Daily", "Monthly", "Custom Range").
+  // Human label for the resulting trend chart, matching the selected period
+  // filter 1:1 ("Weekly" for week, "Monthly" for month, "Yearly" for year,
+  // "Custom Range" for a custom date range).
   label: string;
   isCustomRange: boolean;
 }
@@ -45,7 +47,6 @@ export const MONTH_LABELS = [
   'Nov',
   'Dec',
 ];
-export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // Resolves the `period` / `startDate`+`endDate` query params shared by both
 // GET /admin/analytics and GET /seller/analytics into a concrete [from, to)
@@ -88,7 +89,7 @@ export const resolveAnalyticsPeriod = (query: AnalyticsPeriodQuery): ResolvedPer
     return {
       from: new Date(now.getTime() - 7 * MS_PER_DAY),
       bucketUnit: 'day',
-      label: 'Daily',
+      label: 'Weekly',
       isCustomRange: false,
     };
   }
@@ -96,7 +97,7 @@ export const resolveAnalyticsPeriod = (query: AnalyticsPeriodQuery): ResolvedPer
     return {
       from: new Date(now.getFullYear(), 0, 1),
       bucketUnit: 'month',
-      label: 'Monthly',
+      label: 'Yearly',
       isCustomRange: false,
     };
   }
@@ -104,7 +105,7 @@ export const resolveAnalyticsPeriod = (query: AnalyticsPeriodQuery): ResolvedPer
   return {
     from: new Date(now.getFullYear(), now.getMonth(), 1),
     bucketUnit: 'day',
-    label: 'Daily',
+    label: 'Monthly',
     isCustomRange: false,
   };
 };
@@ -144,15 +145,69 @@ export const sumRevenueAndCount = async (
     : { revenue: 0, count: 0 };
 };
 
+export interface RevenueBucketRow {
+  _id: { year: number; month?: number; day?: number };
+  revenue: number;
+  orders: number;
+  firstDate: Date;
+}
+
+// A bucket's identity as a plain string, independent of whether it came back
+// from the $group stage (Mongo's 1-12 `$month`) or was synthesized locally
+// (JS's 0-11 `getMonth()`, hence the +1 below) — the one place both have to
+// agree on what "the same calendar day/month/year" means.
+const bucketKey = (id: { year: number; month?: number; day?: number }, unit: BucketUnit): string =>
+  unit === 'day'
+    ? `${id.year}-${id.month}-${id.day}`
+    : unit === 'month'
+      ? `${id.year}-${id.month}`
+      : `${id.year}`;
+
+const dateBucketKey = (d: Date, unit: BucketUnit): string =>
+  bucketKey({ year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() }, unit);
+
+// Every calendar day/month/year in [from, to) (to defaults to now, mirroring
+// dateMatch's open-ended-through-now semantics) — the skeleton that real
+// aggregation rows get merged onto so no bucket is ever silently missing.
+const bucketSkeleton = (from: Date, to: Date | undefined, unit: BucketUnit): Date[] => {
+  const end = to ?? new Date();
+  const dates: Date[] = [];
+  if (unit === 'day') {
+    const cursor = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+    while (cursor.getTime() < end.getTime()) {
+      dates.push(new Date(cursor));
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  } else if (unit === 'month') {
+    const cursor = new Date(from.getFullYear(), from.getMonth(), 1);
+    while (cursor.getTime() < end.getTime()) {
+      dates.push(new Date(cursor));
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+  } else {
+    const cursor = new Date(from.getFullYear(), 0, 1);
+    while (cursor.getTime() < end.getTime()) {
+      dates.push(new Date(cursor));
+      cursor.setFullYear(cursor.getFullYear() + 1);
+    }
+  }
+  return dates;
+};
+
 // Buckets realized revenue + order count by day/month/year within
 // [from, to) — the shared engine behind both dashboards' revenue/orders
-// trend charts.
+// trend charts. Zero-fills every bucket in range (not just the ones with an
+// order): the $group stage below only ever returns buckets that actually
+// had revenue, so a trend line built straight from it would silently skip
+// empty days/months and draw a straight line between two non-adjacent
+// points as if they were consecutive — badly misleading, and for day
+// buckets spanning more than a week, ambiguous too (see bucketLabel).
 export const getRevenueBuckets = async (
   scope: Scope,
   from: Date,
   to: Date | undefined,
   unit: BucketUnit,
-) => {
+): Promise<RevenueBucketRow[]> => {
   const match: Record<string, unknown> = {
     ...scope,
     status: { $in: REVENUE_STATUSES },
@@ -169,7 +224,7 @@ export const getRevenueBuckets = async (
         ? { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } }
         : { year: { $year: '$createdAt' } };
 
-  return Order.aggregate([
+  const rows: RevenueBucketRow[] = await Order.aggregate([
     { $match: match },
     {
       $group: {
@@ -179,16 +234,37 @@ export const getRevenueBuckets = async (
         firstDate: { $min: '$createdAt' },
       },
     },
-    { $sort: { '_id.year': 1, '_id.month': 1, '_id.day': 1 } },
   ]);
+  const rowsByKey = new Map(rows.map((r) => [bucketKey(r._id, unit), r]));
+
+  return bucketSkeleton(from, to, unit).map((date) => {
+    const existing = rowsByKey.get(dateBucketKey(date, unit));
+    if (existing) return existing;
+    return {
+      _id:
+        unit === 'day'
+          ? { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() }
+          : unit === 'month'
+            ? { year: date.getFullYear(), month: date.getMonth() + 1 }
+            : { year: date.getFullYear() },
+      revenue: 0,
+      orders: 0,
+      firstDate: date,
+    };
+  });
 };
 
-// Formats a getRevenueBuckets() row into a chart-axis label matching its bucketUnit.
-export const bucketLabel = (
-  row: { _id: { year: number; month?: number }; firstDate: Date },
-  unit: BucketUnit,
-): string => {
-  if (unit === 'day') return DAY_LABELS[new Date(row.firstDate).getDay()];
+// Formats a getRevenueBuckets() row into a chart-axis label matching its
+// bucketUnit. Day buckets include the date (not just a weekday name) — a
+// "day" period can span well over a week (a full month, or up to 62 days
+// for a custom range), and weekday names on their own repeat every 7 days,
+// so two different Saturdays would otherwise render as identical, ambiguous
+// "Sat" labels.
+export const bucketLabel = (row: RevenueBucketRow, unit: BucketUnit): string => {
+  if (unit === 'day') {
+    const d = new Date(row.firstDate);
+    return `${d.getDate()} ${MONTH_LABELS[d.getMonth()]}`;
+  }
   if (unit === 'month') return MONTH_LABELS[(row._id.month ?? 1) - 1];
   return String(row._id.year);
 };

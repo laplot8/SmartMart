@@ -19,6 +19,10 @@ import {
 import * as adminRepository from '../repositories/adminRepository';
 import * as reportRepository from '../../reports/repositories/reportRepository';
 import { softDeleteUser, recoverDeletion } from '../../../utils/accountDeletion';
+import {
+  sendSellerApplicationApprovedEmail,
+  sendSellerApplicationRejectedEmail,
+} from '../../../utils/accountEmails';
 import { penalizeRejectedReport, getHonorScoreHistory } from '../../../utils/honorScore';
 import {
   applySuspension,
@@ -559,6 +563,8 @@ export const getAdminProducts = async (query: AdminListQuery) => {
       name: p.name,
       seller: seller ? `${seller.firstName} ${seller.lastName}` : 'Unknown',
       category: p.category,
+      description: p.description,
+      sku: p.sku,
       price: p.price,
       stock: p.stock,
       status: p.status,
@@ -1021,10 +1027,14 @@ export const getDashboard = async () => {
 export const getAnalytics = async (query: AnalyticsPeriodQuery) => {
   const period = resolveAnalyticsPeriod(query);
 
+  // Every figure here is scoped to [period.from, period.to) — switching the
+  // period filter (Week/Month/Year/Custom) changes the whole screen, not
+  // just the trend chart. "Total Users" means users active (placed an
+  // order) within the period, mirroring how Revenue/Orders are period sums
+  // rather than lifetime totals — reuses the same new+returning breakdown
+  // already computed for the Customer Activity chart below.
   const [
-    allTime,
     periodStats,
-    totalUsers,
     revenueBucketsRaw,
     orderStatusRaw,
     categoryPerfRaw,
@@ -1032,9 +1042,7 @@ export const getAnalytics = async (query: AnalyticsPeriodQuery) => {
     refundAnalytics,
     customerActivity,
   ] = await Promise.all([
-    sumRevenueAndCount(ADMIN_SCOPE),
     sumRevenueAndCount(ADMIN_SCOPE, period.from, period.to),
-    adminRepository.countUsers({}),
     getRevenueBuckets(ADMIN_SCOPE, period.from, period.to, period.bucketUnit),
     getOrderStatusDistribution(ADMIN_SCOPE, period.from, period.to),
     getCategoryPerformance(ADMIN_SCOPE, period.from, period.to),
@@ -1043,7 +1051,8 @@ export const getAnalytics = async (query: AnalyticsPeriodQuery) => {
     getNewVsReturningCustomers(period.from, period.to),
   ]);
 
-  const avgOrderValue = allTime.count > 0 ? allTime.revenue / allTime.count : 0;
+  const avgOrderValue = periodStats.count > 0 ? periodStats.revenue / periodStats.count : 0;
+  const totalUsers = customerActivity.newCustomers + customerActivity.returningCustomers;
 
   const monthlyRevenue = revenueBucketsRaw.map((row: any) => ({
     month: bucketLabel(row, period.bucketUnit),
@@ -1062,12 +1071,10 @@ export const getAnalytics = async (query: AnalyticsPeriodQuery) => {
   });
 
   return {
-    totalRevenue: allTime.revenue,
-    totalOrders: allTime.count,
+    totalRevenue: periodStats.revenue,
+    totalOrders: periodStats.count,
     totalUsers,
     avgOrderValue,
-    periodRevenue: periodStats.revenue,
-    periodOrders: periodStats.count,
     revenueChartLabel: period.label,
     monthlyRevenue,
     ordersChartLabel: period.label,
@@ -1246,9 +1253,15 @@ export const rejectReport = async (id: string, reason: string) => {
   if (!updated) throw new AppError('Report not found', 404);
 
   await notifyReportRejected(updated, reason.trim());
-  penalizeRejectedReport(updated.reporterId.toString(), id).catch((err) =>
-    console.error('Failed to apply honor-score penalty for rejected report:', err),
-  );
+  // Awaited (not fire-and-forget) — honor score is core state the reporter
+  // can immediately go check, not a best-effort side channel. Returning
+  // before this landed is what made a fast subsequent fetch see the
+  // pre-penalty score, looking like it needed a logout/login to update.
+  try {
+    await penalizeRejectedReport(updated.reporterId.toString(), id);
+  } catch (err) {
+    console.error('Failed to apply honor-score penalty for rejected report:', err);
+  }
 
   return { report: updated };
 };
@@ -1342,6 +1355,7 @@ export const approveSellerApplication = async (id: string) => {
   await user.save();
 
   await notifySellerApplicationApproved(user);
+  await sendSellerApplicationApprovedEmail(user);
 
   return { user };
 };
@@ -1364,6 +1378,7 @@ export const rejectSellerApplication = async (id: string, reason?: string) => {
   }
 
   await notifySellerApplicationRejected(user, reason.trim());
+  await sendSellerApplicationRejectedEmail(user, reason.trim());
 
   return { user };
 };

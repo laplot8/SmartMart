@@ -53,28 +53,20 @@ const HomeScreen = () => {
     return unsubscribe;
   }, [navigation, isFocused]);
 
-  const FEATURED_PAGE_SIZE = 10;
-  const FEATURED_TOTAL = FEATURED_PAGE_SIZE * 2;
+  const FEATURED_TOTAL = 20;
   const [homeProducts, setHomeProducts] = useState<MappedProduct[]>([]);
-  const [visibleFeaturedCount, setVisibleFeaturedCount] = useState(FEATURED_PAGE_SIZE);
   const [homeCategories, setHomeCategories] = useState<MappedCategory[]>([]);
   const [bestSellers, setBestSellers] = useState<MappedProduct[]>([]);
   const [bestSellersHasMore, setBestSellersHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [bannerRefreshKey, setBannerRefreshKey] = useState(0);
-  // Guards the halfway trigger below so it only fires once per fetched
-  // batch — reset whenever fresh products come in (mount + pull-to-refresh).
-  const loadedMoreFeaturedRef = useRef(false);
 
   const fetchData = useCallback(async () => {
     try {
       const [productsRes, categoriesRes, bestSellersRes] = await Promise.all([
-        // Fetched once as a single 20-item random sample (not paginated —
-        // /products/featured returns a fresh random set on every call), then
-        // revealed 10-at-a-time client-side as the user scrolls. Re-fetching
-        // for a "page 2" would risk a different random sample overlapping
-        // with page 1.
+        // A single 20-item random sample, all shown at once — /products/featured
+        // returns a fresh random set on every call.
         productApi.featured(FEATURED_TOTAL),
         categoryApi.list(),
         // One extra item past the cap just to know whether a "View All" tile
@@ -82,8 +74,6 @@ const HomeScreen = () => {
         productApi.list({ sort: 'best_selling', limit: BEST_SELLERS_LIMIT + 1 }),
       ]);
       setHomeProducts(productsRes.data.products.map(mapProduct));
-      setVisibleFeaturedCount(FEATURED_PAGE_SIZE);
-      loadedMoreFeaturedRef.current = false;
       setHomeCategories(
         categoriesRes.data.categories.map((c: ApiCategory) => ({
           id: c._id,
@@ -157,26 +147,6 @@ const HomeScreen = () => {
       if (exitTimer.current) clearTimeout(exitTimer.current);
     };
   }, [isFocused]);
-
-  const visibleFeaturedProducts = homeProducts.slice(0, visibleFeaturedCount);
-
-  // Reveals the next 10 already-fetched featured products as soon as the
-  // user has scrolled halfway through the first 10 (5th item visible),
-  // rather than waiting until they hit the end of the list.
-  const handleFeaturedViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: Array<{ index: number | null; isViewable: boolean }> }) => {
-      if (loadedMoreFeaturedRef.current) return;
-      const reachedHalfway = viewableItems.some(
-        v => v.isViewable && v.index != null && v.index >= Math.floor(FEATURED_PAGE_SIZE / 2) - 1,
-      );
-      if (reachedHalfway) {
-        loadedMoreFeaturedRef.current = true;
-        setVisibleFeaturedCount(prev => Math.min(prev + FEATURED_PAGE_SIZE, FEATURED_TOTAL));
-      }
-    },
-  ).current;
-
-  const featuredViewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
 
   const renderProduct = useCallback(
     ({ item }: { item: MappedProduct }) => (
@@ -325,11 +295,11 @@ const HomeScreen = () => {
       <Header />
       <FlatList
         ref={scrollRef}
-        data={visibleFeaturedProducts}
+        data={homeProducts}
         keyExtractor={item => item.id}
         renderItem={renderProduct}
         numColumns={2}
-        columnWrapperStyle={visibleFeaturedProducts.length > 0 ? styles.columnWrapper : undefined}
+        columnWrapperStyle={homeProducts.length > 0 ? styles.columnWrapper : undefined}
         ListHeaderComponent={HomeHeader}
         ListEmptyComponent={
           loading ? (
@@ -351,8 +321,6 @@ const HomeScreen = () => {
               <EmptyState icon="search-outline" title="No products found" />
             )
         }
-        onViewableItemsChanged={handleFeaturedViewableItemsChanged}
-        viewabilityConfig={featuredViewabilityConfig}
         contentContainerStyle={styles.listContent}
         initialNumToRender={6}
         maxToRenderPerBatch={6}

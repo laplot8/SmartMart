@@ -184,7 +184,17 @@ const AppNavigator = () => {
           <Stack.Screen name="MyReports" component={MyReportsScreen} />
           <Stack.Screen name="SellerApplication" component={SellerApplicationScreen} />
           <Stack.Screen name="SellerTerms" component={SellerTermsScreen} />
-          <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} />
+          {/* gestureEnabled: false — the header is already hidden app-wide
+              (screenOptions above), but native-stack still allows the
+              iOS/Android edge-swipe-back gesture (with its own back-arrow
+              affordance) unless explicitly turned off per screen. Swiping
+              away mid-verification would abandon a code that's already been
+              sent, so it's disabled here specifically. */}
+          <Stack.Screen
+            name="OTPVerification"
+            component={OTPVerificationScreen}
+            options={{ gestureEnabled: false }}
+          />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
           <Stack.Screen name="ChooseRole" component={ChooseRoleScreen} />

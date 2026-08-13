@@ -20,6 +20,7 @@ import * as authRepository from '../repositories/authRepository';
 import cloudinary from '../../../config/cloudinary';
 import { toImageDataUri } from '../../../utils/imageUpload';
 import { softDeleteUser, requestSellerShopDeletion } from '../../../utils/accountDeletion';
+import { sendWelcomeEmail, sendAccountDeletionRequestedEmail } from '../../../utils/accountEmails';
 import { assertSellerCanDeleteShop } from '../../seller/services/sellerService';
 import { liftSuspension, buildSuspensionMessage } from '../../../utils/suspensionService';
 import { getHonorScore, getHonorScoreHistory } from '../../../utils/honorScore';
@@ -38,24 +39,26 @@ const WELCOME_BACK_DORMANCY_DAYS = 14;
 // same request's response (see AuthContext.tsx — initPushNotifications()
 // runs after login/verifyEmail/googleAuth resolve), so a welcome/welcome-back
 // push sent synchronously here always fires before any device is
-// registered to receive it — the in-app notification still gets created,
-// but the push banner silently never arrives. Delaying the push (not the
-// DB write) past that client round-trip is what actually fixes it, rather
-// than the two ever racing.
+// registered to receive it — the push banner would silently never arrive.
+// Passed through to notifyWelcome/notifyWelcomeBack as `pushDelayMs`, which
+// delays only that push half of dispatch() — never the DB write, so the
+// in-app notification/badge still shows up immediately instead of being
+// invisible for this whole window too (see that function's own comment for
+// what used to go wrong here).
 const WELCOME_PUSH_DELAY_MS = 8000;
 
 const sendWelcomeNotification = (user: IUser): void => {
-  setTimeout(() => {
-    notifyWelcome(user).catch((err) => console.error('Failed to send welcome notification:', err));
-  }, WELCOME_PUSH_DELAY_MS);
+  // sendWelcomeEmail never throws (see accountEmails.ts's safeSendEmail).
+  sendWelcomeEmail(user);
+  notifyWelcome(user, WELCOME_PUSH_DELAY_MS).catch((err) =>
+    console.error('Failed to send welcome notification:', err),
+  );
 };
 
 const sendWelcomeBackNotification = (user: IUser): void => {
-  setTimeout(() => {
-    notifyWelcomeBack(user).catch((err) =>
-      console.error('Failed to send welcome-back notification:', err),
-    );
-  }, WELCOME_PUSH_DELAY_MS);
+  notifyWelcomeBack(user, WELCOME_PUSH_DELAY_MS).catch((err) =>
+    console.error('Failed to send welcome-back notification:', err),
+  );
 };
 import { IUser, IAddress } from '../../../models/User';
 import type {
@@ -732,6 +735,12 @@ export const deleteOwnAccount = async (
     await assertSellerCanDeleteShop(userId);
   }
   await softDeleteUser(user, 'self', reason);
+  // Only for a self-requested deletion, not an admin-initiated one (see
+  // adminService's own softDeleteUser calls) — this is specifically the
+  // "was this you?" security alert for the case where the account holder's
+  // own credentials triggered it, which is exactly what a compromised
+  // account would look like too.
+  await sendAccountDeletionRequestedEmail(user, user.purgeAt!);
 };
 
 export const changePassword = async (

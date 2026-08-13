@@ -39,7 +39,7 @@ const isYearFilterEligible = (createdAt: string | undefined): boolean => {
   return monthsSinceCreation >= 6 || crossedIntoNewYear;
 };
 
-const SellerAnalyticsScreen = ({ route }: Props) => {
+const SellerAnalyticsScreen = ({ route, navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const { user } = useAuth();
@@ -150,7 +150,14 @@ const SellerAnalyticsScreen = ({ route }: Props) => {
         <View onLayout={registerSection('orders')}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Orders</Text>
           <View style={styles.statCardWrapper}>
-            <StatCard title="Orders" value={String(analytics.orders)} subtitle="This period" icon="cart-outline" iconBgColor="#E3F2FD" />
+            <StatCard
+              title="Orders"
+              value={String(analytics.orders)}
+              subtitle="This period"
+              icon="cart-outline"
+              iconBgColor="#E3F2FD"
+              onPress={() => navigation.navigate('SellerOrderList')}
+            />
           </View>
           <View style={[styles.chartCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.chartTitle, { color: colors.text }]}>{analytics.ordersChartLabel}</Text>
@@ -181,7 +188,14 @@ const SellerAnalyticsScreen = ({ route }: Props) => {
         <View onLayout={registerSection('products')}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Products</Text>
           <View style={styles.statCardWrapper}>
-            <StatCard title="Products" value={String(analytics.products)} subtitle="Listed" icon="cube-outline" iconBgColor="#F3E5F5" />
+            <StatCard
+              title="Products"
+              value={String(analytics.products)}
+              subtitle="Listed"
+              icon="cube-outline"
+              iconBgColor="#F3E5F5"
+              onPress={() => navigation.navigate('SellerProductList')}
+            />
           </View>
           {categoryData.length > 0 && (
             <>
@@ -231,7 +245,14 @@ const SellerAnalyticsScreen = ({ route }: Props) => {
         <View onLayout={registerSection('customers')}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Customers</Text>
           <View style={styles.statCardWrapper}>
-            <StatCard title="Customers" value={String(analytics.customers)} subtitle="This period" icon="people-outline" iconBgColor="#FFF3E0" />
+            <StatCard
+              title="Customers"
+              value={String(analytics.customers)}
+              subtitle="This period"
+              icon="people-outline"
+              iconBgColor="#FFF3E0"
+              onPress={() => navigation.navigate('SellerCustomers')}
+            />
           </View>
         </View>
 

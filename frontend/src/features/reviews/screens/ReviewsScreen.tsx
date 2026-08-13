@@ -45,6 +45,9 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
   const { productId, productName } = route.params;
   const { isAuthenticated } = useAuth();
   const [reviews, setReviews] = useState<MappedReview[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [userRating, setUserRating] = useState(0);
@@ -55,8 +58,10 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
     setLoading(true);
     setError(false);
     try {
-      const res = await reviewApi.list(productId);
+      const res = await reviewApi.list(productId, 1);
       setReviews(res.data.reviews.map(mapReview));
+      setTotal(res.data.pagination.total);
+      setPage(1);
     } catch (e) {
       logger.error('ReviewsScreen: fetch reviews error', e);
       setError(true);
@@ -74,6 +79,22 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
       await fetchReviews();
     }, [fetchReviews]),
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || reviews.length >= total) return;
+    setLoadingMore(true);
+    try {
+      const next = page + 1;
+      const res = await reviewApi.list(productId, next);
+      setReviews(prev => [...prev, ...res.data.reviews.map(mapReview)]);
+      setTotal(res.data.pagination.total);
+      setPage(next);
+    } catch (e) {
+      logger.error('ReviewsScreen: loadMore error', e);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, reviews.length, total, page, productId]);
 
   const handleSubmitReview = async () => {
     if (userRating === 0) {
@@ -93,6 +114,7 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
       });
       const mapped = mapReview(res.data.review);
       setReviews(prev => [mapped, ...prev]);
+      setTotal(prev => prev + 1);
       showToast.success('Review submitted successfully!');
       setUserRating(0);
       setUserComment('');
@@ -264,7 +286,7 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
         {renderWriteCard()}
 
         <Text style={[styles.reviewsTitle, { color: colors.text }]}>
-          {reviews.length} Review{reviews.length !== 1 ? 's' : ''}
+          {total} Review{total !== 1 ? 's' : ''}
         </Text>
 
         {reviews.length === 0 ? (
@@ -274,7 +296,25 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
             subtitle="Be the first to review this product."
           />
         ) : (
-          reviews.map(review => renderReviewCard(review))
+          <>
+            {reviews.map(review => renderReviewCard(review))}
+            {reviews.length < total && (
+              <TouchableOpacity
+                style={[styles.loadMoreBtn, { borderColor: colors.border }]}
+                onPress={loadMore}
+                disabled={loadingMore}
+                activeOpacity={0.7}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Text style={[styles.loadMoreText, { color: colors.primary }]}>
+                    Load More ({reviews.length} of {total})
+                  </Text>
+                )}
+              </TouchableOpacity>
+            )}
+          </>
         )}
       </KeyboardScreen>
     </SafeAreaView>
@@ -390,6 +430,15 @@ const createStyles = (_colors: ThemeColors) =>
       fontSize: FONT_SIZE.md,
       lineHeight: 20,
     },
+    loadMoreBtn: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderRadius: RADIUS.md,
+      paddingVertical: SPACING.md,
+      marginTop: SPACING.xs,
+    },
+    loadMoreText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
   });
 
 export default ReviewsScreen;

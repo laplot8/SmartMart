@@ -125,7 +125,7 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
           ))}
         </View>
 
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.md }]}>TYPE</Text>
+        <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.sm }]}>TYPE</Text>
         <View style={styles.typeRow}>
           {TYPE_OPTIONS.map(opt => (
             <TouchableOpacity
@@ -166,9 +166,10 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
           placeholder="e.g. Big Summer Sale!"
           maxLength={100}
           required
+          compact
         />
 
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.md }]}>MESSAGE</Text>
+        <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.sm }]}>MESSAGE</Text>
         <TextInput
           style={[styles.messageInput, { color: colors.text, backgroundColor: colors.card, borderColor: colors.border }]}
           placeholder="Write the notification message everyone will see..."
@@ -182,15 +183,15 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
         />
         <Text style={[styles.charCount, { color: colors.textSecondary }]}>{body.length}/500</Text>
 
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.md }]}>
+        <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.sm }]}>
           DESTINATION (OPTIONAL)
         </Text>
-        <View style={styles.audienceRow}>
+        <View style={styles.destinationRow}>
           {DESTINATION_OPTIONS.map(opt => (
             <TouchableOpacity
               key={opt.value}
               style={[
-                styles.audienceChip,
+                styles.destinationChip,
                 { backgroundColor: colors.card, borderColor: colors.border },
                 destination === opt.value && { backgroundColor: colors.primary, borderColor: colors.primary },
               ]}
@@ -211,7 +212,7 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
 
         {(title.trim() || body.trim()) && (
           <>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.md }]}>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: SPACING.sm }]}>
               PREVIEW
             </Text>
             <View style={[styles.previewCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -245,14 +246,14 @@ const AdminBroadcastScreen = ({ navigation: _navigation }: Props) => {
 const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
-    content: { padding: SPACING.screen, paddingBottom: SPACING.xxxl },
+    content: { padding: SPACING.screen, paddingBottom: SPACING.lg },
     sectionLabel: {
       fontSize: FONT_SIZE.sm,
       fontWeight: FONT_WEIGHT.bold,
       letterSpacing: 1,
-      marginBottom: SPACING.sm,
+      marginBottom: SPACING.xs,
     },
-    audienceRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
+    audienceRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm },
     audienceChip: {
       flex: 1,
       borderWidth: 1,
@@ -261,11 +262,23 @@ const createStyles = (_colors: ThemeColors) =>
       alignItems: 'center',
     },
     audienceChipLabel: { fontSize: FONT_SIZE.sm, fontWeight: FONT_WEIGHT.semibold },
-    typeRow: { gap: SPACING.sm, marginBottom: SPACING.md },
+    // Destination labels vary a lot in length ("No destination" vs "Home"),
+    // so unlike the 3 equal-length audience chips these can't share a
+    // flex:1 row — that squeezed the longest label onto two lines while its
+    // neighbors stayed on one. Content-sized chips that wrap instead.
+    destinationRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.sm },
+    destinationChip: {
+      borderWidth: 1,
+      borderRadius: RADIUS.pill,
+      paddingVertical: SPACING.sm,
+      paddingHorizontal: SPACING.md,
+      alignItems: 'center',
+    },
+    typeRow: { gap: SPACING.xs, marginBottom: SPACING.sm },
     typeChip: {
       borderWidth: 1,
       borderRadius: RADIUS.md,
-      padding: SPACING.md,
+      padding: SPACING.sm,
       ...shadow(1),
     },
     typeChipLabel: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
@@ -275,14 +288,14 @@ const createStyles = (_colors: ThemeColors) =>
       borderRadius: RADIUS.md,
       padding: SPACING.md,
       fontSize: FONT_SIZE.md,
-      minHeight: 110,
+      minHeight: 80,
     },
     charCount: {
       fontSize: FONT_SIZE.xs,
       textAlign: 'right',
       marginTop: SPACING.xxs,
     },
-    sendButton: { marginTop: SPACING.xl },
+    sendButton: { marginTop: SPACING.md },
     previewCard: {
       flexDirection: 'row',
       alignItems: 'flex-start',

@@ -7,7 +7,6 @@ import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
-import Divider from '../../../components/common/Divider';
 import EmptyState from '../../../components/common/EmptyState';
 import { useRefresh } from '../../../hooks/useRefresh';
 import Button from '../../../components/buttons/Button';
@@ -245,7 +244,7 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
         ) : filtered.length === 0 ? (
           <EmptyState icon="pricetags-outline" title="No categories found" />
         ) : (
-          <FlatList data={filtered} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} ItemSeparatorComponent={Divider} />
+          <FlatList data={filtered} keyExtractor={item => item._id} renderItem={renderItem} scrollEnabled={false} />
         )}
       </KeyboardScreen>
     </SafeAreaView>

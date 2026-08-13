@@ -8,6 +8,7 @@ import { useAuth } from '../../../context/AuthContext';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
 import Button from '../../../components/buttons/Button';
+import InputField from '../../../components/inputs/InputField';
 import { showToast } from '../../../utils/toast';
 import { logger } from '../../../utils/logger';
 import { authApi, SellerApplicationData } from '../api/authApi';
@@ -128,32 +129,30 @@ const SellerApplicationScreen = ({ navigation }: Props) => {
               typically reviews applications within 24-48 hours.
             </Text>
 
-            <Text style={[styles.label, { color: colors.text }]}>Shop Name *</Text>
-            <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+            <InputField
+              label="Shop Name"
               placeholder="e.g. Sara's Electronics"
-              placeholderTextColor={colors.textSecondary}
               value={shopName}
               onChangeText={setShopName}
               returnKeyType="next"
               blurOnSubmit={false}
               onSubmitEditing={() => phoneRef.current?.focus()}
+              required
             />
 
-            <Text style={[styles.label, { color: colors.text }]}>Phone Number *</Text>
-            <TextInput
+            <InputField
               ref={phoneRef}
-              style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+              label="Phone Number"
               placeholder="Phone number"
-              placeholderTextColor={colors.textSecondary}
               value={phone}
               onChangeText={setPhone}
-              keyboardType="phone-pad"
+              type="phone"
               returnKeyType="next"
               blurOnSubmit={false}
               onSubmitEditing={() =>
                 sellsFromHome ? descriptionRef.current?.focus() : locationRef.current?.focus()
               }
+              required
             />
 
             <View style={styles.switchRow}>
@@ -168,33 +167,27 @@ const SellerApplicationScreen = ({ navigation }: Props) => {
             </View>
 
             {!sellsFromHome && (
-              <>
-                <Text style={[styles.label, { color: colors.text }]}>Shop Location *</Text>
-                <TextInput
-                  ref={locationRef}
-                  style={[styles.input, { color: colors.text, borderColor: colors.border }]}
-                  placeholder="Shop address / area"
-                  placeholderTextColor={colors.textSecondary}
-                  value={location}
-                  onChangeText={setLocation}
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onSubmitEditing={() => descriptionRef.current?.focus()}
-                />
-              </>
+              <InputField
+                ref={locationRef}
+                label="Shop Location"
+                placeholder="Shop address / area"
+                value={location}
+                onChangeText={setLocation}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => descriptionRef.current?.focus()}
+                required
+              />
             )}
 
-            <Text style={[styles.label, { color: colors.text }]}>Description (optional)</Text>
-            <TextInput
+            <InputField
               ref={descriptionRef}
-              style={[styles.input, styles.multiline, { color: colors.text, borderColor: colors.border }]}
+              label="Description (optional)"
               placeholder="What do you plan to sell?"
-              placeholderTextColor={colors.textSecondary}
               value={description}
               onChangeText={setDescription}
               multiline
               numberOfLines={4}
-              textAlignVertical="top"
             />
 
             <Button
@@ -217,8 +210,6 @@ const createStyles = (_colors: ThemeColors) =>
     content: { padding: SPACING.screen, paddingBottom: SPACING.xxxl },
     hint: { fontSize: FONT_SIZE.md, marginBottom: SPACING.lg },
     label: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, marginBottom: SPACING.xs, marginTop: SPACING.md },
-    input: { borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, fontSize: FONT_SIZE.md },
-    multiline: { minHeight: 100 },
     switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: SPACING.lg },
     statusCard: { borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.lg },
     statusTitle: { fontSize: FONT_SIZE.lg, fontWeight: FONT_WEIGHT.bold, marginBottom: SPACING.xs },

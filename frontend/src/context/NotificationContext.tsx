@@ -67,6 +67,9 @@ interface NotificationContextType {
   markAllAsRead: () => void;
   initializeNotifications: (userId: string) => Promise<void>;
   reloadNotifications: () => Promise<void>;
+  loadMoreNotifications: () => Promise<void>;
+  hasMoreNotifications: boolean;
+  loadingMoreNotifications: boolean;
   clearGuestNotifications: () => Promise<void>;
 }
 
@@ -225,6 +228,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>('guest');
+  const [apiPage, setApiPage] = useState(1);
+  const [hasMoreNotifications, setHasMoreNotifications] = useState(false);
+  const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
   const pendingRef = useRef<OrderNotification[]>([]);
   const { isAuthenticated, user } = useAuth();
 
@@ -238,21 +244,23 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const fetchApiNotifications = useCallback(async (): Promise<{
+  const fetchApiNotifications = useCallback(async (page = 1): Promise<{
     data: OrderNotification[];
     failed: boolean;
+    hasMore: boolean;
   }> => {
     try {
-      const res = await notificationApi.list({ limit: 20, target: 'user' });
+      const res = await notificationApi.list({ page, limit: 20, target: 'user' });
       return {
         data: res.data.notifications.map((n: ApiNotification) =>
           apiToOrderNotification(mapNotification(n)),
         ),
         failed: false,
+        hasMore: res.data.pagination.page < res.data.pagination.pages,
       };
     } catch (e) {
       logger.error('NotificationContext: fetchApiNotifications error', e);
-      return { data: [], failed: true };
+      return { data: [], failed: true, hasMore: false };
     }
   }, []);
 
@@ -263,10 +271,12 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       const [local, apiResult] = await Promise.all([
         loadNotifications(userId),
         isAuthenticated
-          ? fetchApiNotifications()
-          : Promise.resolve({ data: [], failed: false }),
+          ? fetchApiNotifications(1)
+          : Promise.resolve({ data: [], failed: false, hasMore: false }),
       ]);
       setError(apiResult.failed);
+      setApiPage(1);
+      setHasMoreNotifications(apiResult.hasMore);
       const pending = pendingRef.current;
       pendingRef.current = [];
       const merged = mergeNotifications(apiResult.data, [...pending, ...local]);
@@ -368,12 +378,37 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
     const [local, apiResult] = await Promise.all([
       loadNotifications(currentUserId),
       isAuthenticated
-        ? fetchApiNotifications()
-        : Promise.resolve({ data: [], failed: false }),
+        ? fetchApiNotifications(1)
+        : Promise.resolve({ data: [], failed: false, hasMore: false }),
     ]);
     setError(apiResult.failed);
+    setApiPage(1);
+    setHasMoreNotifications(apiResult.hasMore);
     setNotifications(mergeNotifications(apiResult.data, local));
   }, [currentUserId, loadNotifications, fetchApiNotifications, isAuthenticated]);
+
+  // Appends the next page of server notifications instead of replacing the
+  // list — a plain reload always resets back to page 1, this is the only
+  // path that grows the loaded set further back in time.
+  const loadMoreNotifications = useCallback(async () => {
+    if (!isAuthenticated || !hasMoreNotifications || loadingMoreNotifications || loading) return;
+    setLoadingMoreNotifications(true);
+    try {
+      const nextPage = apiPage + 1;
+      const result = await fetchApiNotifications(nextPage);
+      if (!result.failed) {
+        setApiPage(nextPage);
+        setHasMoreNotifications(result.hasMore);
+        setNotifications(prev => {
+          const existingIds = new Set(prev.map(n => n.id));
+          const additions = result.data.filter(n => !existingIds.has(n.id));
+          return [...prev, ...additions];
+        });
+      }
+    } finally {
+      setLoadingMoreNotifications(false);
+    }
+  }, [isAuthenticated, hasMoreNotifications, loadingMoreNotifications, loading, apiPage, fetchApiNotifications]);
 
   const hasUnread = useMemo(
     () => notifications.some(n => !n.read),
@@ -399,6 +434,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       markAllAsRead,
       initializeNotifications,
       reloadNotifications,
+      loadMoreNotifications,
+      hasMoreNotifications,
+      loadingMoreNotifications,
       clearGuestNotifications,
     }),
     [
@@ -414,6 +452,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       markAllAsRead,
       initializeNotifications,
       reloadNotifications,
+      loadMoreNotifications,
+      hasMoreNotifications,
+      loadingMoreNotifications,
       clearGuestNotifications,
     ],
   );

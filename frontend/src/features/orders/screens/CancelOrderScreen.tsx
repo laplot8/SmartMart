@@ -124,7 +124,16 @@ const CancelOrderScreen = ({ route, navigation }: Props) => {
       .cancel(orderId, reason as CancelCategory, details.trim())
       .then(() => {
         showToast.success('Order cancelled. Stock has been updated.');
-        navigation.goBack();
+        // goBack() assumes this screen was reached by pushing from MyOrders,
+        // which is true for the normal in-app flow — but this screen is
+        // also a valid deep-link target (e.g. a "delivered but not
+        // received" reminder notification), where it can be the only entry
+        // on the stack. canGoBack() tells the two apart instead of assuming.
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+        } else {
+          navigation.navigate('MyOrders');
+        }
       })
       .catch(() => showToast.error('Failed to cancel order'))
       .finally(() => setSubmitting(false));

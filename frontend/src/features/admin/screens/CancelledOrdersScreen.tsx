@@ -10,7 +10,6 @@ import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshContr
 import { useRefresh } from '../../../hooks/useRefresh';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
-import Divider from '../../../components/common/Divider';
 import { adminApi, AdminCancelledOrderData } from '../../../features/admin/api/adminApi';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
 import { formatPrice } from '../../../utils/format';
@@ -92,7 +91,6 @@ const CancelledOrdersScreen = ({ navigation: _navigation }: Props) => {
             data={cancelledOrders}
             keyExtractor={item => item._id}
             renderItem={renderRow}
-            ItemSeparatorComponent={Divider}
             scrollEnabled={false}
           />
         )}

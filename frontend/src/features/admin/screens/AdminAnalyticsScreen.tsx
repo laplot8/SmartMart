@@ -24,7 +24,7 @@ type Props = NativeStackScreenProps<AdminStackParamList, 'AdminAnalytics'>;
 
 type SectionKey = 'revenue' | 'orders' | 'users' | 'products' | 'refunds';
 
-const AdminAnalyticsScreen = ({ route }: Props) => {
+const AdminAnalyticsScreen = ({ route, navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
@@ -89,6 +89,19 @@ const AdminAnalyticsScreen = ({ route }: Props) => {
   }
   if (!analytics) return null;
 
+  // Every StatCard value below is scoped to the selected period, so the
+  // subtitle must say so instead of the old hardcoded "All time"/"Registered"
+  // labels, which would otherwise contradict data that now moves with the
+  // Week/Month/Year/Custom filter.
+  const periodSubtitle =
+    period.mode === 'custom'
+      ? 'Custom range'
+      : period.period === 'week'
+        ? 'This week'
+        : period.period === 'year'
+          ? 'This year'
+          : 'This month';
+
   const orderStatusData = analytics.orderStatusDistribution.map((s) => ({
     label: mapOrderStatus(s.status),
     value: s.count,
@@ -118,7 +131,7 @@ const AdminAnalyticsScreen = ({ route }: Props) => {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Revenue</Text>
           <View style={styles.statRow}>
             <View style={styles.statCardWrapper}>
-              <StatCard title="Total Revenue" value={formatPrice(analytics.totalRevenue)} subtitle="All time" icon="cash-outline" iconBgColor="#E8F5E9" />
+              <StatCard title="Total Revenue" value={formatPrice(analytics.totalRevenue)} subtitle={periodSubtitle} icon="cash-outline" iconBgColor="#E8F5E9" />
             </View>
             <View style={styles.statCardWrapper}>
               <StatCard title="Avg Order Value" value={formatPrice(analytics.avgOrderValue)} subtitle="Per order" icon="calculator-outline" iconBgColor="#EDE9FE" />
@@ -137,7 +150,14 @@ const AdminAnalyticsScreen = ({ route }: Props) => {
         <View onLayout={registerSection('orders')}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Orders</Text>
           <View style={styles.statCardWrapper}>
-            <StatCard title="Total Orders" value={String(analytics.totalOrders)} subtitle="All time" icon="cart-outline" iconBgColor="#E3F2FD" />
+            <StatCard
+              title="Total Orders"
+              value={String(analytics.totalOrders)}
+              subtitle={periodSubtitle}
+              icon="cart-outline"
+              iconBgColor="#E3F2FD"
+              onPress={() => navigation.navigate('AdminOrders')}
+            />
           </View>
           <View style={[styles.chartContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>{analytics.ordersChartLabel}</Text>
@@ -156,7 +176,14 @@ const AdminAnalyticsScreen = ({ route }: Props) => {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Users</Text>
           <View style={styles.statRow}>
             <View style={styles.statCardWrapper}>
-              <StatCard title="Total Users" value={String(analytics.totalUsers)} subtitle="Registered" icon="people-outline" iconBgColor="#FFF3E0" />
+              <StatCard
+                title="Total Users"
+                value={String(analytics.totalUsers)}
+                subtitle={periodSubtitle}
+                icon="people-outline"
+                iconBgColor="#FFF3E0"
+                onPress={() => navigation.navigate('Users')}
+              />
             </View>
           </View>
           <Text style={[styles.subsectionTitle, { color: colors.text }]}>Customer Activity</Text>
@@ -202,6 +229,7 @@ const AdminAnalyticsScreen = ({ route }: Props) => {
                 subtitle={`${analytics.refundAnalytics.refundedCount} of ${analytics.refundAnalytics.totalOrders} orders`}
                 icon="cash-back-outline"
                 iconBgColor="#FDECEA"
+                onPress={() => navigation.navigate('RefundRequests')}
               />
             </View>
           </View>

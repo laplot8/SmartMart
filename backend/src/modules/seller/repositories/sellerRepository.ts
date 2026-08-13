@@ -79,8 +79,25 @@ export const findOrderByIdRaw = async (id: string) => {
   return Order.findById(id).exec();
 };
 
+// Both callers (computeAvailableBalance, getSellerEarnings) need the
+// seller's *entire* non-cancelled order history in one pass — the FIFO
+// withdrawn-attribution and refund-hold-window math are both inherently
+// sequential over the full set, not something a single page can answer in
+// isolation. So this can't paginate at the DB level the way a plain list
+// screen can. What it *can* do: only pull the handful of fields either
+// computation actually reads (not full item details, shipping address,
+// notes, ...), and cap at a count no real seller's history should ever
+// reach, as a safety net against unbounded growth rather than a page size.
+const SELLER_EARNINGS_SAFETY_LIMIT = 5000;
+
 export const findSellerEarningsOrders = async (filter: FilterQuery<IOrder>) => {
-  return Order.find(filter).sort({ createdAt: -1 }).lean();
+  return Order.find(filter)
+    .select(
+      'createdAt orderNumber total status paymentStatus refundStatus deliveredAt items.productId',
+    )
+    .sort({ createdAt: -1 })
+    .limit(SELLER_EARNINGS_SAFETY_LIMIT)
+    .lean();
 };
 
 export const addImageUrls = async (productId: string, images: IProductImage[]) => {
@@ -183,6 +200,15 @@ export const sumActiveWithdrawals = async (
   return { pending, paid };
 };
 
+// Like findOrdersByUserId (My Orders), this screen's search box filters
+// client-side across the whole fetched list, so it can't switch to
+// server-side paging without also moving search server-side. The $group
+// stage itself already does the heavy aggregation work in MongoDB, not by
+// materializing every raw order in Node — what's actually unbounded is the
+// *output* row count (one row per distinct customer), so cap that at a
+// safety limit far beyond what any real seller's customer base reaches.
+const SELLER_CUSTOMERS_SAFETY_LIMIT = 500;
+
 export const getCustomersAggregate = async (sellerId: string) => {
   const grouped = await Order.aggregate([
     { $match: { sellerId: new Types.ObjectId(sellerId) } },
@@ -195,6 +221,7 @@ export const getCustomersAggregate = async (sellerId: string) => {
       },
     },
     { $sort: { totalSpent: -1 } },
+    { $limit: SELLER_CUSTOMERS_SAFETY_LIMIT },
   ]);
 
   const userIds = grouped.map((g) => g._id);

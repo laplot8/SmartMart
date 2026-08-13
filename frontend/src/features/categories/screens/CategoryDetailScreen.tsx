@@ -23,6 +23,8 @@ import { useLanguage } from '../../../context/LanguageContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CategoryDetail'>;
 
+const PAGE_SIZE = 20;
+
 const CategoryDetailScreen = ({ route }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
@@ -36,12 +38,17 @@ const CategoryDetailScreen = ({ route }: Props) => {
   const [categoryProducts, setCategoryProducts] = useState<MappedProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await productApi.list({ category: categoryName, limit: 20 });
+      const res = await productApi.list({ category: categoryName, limit: PAGE_SIZE, page: 1 });
       setCategoryProducts(res.data.products.map(mapProduct));
+      setPage(1);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
       setHasError(false);
     } catch (error) {
       logger.error('CategoryDetailScreen: fetch error', error);
@@ -60,6 +67,22 @@ const CategoryDetailScreen = ({ route }: Props) => {
       await fetchProducts();
     }, [fetchProducts]),
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore || loading) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const res = await productApi.list({ category: categoryName, limit: PAGE_SIZE, page: nextPage });
+      setCategoryProducts(prev => [...prev, ...res.data.products.map(mapProduct)]);
+      setPage(nextPage);
+      setHasMore(res.data.pagination.page < res.data.pagination.pages);
+    } catch (error) {
+      logger.error('CategoryDetailScreen: loadMore error', error);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [page, hasMore, loading, loadingMore, categoryName]);
 
   const renderProduct = useCallback(
     ({ item }: { item: MappedProduct }) => (
@@ -95,6 +118,11 @@ const CategoryDetailScreen = ({ route }: Props) => {
         updateCellsBatchingPeriod={50}
         removeClippedSubviews={true}
         showsVerticalScrollIndicator={false}
+        onEndReachedThreshold={0.5}
+        onEndReached={loadMore}
+        ListFooterComponent={
+          loadingMore ? <ActivityIndicator color={colors.primary} style={styles.footerLoader} /> : null
+        }
         refreshControl={
           <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -120,6 +148,7 @@ const createStyles = (colors: ThemeColors) =>
     center: { justifyContent: 'flex-start' },
     list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
     columnWrapper: { justifyContent: 'space-between', marginBottom: SPACING.xxs },
+    footerLoader: { paddingVertical: SPACING.lg },
   });
 
 export default CategoryDetailScreen;
