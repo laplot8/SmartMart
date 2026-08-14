@@ -1,6 +1,7 @@
 import { IUser } from '../models/User';
 import { Product } from '../models/Product';
 import { sendEmail } from './email';
+import { renderEmailHtml } from './emailTemplate';
 
 const GRACE_PERIOD_DAYS: Record<'admin' | 'self', number> = { admin: 5, self: 2 };
 const SHOP_DELETION_GRACE_PERIOD_DAYS = GRACE_PERIOD_DAYS.self;
@@ -90,5 +91,13 @@ export const recoverDeletion = async (user: DeletableUser): Promise<void> => {
     to: user.originalEmail || user.email,
     subject: 'Your SmartMart account has been recovered',
     body: `Hi ${user.firstName},\n\nYour account has been recovered per your request — the scheduled deletion has been cancelled and you now have full access again.\n\nIf you didn't request this, please contact support immediately.\n\n— SmartMart Team`,
+    html: renderEmailHtml({
+      heading: 'Your account has been recovered',
+      paragraphs: [
+        `Hi ${user.firstName},`,
+        'Your account has been recovered per your request — the scheduled deletion has been cancelled and you now have full access again.',
+        "If you didn't request this, please contact support immediately.",
+      ],
+    }),
   });
 };

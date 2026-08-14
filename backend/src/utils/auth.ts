@@ -13,6 +13,7 @@ import {
 } from '../config/auth';
 import { IUser } from '../models/User';
 import { sendEmail } from './email';
+import { renderEmailHtml } from './emailTemplate';
 
 export const hashPassword = async (password: string): Promise<string> => {
   return bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
@@ -88,10 +89,20 @@ const otpExpiryMinutesLabel = (): string => {
 };
 
 export const sendOtpEmail = async (email: string, otp: string): Promise<void> => {
+  const expiry = otpExpiryMinutesLabel();
   await sendEmail({
     to: email,
     subject: 'Verify your SmartMart account',
-    body: `Your SmartMart email verification code is: ${otp}. It expires in ${otpExpiryMinutesLabel()}.\n\nIf you didn't create a SmartMart account, you can ignore this email.`,
+    body: `Your SmartMart email verification code is: ${otp}. It expires in ${expiry}.\n\nIf you didn't create a SmartMart account, you can ignore this email.`,
+    html: renderEmailHtml({
+      preheader: `Your verification code is ${otp}`,
+      heading: 'Verify your email',
+      paragraphs: [
+        `Use the code below to verify your SmartMart account. It expires in ${expiry}.`,
+        "If you didn't create a SmartMart account, you can ignore this email.",
+      ],
+      code: otp,
+    }),
   });
 };
 
@@ -100,10 +111,20 @@ export const sendOtpEmail = async (email: string, otp: string): Promise<void> =>
 // (see User.resetOtp), so nothing about this email should look like an
 // email-verification code.
 export const sendResetOtpEmail = async (email: string, otp: string): Promise<void> => {
+  const expiry = otpExpiryMinutesLabel();
   await sendEmail({
     to: email,
     subject: 'Your SmartMart password reset code',
-    body: `Your SmartMart password reset code is: ${otp}. It expires in ${otpExpiryMinutesLabel()}.\n\nIf you didn't request a password reset, you can ignore this email — your password will not be changed.`,
+    body: `Your SmartMart password reset code is: ${otp}. It expires in ${expiry}.\n\nIf you didn't request a password reset, you can ignore this email — your password will not be changed.`,
+    html: renderEmailHtml({
+      preheader: `Your password reset code is ${otp}`,
+      heading: 'Reset your password',
+      paragraphs: [
+        `Use the code below to reset your SmartMart password. It expires in ${expiry}.`,
+        "If you didn't request a password reset, you can ignore this email — your password will not be changed.",
+      ],
+      code: otp,
+    }),
   });
 };
 
@@ -113,5 +134,14 @@ export const sendResetPasswordEmail = async (email: string, resetToken: string):
     to: email,
     subject: 'Reset Your SmartMart Password',
     body: `Click the following link to reset your password: ${resetUrl}. This link expires in 1 hour.`,
+    html: renderEmailHtml({
+      preheader: 'Reset your SmartMart password',
+      heading: 'Reset your password',
+      paragraphs: [
+        'Click the button below to reset your SmartMart password. This link expires in 1 hour.',
+        "If you didn't request this, you can ignore this email — your password will not be changed.",
+      ],
+      button: { label: 'Reset Password', url: resetUrl },
+    }),
   });
 };

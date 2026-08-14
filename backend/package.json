@@ -12,6 +12,7 @@
     "lint": "eslint . --ext .ts",
     "seed:products": "ts-node src/scripts/seedProducts.ts",
     "seed:banners": "ts-node src/scripts/seedBanners.ts",
+    "seed:email-logo": "ts-node src/scripts/uploadEmailLogo.ts",
     "migrate:product-images": "ts-node src/scripts/migrateProductImages.ts"
   },
   "keywords": [],

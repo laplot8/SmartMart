@@ -4,7 +4,10 @@ import { IS_PRODUCTION } from '../config/constants';
 export interface EmailOptions {
   to: string;
   subject: string;
+  /** Plain-text version — always sent, and the only content in the dev console-log fallback. */
   body: string;
+  /** Optional branded HTML version, built via utils/emailTemplate.ts. */
+  html?: string;
 }
 
 const parseSender = (mailFrom: string): { name: string; email: string } => {
@@ -46,6 +49,7 @@ export const sendEmail = async (options: EmailOptions): Promise<void> => {
       to: [{ email: options.to }],
       subject: options.subject,
       textContent: options.body,
+      ...(options.html ? { htmlContent: options.html } : {}),
     }),
   });
 
