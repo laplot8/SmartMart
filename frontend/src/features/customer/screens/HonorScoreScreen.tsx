@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -18,43 +18,10 @@ import { logger } from '../../../utils/logger';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HonorScore'>;
 
-const RULES = [
-  {
-    icon: 'close-circle-outline',
-    color: '#EF4444',
-    title: 'Cancelling an order',
-    desc: 'A single cancellation barely dents your score. Repeated cancellations within 30 days escalate quickly: -2, then -4, -6, and -10.',
-  },
-  {
-    icon: 'flag-outline',
-    color: '#EF4444',
-    title: 'A report you filed gets rejected',
-    desc: 'If a report you submitted is reviewed and found invalid or misleading, -8 points.',
-  },
-  {
-    icon: 'checkmark-circle-outline',
-    color: '#16A34A',
-    title: 'Completing an order cleanly',
-    desc: 'When an order is received without being cancelled, both the buyer and the seller earn +1 point, up to a maximum of 100.',
-  },
-  {
-    icon: 'trending-up-outline',
-    color: '#16A34A',
-    title: 'Gradual recovery over time',
-    desc: 'If your score is below 100 and nothing new has happened for 14 days, it automatically recovers +3 points — and keeps recovering every 14 days until it reaches 100.',
-  },
-  {
-    icon: 'warning-outline',
-    color: '#EF4444',
-    title: 'Low score risk',
-    desc: 'If your Honor Score drops below 30, your account may be suspended. Keep it in good standing to avoid interruptions.',
-  },
-];
-
 const formatEventDate = (iso: string): string =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
-const HonorScoreScreen = ({}: Props) => {
+const HonorScoreScreen = ({ navigation }: Props) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
@@ -127,20 +94,14 @@ const HonorScoreScreen = ({}: Props) => {
           </Text>
         </View>
 
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>How It Works</Text>
-        <View style={[styles.rulesCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {RULES.map((rule, i) => (
-            <View key={rule.title} style={[styles.ruleRow, i > 0 && { marginTop: SPACING.md }]}>
-              <View style={[styles.ruleIconBox, { backgroundColor: rule.color + '18' }]}>
-                <Ionicons name={rule.icon as any} size={18} color={rule.color} />
-              </View>
-              <View style={styles.ruleText}>
-                <Text style={[styles.ruleTitle, { color: colors.text }]}>{rule.title}</Text>
-                <Text style={[styles.ruleDesc, { color: colors.textSecondary }]}>{rule.desc}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('HonorScoreHowItWorks')}
+          activeOpacity={0.7}
+          style={styles.policyLinkRow}
+        >
+          <Text style={[styles.policyLinkText, { color: colors.primary }]}>How It Works</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+        </TouchableOpacity>
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>History</Text>
         {data.history.length === 0 ? (
@@ -224,25 +185,14 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: FONT_WEIGHT.bold,
       marginBottom: SPACING.sm,
     },
-    rulesCard: {
-      borderRadius: RADIUS.lg,
-      borderWidth: 1,
-      padding: SPACING.md,
-      marginBottom: SPACING.lg,
-      ...shadow(1),
-    },
-    ruleRow: { flexDirection: 'row', alignItems: 'flex-start' },
-    ruleIconBox: {
-      width: 32,
-      height: 32,
-      borderRadius: RADIUS.sm,
+    policyLinkRow: {
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: SPACING.sm,
+      gap: SPACING.xxs,
+      marginBottom: SPACING.lg,
     },
-    ruleText: { flex: 1 },
-    ruleTitle: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, marginBottom: SPACING.xxs },
-    ruleDesc: { fontSize: FONT_SIZE.sm, lineHeight: 18 },
+    policyLinkText: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold },
     historyList: { gap: SPACING.sm },
     historyRow: {
       flexDirection: 'row',

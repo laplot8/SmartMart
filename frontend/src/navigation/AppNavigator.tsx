@@ -49,6 +49,7 @@ import ForgotPasswordScreen from '../features/auth/screens/ForgotPasswordScreen'
 import ResetPasswordScreen from '../features/auth/screens/ResetPasswordScreen';
 import ChooseRoleScreen from '../features/auth/screens/ChooseRoleScreen';
 import HonorScoreScreen from '../features/customer/screens/HonorScoreScreen';
+import HonorScoreHowItWorksScreen from '../features/customer/screens/HonorScoreHowItWorksScreen';
 import ComponentPreviewScreen from '../features/dev/screens/ComponentPreviewScreen';
 import { useTheme } from '../app/theme/ThemeContext';
 import { Product } from '../constants/Products';
@@ -96,6 +97,7 @@ export type RootStackParamList = {
   ResetPassword: { email: string; otp: string };
   ChooseRole: { from?: string };
   HonorScore: undefined;
+  HonorScoreHowItWorks: undefined;
   Seller: NavigatorScreenParams<SellerStackParamList> | undefined;
   Admin: NavigatorScreenParams<AdminStackParamList> | undefined;
   ComponentPreview: undefined;
@@ -199,6 +201,7 @@ const AppNavigator = () => {
           <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
           <Stack.Screen name="ChooseRole" component={ChooseRoleScreen} />
           <Stack.Screen name="HonorScore" component={HonorScoreScreen} />
+          <Stack.Screen name="HonorScoreHowItWorks" component={HonorScoreHowItWorksScreen} />
           <Stack.Screen name="Seller" component={SellerAccessGate} />
            <Stack.Screen name="Admin" component={AdminNavigator} />
            {__DEV__ ? <Stack.Screen name="ComponentPreview" component={ComponentPreviewScreen} /> : null}
