@@ -16,6 +16,7 @@ import { RootStackParamList } from '../../../navigation/AppNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import RatingStars from '../../../components/common/RatingStars';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
 import EmptyState from '../../../components/common/EmptyState';
@@ -160,9 +161,9 @@ const MyReviewsScreen = ({ navigation }: Props) => {
       <ScreenHeader title="My Reviews" />
 
       {loading ? (
-        <View style={styles.centerContent}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={6} withAvatar />
+        </ModalScrollView>
       ) : loadError && reviews.length === 0 ? (
         <ErrorState
           title="Couldn't load reviews"

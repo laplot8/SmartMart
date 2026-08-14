@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, FlatList, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -7,6 +7,7 @@ import { AdminStackParamList } from '../../../navigation/AdminNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { adminApi, UserInterestData } from '../../../features/admin/api/adminApi';
 import { logger } from '../../../utils/logger';
@@ -108,7 +109,9 @@ const UserInterestsScreen = ({ navigation: _navigation }: Props) => {
       </Text>
 
       {loading && users.length === 0 ? (
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        <View style={styles.listContent}>
+          <ListRowSkeleton count={5} />
+        </View>
       ) : users.length === 0 ? (
         <EmptyState icon="analytics-outline" title="No interest data yet" subtitle="Interest signals build up as users browse, search, and purchase." />
       ) : (

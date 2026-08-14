@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Switch,
-  ActivityIndicator,
   TextInput,
 } from 'react-native';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
@@ -23,7 +22,8 @@ import Button from '../../../components/buttons/Button';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
-import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import { ModalFlatList, ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNotifications } from '../../../context/NotificationContext';
 import { logger } from '../../../utils/logger';
@@ -362,9 +362,9 @@ const ShippingAddressScreen = ({}: Props) => {
       <ScreenHeader title={t('address.title')} />
 
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <ModalScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={5} />
+        </ModalScrollView>
       ) : addresses.length === 0 ? (
         <View style={styles.center}>
           <EmptyState

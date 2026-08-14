@@ -7,6 +7,7 @@ import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import Button from '../../../components/buttons/Button';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { sellerApi, SellerEarningItem } from '../../../features/seller/api/sellerApi';
@@ -126,7 +127,7 @@ const SellerEarningsScreen = ({ navigation }: Props) => {
         />
 
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <ListRowSkeleton count={5} />
         ) : earnings.length === 0 ? (
           <View style={styles.emptyState}><Text style={{ color: colors.textSecondary }}>No earnings found</Text></View>
         ) : (

@@ -6,7 +6,6 @@ import {
   Image,
   StyleSheet,
   FlatList,
-  ActivityIndicator,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -20,6 +19,8 @@ import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import RatingStars from '../../../components/common/RatingStars';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
 import {
   SPACING,
@@ -78,7 +79,9 @@ const WishlistScreen = ({}: Props) => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Wishlist" />
       {loading ? (
-        <ActivityIndicator size="large" color={colors.primary} style={styles.loadingIndicator} />
+        <ModalScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={5} withAvatar />
+        </ModalScrollView>
       ) : products.length === 0 ? (
         <EmptyState
           icon="heart-outline"

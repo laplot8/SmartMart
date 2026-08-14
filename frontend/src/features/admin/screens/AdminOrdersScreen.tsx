@@ -12,6 +12,7 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { mapOrderStatus } from '../../../features/seller/api/sellerApi';
 import { adminApi, AdminOrderData } from '../../../features/admin/api/adminApi';
 import { formatPrice } from '../../../utils/format';
@@ -107,7 +108,9 @@ const AdminOrdersScreen = ({ navigation: _navigation }: Props) => {
           <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: SPACING.screen, marginTop: SPACING.screen }]}>
             <TextInput placeholder="Search orders..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
           </View>
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <View style={styles.skeletonWrap}>
+            <ListRowSkeleton count={7} />
+          </View>
         </>
       ) : (
         <ModalFlatList
@@ -201,6 +204,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
+    skeletonWrap: { paddingHorizontal: SPACING.screen },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, gap: SPACING.sm },
     searchInput: { flex: 1, fontSize: FONT_SIZE.md },
     // Horizontal padding and gap must match `row` exactly (SPACING.md /

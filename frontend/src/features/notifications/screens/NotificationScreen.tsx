@@ -23,6 +23,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import ErrorState from '../../../components/common/ErrorState';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import {
   SEMANTIC,
   SPACING,
@@ -213,8 +214,11 @@ const NotificationScreen = () => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, styles.centerContent]} edges={['top', 'left', 'right']}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        <ScreenHeader title="Notifications" />
+        <ModalScrollView contentContainerStyle={styles.listContainer} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={6} />
+        </ModalScrollView>
       </SafeAreaView>
     );
   }

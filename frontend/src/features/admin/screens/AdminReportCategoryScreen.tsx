@@ -12,6 +12,7 @@ import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { adminApi, AdminReportData } from '../../../features/admin/api/adminApi';
 import { reportCategoryLabel } from '../../../features/reports/api/reportApi';
 import { showToast } from '../../../utils/toast';
@@ -284,7 +285,7 @@ const AdminReportCategoryScreen = ({ route, navigation }: Props) => {
         refreshControl={<ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <ListRowSkeleton count={6} />
         ) : reports.length === 0 ? (
           <EmptyState icon="flag-outline" title="No reports here" />
         ) : (

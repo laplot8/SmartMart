@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -12,6 +12,7 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { adminApi, AdminRefundData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
@@ -131,7 +132,7 @@ const RefundRequestsScreen = ({ navigation: _navigation }: Props) => {
         </View>
 
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <ListRowSkeleton count={6} />
         ) : refunds.length === 0 ? (
           <EmptyState icon="cash-outline" title="No refund requests" />
         ) : (

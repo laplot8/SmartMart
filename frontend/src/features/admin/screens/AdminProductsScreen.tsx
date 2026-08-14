@@ -15,6 +15,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { showToast } from '../../../utils/toast';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { adminApi, AdminProductData } from '../../../features/admin/api/adminApi';
 import { formatPrice } from '../../../utils/format';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
@@ -162,7 +163,9 @@ const AdminProductsScreen = ({ navigation: _navigation }: Props) => {
           <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: SPACING.screen, marginTop: SPACING.screen }]}>
             <TextInput placeholder="Search products..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
           </View>
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <View style={styles.skeletonWrap}>
+            <ListRowSkeleton count={6} />
+          </View>
         </>
       ) : (
         <ModalFlatList
@@ -241,6 +244,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
+    skeletonWrap: { paddingHorizontal: SPACING.screen },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, gap: SPACING.sm },
     searchInput: { flex: 1, fontSize: FONT_SIZE.md },
     // Horizontal padding and gap must match the card's `row` exactly

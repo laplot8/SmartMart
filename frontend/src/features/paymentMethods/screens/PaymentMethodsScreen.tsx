@@ -21,7 +21,8 @@ import EmptyState from '../../../components/common/EmptyState';
 import InputField from '../../../components/inputs/InputField';
 import Button from '../../../components/buttons/Button';
 import ModalSheet from '../../../components/layouts/ModalSheet';
-import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import { ModalFlatList, ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNotifications } from '../../../context/NotificationContext';
 import { logger } from '../../../utils/logger';
@@ -101,6 +102,7 @@ const PaymentMethodsScreen: React.FC<
   const styles = createStyles(colors);
 
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentMethod | null>(
     null,
@@ -124,6 +126,8 @@ const PaymentMethodsScreen: React.FC<
       setPaymentMethods(res.data.paymentMethods.map(mapPaymentMethod));
     } catch (e) {
       logger.log('Error loading payments', e);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -362,6 +366,11 @@ const PaymentMethodsScreen: React.FC<
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Payment Methods" />
 
+      {loading ? (
+        <ModalScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={3} withAvatar />
+        </ModalScrollView>
+      ) : (
       <ModalFlatList
         data={paymentMethods}
         keyExtractor={item => item.id}
@@ -393,6 +402,7 @@ const PaymentMethodsScreen: React.FC<
           />
         }
       />
+      )}
 
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
         <Button
@@ -665,7 +675,7 @@ const createStyles = (colors: ThemeColors) =>
     cardHint: {
       fontSize: FONT_SIZE.sm,
       fontWeight: FONT_WEIGHT.semibold,
-      marginTop: -SPACING.xs,
+      marginTop: SPACING.xs,
       marginBottom: SPACING.sm,
     },
     form: {

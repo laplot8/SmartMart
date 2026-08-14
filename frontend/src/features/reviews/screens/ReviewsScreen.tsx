@@ -19,7 +19,9 @@ import Button from '../../../components/buttons/Button';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import KeyboardScreen from '../../../components/layouts/KeyboardScreen';
+import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { showToast } from '../../../utils/toast';
 import { logger } from '../../../utils/logger';
@@ -252,7 +254,9 @@ const ReviewsScreen = ({ route, navigation }: Props) => {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
         <ScreenHeader title="Reviews" />
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={5} withAvatar />
+        </ModalScrollView>
       </SafeAreaView>
     );
   }

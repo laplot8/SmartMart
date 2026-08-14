@@ -14,6 +14,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { showToast } from '../../../utils/toast';
 import { adminApi, AdminUserData } from '../../../features/admin/api/adminApi';
@@ -223,7 +224,9 @@ const UsersScreen = ({ navigation: _navigation, route }: Props) => {
           <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: SPACING.screen, marginTop: SPACING.screen }]}>
             <TextInput placeholder="Search users..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
           </View>
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <View style={styles.skeletonWrap}>
+            <ListRowSkeleton count={7} />
+          </View>
         </>
       ) : (
         <ModalFlatList
@@ -378,6 +381,7 @@ const createStyles = (_colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
+    skeletonWrap: { paddingHorizontal: SPACING.screen },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, gap: SPACING.sm },
     searchInput: { flex: 1, fontSize: FONT_SIZE.md },
     // Horizontal padding and gap must match `row` exactly (SPACING.md /

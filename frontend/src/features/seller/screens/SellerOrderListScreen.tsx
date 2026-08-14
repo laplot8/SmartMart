@@ -8,8 +8,9 @@ import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
 import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
-import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import { ModalFlatList, ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { sellerApi, SellerOrderData, mapOrderStatus } from '../../../features/seller/api/sellerApi';
 import { formatPrice } from '../../../utils/format';
@@ -136,10 +137,10 @@ const SellerOrderListScreen = ({ navigation }: Props) => {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Orders" />
       {loading ? (
-        <>
+        <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {listHeader}
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
-        </>
+          <ListRowSkeleton count={6} />
+        </ModalScrollView>
       ) : (
         <ModalFlatList
           data={orders}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -12,6 +12,7 @@ import EmptyState from '../../../components/common/EmptyState';
 import Button from '../../../components/buttons/Button';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import InputField from '../../../components/inputs/InputField';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { showToast } from '../../../utils/toast';
 import { adminApi, AdminSellerApplicationData } from '../../../features/admin/api/adminApi';
@@ -114,7 +115,7 @@ const SellerApplicationsScreen = ({ navigation: _navigation }: Props) => {
         refreshControl={<ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <ListRowSkeleton count={4} />
         ) : applications.length === 0 ? (
           <EmptyState icon="storefront-outline" title="No pending applications" />
         ) : (

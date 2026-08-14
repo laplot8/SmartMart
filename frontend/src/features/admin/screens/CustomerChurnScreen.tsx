@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -14,6 +14,7 @@ import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
 import InputField from '../../../components/inputs/InputField';
 import Dropdown from '../../../components/forms/Dropdown';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { showToast } from '../../../utils/toast';
 import { showAlert } from '../../../components/dialogs/CustomAlert';
 import { adminApi, ChurnCustomerData } from '../../../features/admin/api/adminApi';
@@ -199,7 +200,7 @@ const CustomerChurnScreen = ({ navigation: _navigation }: Props) => {
         </View>
 
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <ListRowSkeleton count={6} withAvatar />
         ) : customers.length === 0 ? (
           <EmptyState icon="happy-outline" title="No inactive customers in this range" />
         ) : (

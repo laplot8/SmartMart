@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
@@ -26,6 +25,7 @@ import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshContr
 import { useRefresh } from '../../../hooks/useRefresh';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { formatPrice } from '../../../utils/format';
 import ReceiptActions from '../../../components/common/ReceiptActions';
 import ReceiptCapture, {
@@ -428,9 +428,9 @@ const MyOrdersScreen = ({ navigation, route }: NativeStackScreenProps<
       </View>
 
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <ModalScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={6} />
+        </ModalScrollView>
       ) : orders.length === 0 ? (
         <EmptyState icon="receipt-outline" title="No orders yet" />
       ) : filteredOrders.length === 0 ? (

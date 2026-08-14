@@ -15,8 +15,9 @@ import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import ProductCardSkeleton from '../../../components/skeletons/ProductCardSkeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
-import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import { ModalFlatList, ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import { productApi, mapProduct, MappedProduct } from '../../../features/products/api/productApi';
 import { logger } from '../../../utils/logger';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -95,9 +96,16 @@ const CategoryDetailScreen = ({ route }: Props) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, styles.center]} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <ScreenHeader title={categoryName} />
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        <ModalScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+          {[0, 1, 2].map(row => (
+            <View key={row} style={styles.columnWrapper}>
+              <ProductCardSkeleton width={cardWidth} imageHeight={180} />
+              <ProductCardSkeleton width={cardWidth} imageHeight={180} />
+            </View>
+          ))}
+        </ModalScrollView>
       </SafeAreaView>
     );
   }
@@ -145,9 +153,8 @@ const CategoryDetailScreen = ({ route }: Props) => {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    center: { justifyContent: 'flex-start' },
     list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingBottom: SPACING.xl },
-    columnWrapper: { justifyContent: 'space-between', marginBottom: SPACING.xxs },
+    columnWrapper: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACING.xxs },
     footerLoader: { paddingVertical: SPACING.lg },
   });
 

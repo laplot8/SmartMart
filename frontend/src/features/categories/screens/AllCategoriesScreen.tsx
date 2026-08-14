@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, ActivityIndicator } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -11,8 +11,9 @@ import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import Skeleton from '../../../components/skeletons/Skeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
-import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import { ModalFlatList, ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import { categoryApi, ApiCategory } from '../../../features/categories/api/categoryApi';
 import { logger } from '../../../utils/logger';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -80,9 +81,16 @@ const AllCategoriesScreen = ({}: Props) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, styles.center]} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <ScreenHeader title="All Categories" />
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        <ModalScrollView contentContainerStyle={styles.skeletonGrid} showsVerticalScrollIndicator={false}>
+          {Array.from({ length: 9 }).map((_, i) => (
+            <View key={i} style={styles.skeletonItem}>
+              <Skeleton width={60} height={60} borderRadius={30} />
+              <Skeleton width={50} height={10} style={{ marginTop: SPACING.sm }} />
+            </View>
+          ))}
+        </ModalScrollView>
       </SafeAreaView>
     );
   }
@@ -120,8 +128,16 @@ const AllCategoriesScreen = ({}: Props) => {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    center: { justifyContent: 'flex-start' },
     list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingTop: SPACING.sm, paddingBottom: SPACING.xl },
+    skeletonGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-around',
+      paddingHorizontal: SPACING.screen,
+      paddingTop: SPACING.sm,
+      paddingBottom: SPACING.xl,
+    },
+    skeletonItem: { width: 92, alignItems: 'center', marginVertical: SPACING.sm },
   });
 
 export default AllCategoriesScreen;

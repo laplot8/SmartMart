@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { sellerApi, SellerCustomerData } from '../../../features/seller/api/sellerApi';
@@ -58,7 +59,9 @@ const SellerCustomersScreen = ({}: Props) => {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
         <ScreenHeader title="Customers" />
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        <ModalScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={6} withAvatar />
+        </ModalScrollView>
       </SafeAreaView>
     );
   }

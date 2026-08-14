@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TextInput, Image, FlatList, TouchableOpacity, TextInput as RNTextInput, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Image, FlatList, TouchableOpacity, TextInput as RNTextInput, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -10,6 +10,7 @@ import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshContr
 import EmptyState from '../../../components/common/EmptyState';
 import { useRefresh } from '../../../hooks/useRefresh';
 import Button from '../../../components/buttons/Button';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { adminApi, AdminCategoryData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { logger } from '../../../utils/logger';
@@ -240,7 +241,7 @@ const CategoriesScreen = ({ navigation: _navigation }: Props) => {
         )}
 
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <ListRowSkeleton count={5} withAvatar />
         ) : filtered.length === 0 ? (
           <EmptyState icon="pricetags-outline" title="No categories found" />
         ) : (

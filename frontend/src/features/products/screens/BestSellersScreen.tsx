@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../../navigation/AppNavigator';
@@ -10,8 +10,9 @@ import ScreenHeader from '../../../components/common/ScreenHeader';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
+import ProductCardSkeleton from '../../../components/skeletons/ProductCardSkeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
-import { ModalFlatList } from '../../../components/layouts/ModalScrollViews';
+import { ModalFlatList, ModalScrollView } from '../../../components/layouts/ModalScrollViews';
 import { productApi, mapProduct, MappedProduct } from '../../../features/products/api/productApi';
 import { logger } from '../../../utils/logger';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -85,9 +86,16 @@ const BestSellersScreen = ({}: Props) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, styles.center]} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <ScreenHeader title="Best Sellers" />
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+        <ModalScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+          {[0, 1, 2].map(row => (
+            <View key={row} style={styles.columnWrapper}>
+              <ProductCardSkeleton width={cardWidth} imageHeight={180} />
+              <ProductCardSkeleton width={cardWidth} imageHeight={180} />
+            </View>
+          ))}
+        </ModalScrollView>
       </SafeAreaView>
     );
   }
@@ -135,9 +143,8 @@ const BestSellersScreen = ({}: Props) => {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    center: { justifyContent: 'flex-start' },
     list: { flexGrow: 1, paddingHorizontal: SPACING.screen, paddingTop: SPACING.sm, paddingBottom: SPACING.xl },
-    columnWrapper: { gap: SPACING.sm, marginBottom: SPACING.sm },
+    columnWrapper: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm },
     footerLoader: { paddingVertical: SPACING.lg },
   });
 

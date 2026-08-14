@@ -12,6 +12,7 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import Button from '../../../components/buttons/Button';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { adminApi, AdminWithdrawalData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT, shadow } from '../../../app/theme/design';
@@ -141,7 +142,9 @@ const AdminWithdrawalsScreen = ({ navigation: _navigation }: Props) => {
               </TouchableOpacity>
             ))}
           </View>
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <View style={styles.skeletonWrap}>
+            <ListRowSkeleton count={6} />
+          </View>
         </>
       ) : (
         <ModalFlatList
@@ -225,6 +228,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
+    skeletonWrap: { paddingHorizontal: SPACING.screen },
     filterRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md, flexWrap: 'wrap' },
     filterBtn: { fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill, backgroundColor: colors.card, borderWidth: 1 },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, marginBottom: SPACING.xs, gap: SPACING.sm, ...shadow(1) },

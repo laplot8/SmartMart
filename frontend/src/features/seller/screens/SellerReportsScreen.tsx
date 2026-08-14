@@ -8,6 +8,7 @@ import { SellerStackParamList } from '../../../navigation/SellerNavigator';
 import ScreenHeader from '../../../components/common/ScreenHeader';
 import StatusBadge from '../../../components/common/StatusBadge';
 import { ModalScrollView } from '../../../components/layouts/ModalScrollViews';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import { useRefresh } from '../../../hooks/useRefresh';
 import EmptyState from '../../../components/common/EmptyState';
@@ -196,7 +197,7 @@ const SellerReportsScreen = ({ navigation: _navigation, route }: Props) => {
         refreshControl={<ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {loading ? (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <ListRowSkeleton count={6} />
         ) : reports.length === 0 ? (
           <EmptyState icon="flag-outline" title="No reports" subtitle="Reports against your products will show up here." />
         ) : (

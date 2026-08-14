@@ -11,6 +11,7 @@ import Button from '../../../components/buttons/Button';
 import { ModalScrollView, ModalFlatList } from '../../../components/layouts/ModalScrollViews';
 import ThemedRefreshControl from '../../../components/layouts/ThemedRefreshControl';
 import ModalSheet from '../../../components/layouts/ModalSheet';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { useRefresh } from '../../../hooks/useRefresh';
 import { adminApi, AdminSellerData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
@@ -233,7 +234,9 @@ const SellersScreen = ({ navigation: _navigation }: Props) => {
             <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
             <TextInput placeholder="Search sellers..." placeholderTextColor={colors.textSecondary} value={search} onChangeText={setSearch} style={[styles.searchInput, { color: colors.text }]} />
           </View>
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+          <View style={styles.skeletonWrap}>
+            <ListRowSkeleton count={7} />
+          </View>
         </>
       ) : (
         <ModalFlatList
@@ -357,6 +360,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1 },
     content: { padding: SPACING.screen },
+    skeletonWrap: { paddingHorizontal: SPACING.screen },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md, gap: SPACING.sm },
     searchInput: { flex: 1, fontSize: FONT_SIZE.md },
     // Horizontal padding and gap must match `row` exactly (SPACING.lg /

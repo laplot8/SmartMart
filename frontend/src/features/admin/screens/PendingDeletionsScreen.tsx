@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -12,6 +12,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import ModalSheet from '../../../components/layouts/ModalSheet';
 import Button from '../../../components/buttons/Button';
+import ListRowSkeleton from '../../../components/skeletons/ListRowSkeleton';
 import { adminApi, PendingDeletionData } from '../../../features/admin/api/adminApi';
 import { showToast } from '../../../utils/toast';
 import { SPACING, RADIUS, FONT_SIZE, FONT_WEIGHT } from '../../../app/theme/design';
@@ -122,7 +123,7 @@ const PendingDeletionsScreen = ({ navigation: _navigation }: Props) => {
           </Text>
 
           {loading ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: SPACING.xl }} />
+            <ListRowSkeleton count={5} />
           ) : accounts.length === 0 ? (
             <EmptyState icon="time-outline" title="No accounts pending deletion" />
           ) : (

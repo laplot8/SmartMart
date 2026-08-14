@@ -12,6 +12,7 @@ import { useRefresh } from '../../hooks/useRefresh';
 import { showAlert } from '../dialogs/CustomAlert';
 import { showToast } from '../../utils/toast';
 import { notificationApi, mapNotification, MappedNotification, NotificationTarget } from '../../features/notifications/api/notificationApi';
+import ListRowSkeleton from '../skeletons/ListRowSkeleton';
 import { getReadIds, setReadId, setReadIds, removeReadId, clearReadIds } from '../../features/notifications/api/notificationReadState';
 import { logger } from '../../utils/logger';
 import {
@@ -295,8 +296,11 @@ const NotificationsListView: React.FC<NotificationsListViewProps> = ({
 
   if (loading) {
     return (
-      <View style={[styles.container, styles.centerContent]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={styles.container}>
+        <ScreenHeader title={title} />
+        <ModalScrollView contentContainerStyle={styles.listContainer} showsVerticalScrollIndicator={false}>
+          <ListRowSkeleton count={6} />
+        </ModalScrollView>
       </View>
     );
   }
