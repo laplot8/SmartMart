@@ -8,7 +8,7 @@ import {
   FlatList,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -38,6 +38,12 @@ const WishlistScreen = ({}: Props) => {
   const styles = createStyles(colors);
   const navigation = useNavigation<any>();
   const { products, loading, toggleWishlist, refreshWishlist } = useWishlist();
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshWishlist();
+    }, [refreshWishlist]),
+  );
 
   const { refreshing, onRefresh } = useRefresh(
     useCallback(async () => {

@@ -34,7 +34,7 @@ Adding or upgrading any of these needs a fresh native build (`pod install` / Gra
 
 ## Android release build
 
-See `RELEASE_CHECKLIST.md`. Release signing reads from `android/keystore.properties` (create it yourself — gitignored, never commit it) and falls back to the debug keystore if that file is absent, so local/CI builds without release secrets still work.
+See `RELEASE_CHECKLIST.md`. Release signing reads from `android/keystore.properties` (create it yourself — gitignored, never commit it). A release build now fails loudly if that file is absent instead of silently falling back to the debug keystore — debug builds are unaffected and don't need this file at all.
 
 ## Project layout
 

@@ -41,6 +41,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
   const isRealAccount = isAuthenticated && !!currentUserId && currentUserId !== 'guest';
 
   const loadWishlist = useCallback(async () => {
+    setLoading(true);
     try {
       if (isRealAccount) {
         const res = await wishlistApi.list();

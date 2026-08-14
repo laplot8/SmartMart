@@ -27,6 +27,7 @@ See `.env.example` for the full list with explanations. In **production** (`NODE
 | `npm run lint` | ESLint |
 | `npm run seed:products` | Seed sample products (dev only) |
 | `npm run seed:banners` | Seed sample banners (dev only) |
+| `npm run seed:email-logo` | Upload the branded logo used in HTML emails to Cloudinary (run once per environment) |
 | `npm run migrate:product-images` | One-off migration for the legacy `Product.images: string[]` → `{url, publicId}[]` schema change (idempotent — safe to re-run) |
 
 ## Docker

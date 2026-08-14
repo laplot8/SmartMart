@@ -107,7 +107,7 @@ Both suites are also run automatically in CI (`.github/workflows/ci.yml`) on eve
 
 ## Android Release
 
-See `frontend/RELEASE_CHECKLIST.md` for the full signing/versioning/store-submission checklist. Release signing reads from `android/keystore.properties` (gitignored — never commit it); falls back to the debug keystore if that file doesn't exist yet.
+See `frontend/RELEASE_CHECKLIST.md` for the full signing/versioning/store-submission checklist. Release signing reads from `android/keystore.properties` (gitignored — never commit it); a release build fails loudly if that file is missing rather than silently falling back to the debug keystore (debug builds are unaffected).
 
 ## Tech Stack
 
