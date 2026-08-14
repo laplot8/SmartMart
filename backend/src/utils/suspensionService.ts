@@ -24,15 +24,23 @@ type SuspendableUser = IUser & { save: () => Promise<unknown> };
 // Shared by the login block (rejects a login attempt outright) and the
 // authenticate middleware (force-logs-out an already-open session) so both
 // surfaces show the exact same "X days left / reason / contact support"
-// wording instead of drifting apart over time.
-export const buildSuspensionMessage = (suspension: {
-  endsAt: Date | string;
-  reason?: string;
-}): string => {
+// wording instead of drifting apart over time. `isRepeat` is only ever
+// passed `true` from applySuspension's own suspend-time email — the
+// login-rejection call sites below leave it `false`, since "suspended
+// again" would read oddly on a message shown repeatedly for the whole
+// suspension window rather than once at the moment it started.
+export const buildSuspensionMessage = (
+  suspension: {
+    endsAt: Date | string;
+    reason?: string;
+  },
+  isRepeat = false,
+): string => {
   const endsAt = new Date(suspension.endsAt);
   const daysLeft = Math.max(1, Math.ceil((endsAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
   const reasonText = suspension.reason ? ` Reason: ${suspension.reason}.` : '';
-  return `Your account has been suspended for ${daysLeft} more day${daysLeft === 1 ? '' : 's'} (until ${endsAt.toLocaleDateString()}).${reasonText} Please contact support if you believe this is a mistake.`;
+  const repeatText = isRepeat ? ' once again' : '';
+  return `Your account has been suspended${repeatText} for ${daysLeft} more day${daysLeft === 1 ? '' : 's'} (until ${endsAt.toLocaleDateString()}).${reasonText} Please contact support if you believe this is a mistake.`;
 };
 
 // "Generous" handling on suspend: a pending withdrawal just gets a reminder;
@@ -71,7 +79,12 @@ export const applySuspension = async (
 ): Promise<void> => {
   const now = new Date();
   const endsAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  // Read before incrementing: true only from this account's 2nd+ suspension
+  // ever, so the suspend-time email/notification can say "again" instead of
+  // implying it's their first.
+  const isRepeat = (user.suspensionCount ?? 0) > 0;
   user.suspension = { active: true, startedAt: now, endsAt, reason };
+  user.suspensionCount = (user.suspensionCount ?? 0) + 1;
   await user.save();
 
   const userId = (user._id as { toString(): string }).toString();
@@ -84,8 +97,8 @@ export const applySuspension = async (
     await handleWithdrawalGenerosity(userId);
   }
 
-  await notifyAccountSuspended(user, endsAt, reason);
-  await sendAccountSuspendedEmail(user, buildSuspensionMessage({ endsAt, reason }));
+  await notifyAccountSuspended(user, endsAt, reason, isRepeat);
+  await sendAccountSuspendedEmail(user, buildSuspensionMessage({ endsAt, reason }, isRepeat));
 };
 
 export const liftSuspension = async (

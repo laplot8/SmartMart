@@ -39,6 +39,12 @@ export interface IUser extends IBaseDocument {
   deletionReason?: string;
   originalEmail?: string;
   honorScore: number;
+  // Total number of times this account has ever been suspended (persists
+  // across suspend/lift cycles — unlike `suspension`, which gets overwritten
+  // on every new suspension, so it can't tell first-time from repeat on its
+  // own). Lets suspend-time messaging distinguish "you've been suspended"
+  // from "you've been suspended again" without needing a full history log.
+  suspensionCount: number;
   suspension?: ISuspension;
   sellerApplication?: ISellerApplication;
   sellerSuspension?: ISellerSuspension;
@@ -233,6 +239,10 @@ const UserSchema = new Schema<IUser, IUserModel>(
       default: 100,
       min: 0,
       max: 100,
+    },
+    suspensionCount: {
+      type: Number,
+      default: 0,
     },
     avatar: {
       type: String,

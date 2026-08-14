@@ -261,11 +261,13 @@ export const notifyAccountSuspended = async (
   user: IUser,
   endsAt: Date,
   reason?: string,
+  isRepeat = false,
 ): Promise<void> => {
   const untilStr = endsAt.toLocaleDateString();
+  const repeatText = isRepeat ? ' once again' : '';
   const body = reason
-    ? `Your account has been suspended until ${untilStr}. Reason: ${reason}`
-    : `Your account has been suspended until ${untilStr}.`;
+    ? `Your account has been suspended${repeatText} until ${untilStr}. Reason: ${reason}`
+    : `Your account has been suspended${repeatText} until ${untilStr}.`;
   const target: NotificationTarget = user.role === 'seller' ? 'seller' : 'user';
   const userId = (user._id as { toString(): string }).toString();
 
