@@ -1,6 +1,10 @@
 <resources>
-    <!-- Backs the adaptive-icon foreground (ic_launcher.png, which already
-         has a white backdrop baked in) so there's no color seam wherever an
+    <!-- Backs the adaptive-icon foreground (ic_launcher_foreground.png, a
+         transparent-background mark) so there's no color seam wherever an
          OEM launcher's mask shape doesn't perfectly line up with it. -->
     <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Native SplashScreen background, kept in sync with the JS
+         SplashScreen's own splashBackground so the native-to-JS handoff
+         is an invisible seam instead of a color jump. -->
+    <color name="splash_background">#FFFFFF</color>
 </resources>

@@ -1,0 +1,21 @@
+<resources>
+
+    <!-- Cold-start launch theme, applied to MainActivity only for the brief
+         window before installSplashScreen() hands control back to AppTheme
+         (via postSplashScreenTheme below). Deliberately doesn't set
+         windowSplashScreenAnimatedIcon, so it inherits the app's normal
+         adaptive launcher icon — the system launch animation stays exactly
+         as-is; this theme only makes the platform hold that splash on
+         screen (instead of tearing down to a bare window) until MainActivity
+         tells it React has painted its first frame. -->
+    <style name="Theme.SmartMart.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="postSplashScreenTheme">@style/AppTheme</item>
+        <!-- Declarative, matching AppTheme's own windowLightStatusBar — see
+             its comment. Set here too so the status bar's icon appearance
+             is already correct for this launch theme's white splash
+             background before postSplashScreenTheme ever swaps to AppTheme. -->
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Matches the JS SplashScreen's dark-mode splashBackground (#000000). -->
+    <color name="splash_background">#000000</color>
+</resources>

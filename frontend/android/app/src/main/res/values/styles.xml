@@ -4,6 +4,17 @@
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <!-- Declarative, not a runtime WindowInsetsController call: this app
+             runs edge-to-edge (forced by React Native since targetSdk 36 —
+             see MainActivity's own comment on this), and on this device a
+             runtime appearance change made in onCreate() doesn't reliably
+             stick — the window's LayoutParams never end up with an
+             appearance value at all, leaving status-bar icons in their
+             default (light/white) color, invisible against this light
+             theme's white content. Setting it here bakes the correct
+             (dark-icon) appearance into the window at creation time
+             instead, the same mechanism system apps like Settings use. -->
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
 </resources>

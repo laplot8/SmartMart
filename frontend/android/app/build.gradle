@@ -80,11 +80,11 @@ def enableProguardInReleaseBuilds = true
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 android {
-    ndkVersion rootProject.ext.ndkVersion
+    ndkVersion = rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.smartmart"
+    namespace = "com.smartmart"
     defaultConfig {
         applicationId "com.smartmart"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -125,12 +125,12 @@ android {
     }
     buildTypes {
         debug {
-            signingConfig signingConfigs.debug
+            signingConfig = signingConfigs.debug
         }
         release {
-            signingConfig signingConfigs.release
+            signingConfig = signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
-            shrinkResources enableProguardInReleaseBuilds
+            shrinkResources = enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
@@ -157,8 +157,8 @@ android {
     splits {
         abi {
             reset()
-            enable true
-            universalApk false
+            enable = true
+            universalApk = false
             include "arm64-v8a", "x86_64"
         }
     }
@@ -167,6 +167,12 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+
+    // Android 12+ SplashScreen API (with back-compat to API 21) — lets
+    // MainActivity hold the system launch splash on screen until React
+    // has drawn its first frame, so there's no gap for the bare window
+    // background to flash through.
+    implementation("androidx.core:core-splashscreen:1.0.1")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
