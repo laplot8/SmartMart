@@ -1,6 +1,7 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTheme, ThemeColors } from '../../../app/theme/ThemeContext';
@@ -48,16 +49,17 @@ const SellerOrderListScreen = ({ navigation }: Props) => {
     }
   }, [search, statusFilter]);
 
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
-
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => {
+  // Single subscription for both the initial load and every re-focus —
+  // using a plain mount useEffect *and* navigation.addListener('focus', ...)
+  // together fired fetchOrders() twice on first open (focus also fires on
+  // initial mount), and the two independent setLoading(true)/(false) calls
+  // could interleave and toggle `loading` in quick succession, which
+  // flashed the ActivityIndicator through a rapid mount/unmount.
+  useFocusEffect(
+    useCallback(() => {
       fetchOrders();
-    });
-    return unsubscribe;
-  }, [navigation, fetchOrders]);
+    }, [fetchOrders]),
+  );
 
   const { refreshing, onRefresh } = useRefresh(
     useCallback(async () => {
@@ -124,7 +126,9 @@ const SellerOrderListScreen = ({ navigation }: Props) => {
         </TouchableOpacity>
       )} />
 
-      <Text style={[styles.countText, { color: colors.textSecondary }]}>{orders.length} order{orders.length !== 1 ? 's' : ''}</Text>
+      {!loading && (
+        <Text style={[styles.countText, { color: colors.textSecondary }]}>{orders.length} order{orders.length !== 1 ? 's' : ''}</Text>
+      )}
     </>
   );
 
