@@ -18,7 +18,14 @@ const parseSender = (mailFrom: string): { name: string; email: string } => {
   return { name: 'SmartMart', email: mailFrom.trim() };
 };
 
+// Appended once here — rather than to every individual message string at
+// each call site — so every transactional email (present and future) gets
+// the disclaimer with no risk of a call site forgetting it.
+const AUTOMATED_EMAIL_NOTICE = "This is an automated email — please don't reply to this message.";
+
 export const sendEmail = async (options: EmailOptions): Promise<void> => {
+  const body = `${options.body}\n\n${AUTOMATED_EMAIL_NOTICE}`;
+
   if (!BREVO_API_KEY) {
     // This fallback prints OTPs and password-reset links in plaintext to
     // stdout — fine for local development (no email provider configured
@@ -32,7 +39,7 @@ export const sendEmail = async (options: EmailOptions): Promise<void> => {
     }
     console.log(`[EMAIL] To: ${options.to}`);
     console.log(`[EMAIL] Subject: ${options.subject}`);
-    console.log(`[EMAIL] Body: ${options.body}`);
+    console.log(`[EMAIL] Body: ${body}`);
     console.log('[EMAIL] Note: BREVO_API_KEY not configured. Email is logged to console only.');
     return;
   }
@@ -48,7 +55,7 @@ export const sendEmail = async (options: EmailOptions): Promise<void> => {
       sender: parseSender(MAIL_FROM),
       to: [{ email: options.to }],
       subject: options.subject,
-      textContent: options.body,
+      textContent: body,
       ...(options.html ? { htmlContent: options.html } : {}),
     }),
   });

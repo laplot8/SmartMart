@@ -124,6 +124,7 @@ ${button ? renderButton(button) : ''}
         </tr>
         <tr>
           <td align="center" style="padding:24px 40px 32px;">
+            <p style="margin:0 0 6px;font-family:${FONT_STACK};font-size:12px;line-height:1.5;color:${MUTED_GRAY};">This is an automated email — please don't reply to this message.</p>
             <p style="margin:0;font-family:${FONT_STACK};font-size:12px;line-height:1.5;color:${MUTED_GRAY};">&copy; ${year} SmartMart. All rights reserved.</p>
           </td>
         </tr>
